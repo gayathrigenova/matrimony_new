@@ -103,18 +103,15 @@
 }
 
 .hero-form-row input,
-  .hero-form-row select {
+.hero-form-row select {
     width: 100%;
     padding: 0.6rem 0.75rem;
     border: 1px solid rgba(255,255,255,0.6);
     background: rgba(255,255,255,0.75);
     border-radius: 8px;
-  
-  border-radius: 8px;
-  font-size: 0.9rem;
-  background: #fafafa;
-  transition: all 0.2s ease;
-  box-sizing: border-box;
+    font-size: 0.9rem;
+    transition: all 0.2s ease;
+    box-sizing: border-box;
 }
 
 .hero-form-row input:focus,

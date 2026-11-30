@@ -6,10 +6,21 @@ const API_ROOT = (configuredApiUrl || "https://keralakkaramatrimony.com")
 export const API_URL = `${API_ROOT}/api`;
 
 export function hasAuthenticatedSession() {
-  if (!localStorage.getItem("access_token")) return false;
+  const token = localStorage.getItem("access_token");
+  if (!token) return false;
   try {
     const user = JSON.parse(localStorage.getItem("user") || "null");
-    return Boolean(user && typeof user === "object" && user.role);
+    if (!user || typeof user !== "object" || !user.role) return false;
+    // Validate JWT expiry client-side to avoid stale sessions
+    const parts = token.split(".");
+    if (parts.length === 3) {
+      const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+      if (payload.exp && payload.exp * 1000 < Date.now()) {
+        clearAuthentication("/login");
+        return false;
+      }
+    }
+    return true;
   } catch {
     return false;
   }

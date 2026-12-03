@@ -79,6 +79,9 @@ export default function RegistrationDetails1() {
         step1FormData: location.state?.step1FormData,
         step2FormData: formData,
         step3FormData: location.state?.step3FormData,
+        loginFormData: location.state?.loginFormData,
+        verificationReference: location.state?.verificationReference,
+        verificationFlowId: location.state?.verificationFlowId,
       },
     });
   };
@@ -312,6 +315,11 @@ export default function RegistrationDetails1() {
                       gender: registration?.gender || "",
                       registration,
                       step1FormData: location.state?.step1FormData,
+                      step2FormData: formData,
+                      step3FormData: location.state?.step3FormData,
+                      loginFormData: location.state?.loginFormData,
+                      verificationReference: location.state?.verificationReference,
+                      verificationFlowId: location.state?.verificationFlowId,
                     },
                   })
                 }

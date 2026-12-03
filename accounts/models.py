@@ -44,9 +44,9 @@ class User(AbstractBaseUser, PermissionsMixin):
         BROKER = "BROKER", "Broker"
         ADMIN = "ADMIN", "Admin"
 
-    # Matrimony ID / Username
+    # Login username (registered email)
     username = models.CharField(
-        max_length=30,
+        max_length=254,
         unique=True,
         blank=True,
         null=True

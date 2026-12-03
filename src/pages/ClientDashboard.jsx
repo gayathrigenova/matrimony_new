@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./ClientDashboard.css";
 import ClientLayout from "../components/ClientLayout";
+import DefaultAvatar from "../components/DefaultAvatar";
 import ProtectedImage from "../components/ProtectedImage";
+import WatermarkedProfilePhoto from "../components/WatermarkedProfilePhoto";
 
 
 export default function ClientDashboard() {
@@ -746,14 +748,16 @@ export default function ClientDashboard() {
             ×
           </button>
 
-          <img
-            src={selectedPhoto}
-            alt="Profile preview"
-            className="photo-modal-image"
-            onClick={(event) =>
-              event.stopPropagation()
-            }
-          />
+          <WatermarkedProfilePhoto className="watermarked-profile-photo--modal">
+            <img
+              src={selectedPhoto}
+              alt="Profile preview"
+              className="photo-modal-image"
+              onClick={(event) =>
+                event.stopPropagation()
+              }
+            />
+          </WatermarkedProfilePhoto>
 
         </div>
 
@@ -776,6 +780,9 @@ function PhotoBox({
   onRemove,
   onImageClick,
 }) {
+  const [failedPhotoUrl, setFailedPhotoUrl] = useState("");
+  const photoFailed = photo && failedPhotoUrl === photo;
+
   return (
     <div
       className={`photo-box ${
@@ -787,18 +794,27 @@ function PhotoBox({
 
         <>
 
-          <img
-            src={photo}
-            alt={
-              isMain
-                ? "Main profile"
-                : `Profile ${index + 1}`
-            }
-            onClick={() =>
-              onImageClick(photo)
-            }
-            className="photo-box-image"
-          />
+          {photoFailed ? (
+            <div className="photo-box-fallback">
+              <DefaultAvatar size={56} />
+            </div>
+          ) : (
+            <WatermarkedProfilePhoto>
+              <img
+                src={photo}
+                alt={
+                  isMain
+                    ? "Main profile"
+                    : `Profile ${index + 1}`
+                }
+                onError={() => setFailedPhotoUrl(photo)}
+                onClick={() =>
+                  onImageClick(photo)
+                }
+                className="photo-box-image"
+              />
+            </WatermarkedProfilePhoto>
+          )}
 
           <button
             type="button"
@@ -823,9 +839,7 @@ function PhotoBox({
 
         <label className="photo-placeholder">
 
-          <span className="upload-plus">
-            +
-          </span>
+          <DefaultAvatar size={48} />
 
           <p>
             {isMain

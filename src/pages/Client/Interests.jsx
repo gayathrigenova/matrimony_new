@@ -2,6 +2,7 @@ import { API_URL } from "../../api.js";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
+import WatermarkedProfilePhoto from "../../components/WatermarkedProfilePhoto";
 import "./Interests.css";
 
 
@@ -331,10 +332,12 @@ export default function Interests() {
                   <div className="interest-avatar">
 
                     {item.profile_photo_url ? (
-                      <img
-                        src={item.profile_photo_url}
-                        alt={item.profile_name || "Member"}
-                      />
+                      <WatermarkedProfilePhoto>
+                        <img
+                          src={item.profile_photo_url}
+                          alt={item.profile_name || "Member"}
+                        />
+                      </WatermarkedProfilePhoto>
                     ) : (
                       item.profile_name
                         ?.charAt(0)

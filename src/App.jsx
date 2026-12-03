@@ -2,6 +2,7 @@ import { Routes, Route, useLocation, Navigate } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
+import ClientLayout from "./components/ClientLayout";
 
 import Home from "./pages/Home";
 import Search from "./pages/Search";
@@ -69,7 +70,7 @@ function AppLayout() {
   const hideFooter = isClientDashboard || isAdminPage;
 
   return (
-    <div className="App">
+    <div className={`App${isClientDashboard ? " client-dashboard-page" : ""}`}>
 
       {/* Normal website Navbar */}
       {!hideMainNavbar && <Navbar />}
@@ -83,7 +84,7 @@ function AppLayout() {
 
           <Route path="/" element={<Home />} />
           <Route path="/search" element={<Search />} />
-          <Route path="/membership" element={<Membership />} />
+          <Route path="/membership" element={<MembershipRoute />} />
           <Route path="/registration" element={<Registration />} />
           <Route path="/login" element={<Login />} />
           <Route path="/contact" element={<Contact />} />
@@ -136,6 +137,28 @@ function AppLayout() {
 
     </div>
   );
+}
+
+function MembershipRoute() {
+  if (hasClientMembershipSession()) {
+    return (
+      <ClientLayout>
+        <Membership />
+      </ClientLayout>
+    );
+  }
+
+  return <Membership />;
+}
+
+function hasClientMembershipSession() {
+  if (!localStorage.getItem("access_token")) return false;
+
+  try {
+    return JSON.parse(localStorage.getItem("user") || "null")?.role === "CLIENT";
+  } catch {
+    return false;
+  }
 }
 
 function ClientOnlyRoute({ children }) {

@@ -854,6 +854,8 @@ class ProfileReviewWorkflowTests(TestCase):
         self.assertEqual(len(admin_response.data), 1)
 
     def test_initial_profile_email_is_sent_after_publication(self):
+        self.client_user.email = "client-user-with-a-long-address@example.com"
+        self.client_user.save(update_fields=["email"])
         self.registration.status = Registration.Status.PENDING
         self.registration.save(update_fields=["status"])
         self.client_user.set_unusable_password()
@@ -875,6 +877,7 @@ class ProfileReviewWorkflowTests(TestCase):
             self.assertEqual(published.status_code, 200)
         self.assertEqual(len(mail.outbox), 1)
         welcome = mail.outbox[0]
+        self.assertEqual(welcome.to, [self.client_user.email])
         self.assertIn("Welcome to Keralakkara Matrimony", welcome.subject)
         self.assertIn(self.registration.matrimony_id, welcome.body)
         self.assertIn(self.registration.matrimony_id, welcome.alternatives[0][0])
@@ -882,9 +885,18 @@ class ProfileReviewWorkflowTests(TestCase):
         temporary_password = re.search(
             r"Temporary Password\s*:\s*(\S+)", welcome.body
         ).group(1)
+        self.assertRegex(temporary_password, r"^\d{6}$")
         self.client_user.refresh_from_db()
-        self.assertIn(self.client_user.username, welcome.body)
+        self.assertEqual(self.client_user.username, self.client_user.email)
+        self.assertIn(self.client_user.email, welcome.body)
         self.assertTrue(self.client_user.check_password(temporary_password))
+        self.assertNotEqual(self.client_user.password, temporary_password)
+        welcome_html = welcome.alternatives[0][0]
+        self.assertIn("Welcome to Keralakkara Matrimony", welcome_html)
+        self.assertIn("Your Matrimony ID", welcome_html)
+        self.assertIn(self.registration.matrimony_id, welcome_html)
+        self.assertNotIn("Your Matrimony Profile ID", welcome_html)
+        self.assertNotIn("Nest ID", welcome_html)
         self.assertNotIn(temporary_password, str(published.data))
 
         login_api = APIClient()
@@ -963,8 +975,10 @@ class ProfileReviewWorkflowTests(TestCase):
         temporary_password = re.search(
             r"Temporary Password\s*:\s*(\S+)", welcome.body
         ).group(1)
+        self.assertRegex(temporary_password, r"^\d{6}$")
         self.client_user.refresh_from_db()
         self.assertNotEqual(self.client_user.password, old_password_hash)
+        self.assertEqual(self.client_user.username, self.client_user.email)
         self.assertTrue(self.client_user.check_password(temporary_password))
 
         login = APIClient().post(
@@ -979,6 +993,7 @@ class ProfileReviewWorkflowTests(TestCase):
 
     def test_failed_credential_regeneration_preserves_existing_password(self):
         old_password_hash = self.client_user.password
+        old_username = self.client_user.username
         with patch(
             "registrations.services._new_temporary_password",
             return_value="sensitive-test-password",
@@ -996,6 +1011,7 @@ class ProfileReviewWorkflowTests(TestCase):
         self.assertNotIn("sensitive-test-password", str(response.data))
         self.client_user.refresh_from_db()
         self.assertEqual(self.client_user.password, old_password_hash)
+        self.assertEqual(self.client_user.username, old_username)
         self.assertEqual(mail.outbox, [])
 
     def test_client_cannot_regenerate_published_credentials(self):

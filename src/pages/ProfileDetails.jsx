@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../api.js";
 import PremiumProfileInfo from "../components/PremiumProfileInfo";
+import WatermarkedProfilePhoto from "../components/WatermarkedProfilePhoto";
 import "./ProfileDetails.css";
 
 export default function ProfileDetails() {
@@ -108,11 +109,13 @@ export default function ProfileDetails() {
       <div className="public-profile-card">
         <div className="public-profile-image">
           {profile.profile_photo_url && !photoFailed ? (
-            <img
-              src={profile.profile_photo_url}
-              alt={profile.full_name || "Profile"}
-              onError={() => setPhotoFailureFor(id)}
-            />
+            <WatermarkedProfilePhoto>
+              <img
+                src={profile.profile_photo_url}
+                alt={profile.full_name || "Profile"}
+                onError={() => setPhotoFailureFor(id)}
+              />
+            </WatermarkedProfilePhoto>
           ) : (
             <div className="public-profile-image-fallback" aria-label="No profile photo">
               {profile.full_name?.charAt(0)?.toUpperCase() || "?"}

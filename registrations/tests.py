@@ -5,7 +5,7 @@ import tempfile
 import re
 import json
 import smtplib
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 from urllib.parse import parse_qs
 
 from django.contrib.auth import get_user_model
@@ -524,7 +524,7 @@ class RegistrationDuplicateValidationTests(TestCase):
         self.assertEqual(mobile_start.data["email_started"], False)
         self.assertEqual(mobile_start.data["mobile_started"], True)
         send_sms.assert_called_once()
-        self.assertEqual(send_sms.call_args.args[0], "9123456781")
+        self.assertEqual(send_sms.call_args.args[0], "+919123456781")
 
         mobile_verified = self.client.post(
             "/api/registrations/verification/verify/",
@@ -569,7 +569,7 @@ class RegistrationDuplicateValidationTests(TestCase):
         self.assertEqual(mobile_start.data["challenge_id"], email_start.data["challenge_id"])
         self.assertTrue(mobile_start.data["email_started"])
         self.assertTrue(mobile_start.data["mobile_started"])
-        self.assertEqual(send_sms.call_args.args[0], "9123456782")
+        self.assertEqual(send_sms.call_args.args[0], "+919123456782")
 
         email_verified = self.client.post(
             "/api/registrations/verification/verify/",
@@ -598,6 +598,224 @@ class RegistrationDuplicateValidationTests(TestCase):
             mobile_verified.data["verification_token"],
             email_start.data["challenge_id"],
         )
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="no-reply@example.com",
+        OTP_EXPIRY_SECONDS=600,
+    )
+    @patch("registrations.views.send_mobile_otp", return_value="sent")
+    def test_mobile_and_country_code_changes_preserve_email_verification(self, send_sms):
+        email = "independent-channels@example.com"
+        start = self.client.post(
+            "/api/registrations/verification/start/",
+            {
+                "channel": "email",
+                "email": email,
+                "phone": "9123456784",
+                "phone_country_code": "+91",
+            },
+            format="json",
+        )
+        self.assertEqual(start.status_code, 200, start.data)
+        email_otp = re.search(r"\b\d{6}\b", mail.outbox[-1].body).group()
+        email_verified = self.client.post(
+            "/api/registrations/verification/verify/",
+            {
+                "challenge_id": start.data["challenge_id"],
+                "channel": "email",
+                "email": email,
+                "otp": email_otp,
+            },
+            format="json",
+        )
+        self.assertEqual(email_verified.status_code, 200, email_verified.data)
+
+        mobile_start = self.client.post(
+            "/api/registrations/verification/start/",
+            {
+                "channel": "mobile",
+                "challenge_id": start.data["challenge_id"],
+                "email": email,
+                "phone": "9234567890",
+                "phone_country_code": "+91",
+            },
+            format="json",
+        )
+        self.assertEqual(mobile_start.status_code, 200, mobile_start.data)
+        self.assertTrue(mobile_start.data["email_verified"])
+        self.assertFalse(mobile_start.data["mobile_verified"])
+        first_mobile_otp = send_sms.call_args.args[1]
+
+        country_code_change = self.client.post(
+            "/api/registrations/verification/start/",
+            {
+                "channel": "mobile",
+                "challenge_id": start.data["challenge_id"],
+                "email": email,
+                "phone": "9234567890",
+                "phone_country_code": "+971",
+            },
+            format="json",
+        )
+        self.assertEqual(country_code_change.status_code, 200, country_code_change.data)
+        self.assertEqual(send_sms.call_args.args[0], "+9719234567890")
+        self.assertTrue(country_code_change.data["email_verified"])
+        self.assertFalse(country_code_change.data["mobile_verified"])
+
+        challenge = VerificationChallenge.objects.get(pk=start.data["challenge_id"])
+        self.assertEqual(challenge.phone, "9234567890")
+        self.assertEqual(challenge.phone_country_code, "+971")
+        self.assertTrue(challenge.email_verified)
+        self.assertFalse(challenge.phone_verified)
+
+        wrong_country_code = self.client.post(
+            "/api/registrations/verification/verify/",
+            {
+                "challenge_id": start.data["challenge_id"],
+                "channel": "mobile",
+                "phone": "9234567890",
+                "phone_country_code": "+91",
+                "otp": send_sms.call_args.args[1],
+            },
+            format="json",
+        )
+        self.assertEqual(wrong_country_code.status_code, 400)
+
+        mobile_verified = self.client.post(
+            "/api/registrations/verification/verify/",
+            {
+                "challenge_id": start.data["challenge_id"],
+                "channel": "mobile",
+                "phone": "9234567890",
+                "phone_country_code": "+971",
+                "otp": send_sms.call_args.args[1],
+            },
+            format="json",
+        )
+        self.assertEqual(mobile_verified.status_code, 200, mobile_verified.data)
+        self.assertTrue(mobile_verified.data["email_verified"])
+        self.assertTrue(mobile_verified.data["mobile_verified"])
+
+        restore_data = {
+            "channel": "email",
+            "restore_only": True,
+            "challenge_id": start.data["challenge_id"],
+            "email": email,
+            "phone": "9234567890",
+            "phone_country_code": "+971",
+        }
+        restored = self.client.post(
+            "/api/registrations/verification/start/",
+            restore_data,
+            format="json",
+        )
+        self.assertEqual(restored.status_code, 200, restored.data)
+        self.assertTrue(restored.data["email_verified"])
+        self.assertTrue(restored.data["mobile_verified"])
+        self.assertLessEqual(restored.data["channel_expires_in"]["mobile"], 600)
+        send_sms.assert_has_calls([
+            call("+919234567890", first_mobile_otp),
+            call("+9719234567890", send_sms.call_args.args[1]),
+        ])
+
+        challenge.expires_at = timezone.now() - timedelta(seconds=1)
+        challenge.save(update_fields=["expires_at"])
+        expired_restore = self.client.post(
+            "/api/registrations/verification/start/",
+            restore_data,
+            format="json",
+        )
+        self.assertEqual(expired_restore.status_code, 400)
+        self.assertEqual(send_sms.call_count, 2)
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="no-reply@example.com",
+    )
+    @patch("registrations.views.send_mobile_otp", return_value="sent")
+    def test_email_change_preserves_verified_mobile_channel(self, send_sms):
+        original_email = "original-channel@example.com"
+        phone = "9123456785"
+        start = self.client.post(
+            "/api/registrations/verification/start/",
+            {
+                "channel": "email",
+                "email": original_email,
+                "phone": phone,
+            },
+            format="json",
+        )
+        mobile_start = self.client.post(
+            "/api/registrations/verification/start/",
+            {
+                "channel": "mobile",
+                "challenge_id": start.data["challenge_id"],
+                "email": original_email,
+                "phone": phone,
+            },
+            format="json",
+        )
+        self.assertEqual(mobile_start.status_code, 200, mobile_start.data)
+        mobile_verified = self.client.post(
+            "/api/registrations/verification/verify/",
+            {
+                "challenge_id": start.data["challenge_id"],
+                "channel": "mobile",
+                "phone": phone,
+                "otp": send_sms.call_args.args[1],
+            },
+            format="json",
+        )
+        self.assertEqual(mobile_verified.status_code, 200, mobile_verified.data)
+        self.assertTrue(mobile_verified.data["mobile_verified"])
+
+        changed_email = self.client.post(
+            "/api/registrations/verification/start/",
+            {
+                "channel": "email",
+                "challenge_id": start.data["challenge_id"],
+                "email": "changed-channel@example.com",
+                "phone": phone,
+                "phone_country_code": "+91",
+            },
+            format="json",
+        )
+        self.assertEqual(changed_email.status_code, 200, changed_email.data)
+        self.assertTrue(changed_email.data["mobile_verified"])
+        self.assertFalse(changed_email.data["email_verified"])
+        challenge = VerificationChallenge.objects.get(pk=start.data["challenge_id"])
+        self.assertEqual(challenge.email, "changed-channel@example.com")
+        self.assertTrue(challenge.phone_verified)
+        self.assertEqual(send_sms.call_count, 1)
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="no-reply@example.com",
+    )
+    def test_restore_only_rejects_mismatched_contact_binding(self):
+        start = self.client.post(
+            "/api/registrations/verification/start/",
+            {
+                "channel": "email",
+                "email": "restore-binding@example.com",
+                "phone": "9123456786",
+            },
+            format="json",
+        )
+        response = self.client.post(
+            "/api/registrations/verification/start/",
+            {
+                "channel": "email",
+                "restore_only": True,
+                "challenge_id": start.data["challenge_id"],
+                "email": "restore-binding@example.com",
+                "phone": "9123456786",
+                "phone_country_code": "+44",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
 
     @override_settings(
         EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
@@ -754,6 +972,7 @@ class RegistrationDuplicateValidationTests(TestCase):
             User.objects.get(email="new.user@example.com").has_usable_password()
         )
         registration = Registration.objects.get(phone="9123456780")
+        self.assertEqual(registration.phone_country_code, "+91")
         challenge = VerificationChallenge.objects.get(
             pk=mobile_verified.data["verification_token"]
         )
@@ -1349,7 +1568,7 @@ class RegistrationDuplicateValidationTests(TestCase):
         self.assertEqual(response.data["mobile_delivery"], "sent")
         self.assertNotIn("111111", json.dumps(response.data))
         self.assertNotIn("222222", json.dumps(response.data))
-        send_sms.assert_called_once_with("9123456780", "222222")
+        send_sms.assert_called_once_with("+919123456780", "222222")
 
         challenge = VerificationChallenge.objects.get(pk=response.data["challenge_id"])
         self.assertTrue(check_password("222222", challenge.phone_otp_hash))
@@ -1946,6 +2165,7 @@ class EmailVerifiedPersistenceTests(TestCase):
         reg.refresh_from_db()
         self.assertTrue(reg.email_verified)
         self.assertTrue(reg.phone_verified)
+        self.assertEqual(reg.phone_country_code, "+91")
 
     @override_settings(
         EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
@@ -1965,5 +2185,20 @@ class EmailVerifiedPersistenceTests(TestCase):
         })
         self.assertTrue(s.is_valid(), s.errors)
         with self.assertRaises(Exception):
+            s.save()
+        self.assertFalse(User.objects.filter(email="ev-persist@example.com").exists())
+
+    def test_registration_rejects_unverified_mobile_country_code(self):
+        s = RegistrationSerializer(data={
+            "full_name": "Country Code Mismatch",
+            "gender": "Male",
+            "date_of_birth": "1993-03-03",
+            "phone": "+919988776655",
+            "phone_country_code": "+971",
+            "email": "ev-persist@example.com",
+            "verification_token": str(self.challenge.pk),
+        })
+        self.assertTrue(s.is_valid(), s.errors)
+        with self.assertRaises(ValidationError):
             s.save()
         self.assertFalse(User.objects.filter(email="ev-persist@example.com").exists())

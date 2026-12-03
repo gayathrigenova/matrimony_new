@@ -882,6 +882,26 @@ export default function RegistrationReview() {
 
       </div>
 
+      {holdModalOpen && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
+          <div style={{ background: "#fff", padding: 24, borderRadius: 10, width: 420, maxWidth: "90%" }}>
+            <h3>Hold Profile</h3>
+            <label>Reason for Holding Profile</label>
+            <textarea
+              value={holdReason}
+              onChange={(e) => setHoldReason(e.target.value)}
+              placeholder="Enter the reason for holding this profile..."
+              rows={4}
+              style={styles.textarea}
+            />
+            <div style={styles.actions}>
+              <button style={styles.approveButton} disabled={actionLoading} onClick={handleHold}>Confirm Hold</button>
+              <button style={styles.rejectButton} onClick={() => setHoldModalOpen(false)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
@@ -1006,26 +1026,6 @@ function ChangeComparison({ change }) {
           <strong style={styles.changeProposed}>{value("new")}</strong>
         </div>
       </div>
-
-      {holdModalOpen && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
-          <div style={{ background: "#fff", padding: 24, borderRadius: 10, width: 420, maxWidth: "90%" }}>
-            <h3>Hold Profile</h3>
-            <label>Reason for Holding Profile</label>
-            <textarea
-              value={holdReason}
-              onChange={(e) => setHoldReason(e.target.value)}
-              placeholder="Enter the reason for holding this profile..."
-              rows={4}
-              style={styles.textarea}
-            />
-            <div style={styles.actions}>
-              <button style={styles.approveButton} disabled={actionLoading} onClick={handleHold}>Confirm Hold</button>
-              <button style={styles.rejectButton} onClick={() => setHoldModalOpen(false)}>Cancel</button>
-            </div>
-          </div>
-        </div>
-      )}
 
     </div>
   );

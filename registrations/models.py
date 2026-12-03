@@ -8,6 +8,7 @@ class VerificationChallenge(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField()
     phone = models.CharField(max_length=20)
+    phone_country_code = models.CharField(max_length=6, default="+91")
     email_otp_hash = models.CharField(max_length=128)
     phone_otp_hash = models.CharField(max_length=128)
     email_attempts = models.PositiveSmallIntegerField(default=0)
@@ -233,6 +234,8 @@ class Registration(models.Model):
         null=True,
         unique=True,
     )
+
+    phone_country_code = models.CharField(max_length=6, default="+91")
 
     phone_verified = models.BooleanField(default=False)
 

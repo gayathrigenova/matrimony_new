@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../api.js";
+import WatermarkedProfilePhoto from "../components/WatermarkedProfilePhoto";
 import "./Profile.css";
 
 export default function Profiles() {
@@ -174,5 +175,9 @@ function ProfilePhoto({ url, name }) {
   if (!url || failed) {
     return <div className="profile-image profile-image-placeholder" aria-label="No profile photo">{name?.charAt(0)?.toUpperCase() || "?"}</div>;
   }
-  return <img src={url} alt={name} className="profile-image" onError={() => setFailed(true)} />;
+  return (
+    <WatermarkedProfilePhoto className="watermarked-profile-photo--profile-card">
+      <img src={url} alt={name} className="profile-image" onError={() => setFailed(true)} />
+    </WatermarkedProfilePhoto>
+  );
 }

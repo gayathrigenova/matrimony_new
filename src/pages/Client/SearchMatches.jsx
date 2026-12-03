@@ -3,6 +3,7 @@ import { BIRTH_STAR_OPTIONS, CASTE_OPTIONS, EDUCATION_LEVEL_OPTIONS } from "../.
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
+import WatermarkedProfilePhoto from "../../components/WatermarkedProfilePhoto";
 import "./SearchMatches.css";
 
 
@@ -279,7 +280,9 @@ export default function SearchMatches() {
                 <div className="profile-card-top">
                   <div className="profile-card-image">
                     {profile.profile_photo_url ? (
-                      <img src={profile.profile_photo_url} alt={profile.full_name} />
+                      <WatermarkedProfilePhoto>
+                        <img src={profile.profile_photo_url} alt={profile.full_name} />
+                      </WatermarkedProfilePhoto>
                     ) : (
                       profile.full_name?.charAt(0)?.toUpperCase() || "U"
                     )}

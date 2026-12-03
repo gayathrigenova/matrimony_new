@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
 import ProtectedImage from "../../components/ProtectedImage";
 import ProtectedFileLink from "../../components/ProtectedFileLink";
+import WatermarkedProfilePhoto from "../../components/WatermarkedProfilePhoto";
 import "./EditProfile.css";
 
 
@@ -303,15 +304,19 @@ export default function EditProfile() {
             <h3 className="edit-form-title">Profile photo and documents</h3>
             <div className="profile-upload-preview">
               {profilePhotoPreview ? (
-                <img
-                src={profilePhotoPreview}
-                alt="Selected profile photo preview"
-                  onError={() => setProfilePhotoFailed(true)}
-                />
+                <WatermarkedProfilePhoto>
+                  <img
+                    src={profilePhotoPreview}
+                    alt="Selected profile photo preview"
+                    onError={() => setProfilePhotoFailed(true)}
+                  />
+                </WatermarkedProfilePhoto>
               ) : !review.profilePhotoMissing && review.profilePhoto?.includes("/pending-files/profile-photo/") ? (
-                <ProtectedImage src={review.profilePhoto} alt="Pending profile photo" />
+                <ProtectedImage src={review.profilePhoto} alt="Pending profile photo" watermark />
               ) : !review.profilePhotoMissing && review.profilePhoto && !profilePhotoFailed ? (
-                <img src={review.profilePhoto} alt="Current profile photo" onError={() => setProfilePhotoFailed(true)} />
+                <WatermarkedProfilePhoto>
+                  <img src={review.profilePhoto} alt="Current profile photo" onError={() => setProfilePhotoFailed(true)} />
+                </WatermarkedProfilePhoto>
               ) : (
                 <div className="edit-profile-photo-placeholder" aria-label="No profile photo">
                   {formData.full_name?.charAt(0)?.toUpperCase() || "U"}

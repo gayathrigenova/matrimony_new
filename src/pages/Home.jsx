@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 
 import { TERMS_TEXT, PRIVACY_TEXT } from "../data/legalTexts";
+import DefaultAvatar from "../components/DefaultAvatar";
 import './Home.css';
 import homeBannerImage from "../assets/Slider.png";
 import {
@@ -246,11 +247,10 @@ export default function Home() {
               to={`/profiles/${profile.id}`}
               aria-label={`View ${profile.full_name}'s profile`}
             >
-              {profile.profile_photo_url ? (
-                <img src={profile.profile_photo_url} alt={profile.full_name} className="profile-img" />
-              ) : (
-                <div className="profile-img profile-img-placeholder" role="img" aria-label="Profile photo unavailable" />
-              )}
+              <FeaturedProfilePhoto
+                url={profile.blurred_photo_url}
+                name={profile.full_name}
+              />
               <div className="profile-info">
                 <h3>
                   {profile.full_name || "Profile"}
@@ -354,5 +354,27 @@ export default function Home() {
         </div>
       )}
     </div>
+  );
+}
+
+function FeaturedProfilePhoto({ url, name }) {
+  const [failedUrl, setFailedUrl] = useState("");
+
+  if (!url || failedUrl === url) {
+    return (
+      <DefaultAvatar
+        className="profile-img profile-img-placeholder"
+        size={96}
+      />
+    );
+  }
+
+  return (
+    <img
+      src={url}
+      alt={name || "Profile photo"}
+      className="profile-img"
+      onError={() => setFailedUrl(url)}
+    />
   );
 }

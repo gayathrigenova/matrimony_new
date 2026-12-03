@@ -228,12 +228,12 @@ def notify_client_decision(registration, status_label, message=""):
 def notify_client_credentials(registration, temp_password):
     """Send welcome email with login credentials when a profile is published."""
     matrimony_id = registration.matrimony_id or ""
-    username = registration.user.username or matrimony_id
+    username = registration.user.email
     full_name = registration.full_name or "there"
     text_body = (
         f"Hello {full_name},\n\n"
-        "Congratulations! Your profile has been successfully verified and "
-        "published on Keralakkara Matrimony. Welcome to our community.\n\n"
+        "Congratulations! Welcome to Keralakkara Matrimony. Your profile has "
+        "been successfully verified and published.\n\n"
         "Your login credentials are:\n"
         f"  Your Matrimony ID  : {matrimony_id}\n"
         f"  Username           : {username}\n"

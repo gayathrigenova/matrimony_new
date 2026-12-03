@@ -1,9 +1,18 @@
 import { useEffect, useState } from "react";
 import { fetchWithTokenRefresh } from "../api.js";
+import WatermarkedProfilePhoto from "./WatermarkedProfilePhoto.jsx";
 
-export default function ProtectedImage({ src, alt, className, style }) {
-  const [blobUrl, setBlobUrl] = useState("");
-  const [failed, setFailed] = useState(false);
+export default function ProtectedImage({
+  src,
+  alt,
+  className,
+  style,
+  fallback = null,
+  watermark = false,
+  watermarkClassName = "",
+  watermarkStyle,
+}) {
+  const [image, setImage] = useState({ src: "", blobUrl: "", failed: false });
 
   useEffect(() => {
     if (!src) return undefined;
@@ -17,11 +26,10 @@ export default function ProtectedImage({ src, alt, className, style }) {
       .then((blob) => {
         if (!active) return;
         objectUrl = URL.createObjectURL(blob);
-        setBlobUrl(objectUrl);
-        setFailed(false);
+        setImage({ src, blobUrl: objectUrl, failed: false });
       })
       .catch(() => {
-        if (active) setFailed(true);
+        if (active) setImage({ src, blobUrl: "", failed: true });
       });
 
     return () => {
@@ -30,7 +38,24 @@ export default function ProtectedImage({ src, alt, className, style }) {
     };
   }, [src]);
 
-  if (failed) return <span role="status">Image unavailable</span>;
-  if (!blobUrl) return null;
-  return <img src={blobUrl} alt={alt} className={className} style={style} />;
+  const currentImage = image.src === src ? image : null;
+  if (currentImage?.failed) return fallback || <span role="status">Image unavailable</span>;
+  if (!currentImage?.blobUrl) return null;
+  const imageElement = (
+    <img
+      src={currentImage.blobUrl}
+      alt={alt}
+      className={className}
+      style={style}
+      onError={() => setImage((current) => (
+        current.src === src ? { ...current, blobUrl: "", failed: true } : current
+      ))}
+    />
+  );
+
+  return watermark ? (
+    <WatermarkedProfilePhoto className={watermarkClassName} style={watermarkStyle}>
+      {imageElement}
+    </WatermarkedProfilePhoto>
+  ) : imageElement;
 }

@@ -301,7 +301,7 @@ class NotifyClientCredentialsTests(TestCase):
             status=Registration.Status.PUBLISHED,
         )
 
-    def _send(self, password="TempPass!99"):
+    def _send(self, password="123456"):
         from notifications.emailing import notify_client_credentials
         return notify_client_credentials(self.reg, password)
 
@@ -349,12 +349,22 @@ class NotifyClientCredentialsTests(TestCase):
         self._send()
         html = mail.outbox[0].alternatives[0][0]
         self.assertIn("Username", html)
+        self.assertIn("creds@example.com", html)
 
     def test_html_contains_temp_password(self):
-        self._send("TempPass!99")
+        self._send("123456")
         html = mail.outbox[0].alternatives[0][0]
-        self.assertIn("TempPass!99", html)
+        self.assertIn("123456", html)
         self.assertIn("Temporary Password", html)
+
+    def test_html_contains_welcome_and_assigned_id_without_legacy_id_wording(self):
+        self._send()
+        html = mail.outbox[0].alternatives[0][0]
+        self.assertIn("Welcome to Keralakkara Matrimony", html)
+        self.assertIn("Your Matrimony ID", html)
+        self.assertIn("WN100077", html)
+        self.assertNotIn("Your Matrimony Profile ID", html)
+        self.assertNotIn("Nest ID", html)
 
     def test_html_contains_change_password_instruction(self):
         self._send()
@@ -377,8 +387,21 @@ class NotifyClientCredentialsTests(TestCase):
         self.assertIn("WN100077", mail.outbox[0].body)
 
     def test_text_body_contains_temp_password(self):
-        self._send("TempPass!99")
-        self.assertIn("TempPass!99", mail.outbox[0].body)
+        self._send("123456")
+        self.assertIn("123456", mail.outbox[0].body)
+
+    def test_text_body_uses_registered_email_as_username(self):
+        self._send()
+        self.assertIn("Username           : creds@example.com", mail.outbox[0].body)
+
+    def test_text_body_has_welcome_copy_and_only_matrimony_id_label(self):
+        self._send()
+        body = mail.outbox[0].body
+        self.assertIn("Welcome to Keralakkara Matrimony", body)
+        self.assertIn("Your Matrimony ID", body)
+        self.assertIn("WN100077", body)
+        self.assertNotIn("Your Matrimony Profile ID", body)
+        self.assertNotIn("Nest ID", body)
 
     def test_text_body_does_not_contain_nest_id(self):
         self._send()

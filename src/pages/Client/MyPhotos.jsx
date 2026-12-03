@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
 import ProtectedImage from "../../components/ProtectedImage";
+import WatermarkedProfilePhoto from "../../components/WatermarkedProfilePhoto";
 import "./MyPhotos.css";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
@@ -222,18 +223,26 @@ export default function MyPhotos() {
                         {slot.pending_photo_url && slot.photo_url ? (
                           <div className="photo-change-preview">
                             <div className="photo-preview-side">
-                              <img src={slot.photo_url} alt={`Current photo in slot ${slot.slot_index}`} />
+                              <WatermarkedProfilePhoto>
+                                <img src={slot.photo_url} alt={`Current photo in slot ${slot.slot_index}`} />
+                              </WatermarkedProfilePhoto>
                               <span>Current</span>
                             </div>
                             <div className="photo-preview-side proposed">
-                              <ProtectedImage src={slot.pending_photo_url} alt={`Proposed photo for slot ${slot.slot_index}`} />
+                              <ProtectedImage
+                                src={slot.pending_photo_url}
+                                alt={`Proposed photo for slot ${slot.slot_index}`}
+                                watermark
+                              />
                               <span>Proposed</span>
                             </div>
                           </div>
                         ) : slot.pending_photo_url ? (
-                          <ProtectedImage src={slot.pending_photo_url} alt={`Slot ${slot.slot_index}`} />
+                          <ProtectedImage src={slot.pending_photo_url} alt={`Slot ${slot.slot_index}`} watermark />
                         ) : (
-                          <img src={displayPhoto} alt={`Slot ${slot.slot_index}`} />
+                          <WatermarkedProfilePhoto>
+                            <img src={displayPhoto} alt={`Slot ${slot.slot_index}`} />
+                          </WatermarkedProfilePhoto>
                         )}
                         {(slot.pending_delete || slot.pending_photo_url || slot.status === "PENDING") && (
                           <div className="pending-photo-overlay">

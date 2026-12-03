@@ -2,6 +2,7 @@ import { API_URL } from "../../api.js";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
+import WatermarkedProfilePhoto from "../../components/WatermarkedProfilePhoto";
 import "./Shortlist.css";
 
 
@@ -105,7 +106,9 @@ export default function Shortlist() {
                 <div className="shortlist-card-body">
                   <div className="shortlist-avatar">
                     {item.profile_photo_url ? (
-                      <img src={item.profile_photo_url} alt={item.profile_name} />
+                      <WatermarkedProfilePhoto>
+                        <img src={item.profile_photo_url} alt={item.profile_name} />
+                      </WatermarkedProfilePhoto>
                     ) : (
                       item.profile_name?.charAt(0)?.toUpperCase() || "U"
                     )}

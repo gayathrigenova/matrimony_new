@@ -22,6 +22,15 @@
   box-sizing: border-box;
 }
 
+.App.client-dashboard-page .wn-navbar {
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.78) 0%,
+    rgba(0, 0, 0, 0.42) 62%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
 /* Brand Logo & Styling */
 .wn-nav-brand {
   display: flex;

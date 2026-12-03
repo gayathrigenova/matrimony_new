@@ -10,6 +10,10 @@ export default function Registration() {
 
   const prefill = location.state || {};
   const previousFormData = prefill.step1FormData || {};
+  const [verificationFlowId] = useState(() => (
+    prefill.verificationFlowId
+    || (window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random()}`)
+  ));
 
   const [formData, setFormData] = useState({
     name: previousFormData.name || prefill.name || prefill.registration?.full_name || "",
@@ -56,6 +60,9 @@ export default function Registration() {
         step1FormData: formData,
         step2FormData: prefill.step2FormData,
         step3FormData: prefill.step3FormData,
+        loginFormData: prefill.loginFormData,
+        verificationReference: prefill.verificationReference,
+        verificationFlowId,
       },
     });
   };

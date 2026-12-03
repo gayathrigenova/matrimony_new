@@ -63,6 +63,13 @@ class RegistrationSerializer(serializers.ModelSerializer):
         write_only=True
     )
 
+    phone_country_code = serializers.RegexField(
+        r"^\+\d{1,4}$",
+        write_only=True,
+        required=False,
+        default="+91",
+    )
+
     verification_token = serializers.UUIDField(write_only=True)
 
 
@@ -101,6 +108,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
             "profile_photo",
             "identity_document",
             "additional_document",
+            "phone_country_code",
             "father_name",
             "father_occupation",
             "mother_name",
@@ -186,6 +194,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         email = validated_data.pop("email").strip().lower()
         verification_token = validated_data.pop("verification_token")
+        phone_country_code = validated_data.pop("phone_country_code", "+91")
         try:
             with transaction.atomic():
                 try:
@@ -235,6 +244,13 @@ class RegistrationSerializer(serializers.ModelSerializer):
                             "verification request."
                         )
                     })
+                if challenge.phone_country_code != phone_country_code:
+                    raise serializers.ValidationError({
+                        "verification_token": (
+                            "The submitted mobile country code does not match the "
+                            "verification request."
+                        )
+                    })
 
                 user = User.objects.create_user(
                     email=email,
@@ -244,6 +260,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
                 )
                 registration = Registration.objects.create(
                     user=user,
+                    phone_country_code=phone_country_code,
                     phone_verified=challenge.phone_verified,
                     email_verified=challenge.email_verified,
                     **validated_data,
@@ -342,6 +359,8 @@ class PublicProfileSerializer(serializers.ModelSerializer):
 
 
 class FeaturedProfileSerializer(PublicProfileSerializer):
+    blurred_photo_url = serializers.SerializerMethodField()
+
     class Meta(PublicProfileSerializer.Meta):
         fields = [
             "id",
@@ -354,8 +373,15 @@ class FeaturedProfileSerializer(PublicProfileSerializer):
             "caste",
             "district",
             "state",
-            "profile_photo_url",
+            "blurred_photo_url",
         ]
+
+    def get_blurred_photo_url(self, obj):
+        if not obj.profile_photo:
+            return None
+        request = self.context.get("request")
+        path = f"/api/registrations/guest-photo/{obj.pk}/"
+        return request.build_absolute_uri(path) if request else path
 
 
 # =========================================================

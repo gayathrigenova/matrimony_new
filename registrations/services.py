@@ -1,9 +1,8 @@
-import string
+import secrets
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
-from django.utils.crypto import get_random_string
 
 from adminpanel.models import ProfileVerification
 from notifications.emailing import notify_client_credentials
@@ -15,10 +14,7 @@ class CredentialsEmailDeliveryError(Exception):
 
 
 def _new_temporary_password():
-    return get_random_string(
-        20,
-        allowed_chars=string.ascii_letters + string.digits + "!@#$%",
-    )
+    return f"{secrets.randbelow(1_000_000):06d}"
 
 
 def _lock_registration_and_user(registration_id):
@@ -47,8 +43,7 @@ def publish_registration(registration_id, admin_user):
 
     temporary_password = _new_temporary_password()
     user.set_password(temporary_password)
-    if not user.username and registration.matrimony_id:
-        user.username = registration.matrimony_id
+    user.username = user.email
     user.save(update_fields=["password", "username", "updated_at"])
 
     registration.status = Registration.Status.PUBLISHED
@@ -90,8 +85,7 @@ def regenerate_published_credentials(registration_id):
 
     temporary_password = _new_temporary_password()
     user.set_password(temporary_password)
-    if not user.username and registration.matrimony_id:
-        user.username = registration.matrimony_id
+    user.username = user.email
     user.save(update_fields=["password", "username", "updated_at"])
 
     if not notify_client_credentials(registration, temporary_password):

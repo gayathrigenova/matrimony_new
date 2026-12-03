@@ -44,7 +44,23 @@ class FeaturedProfileListTests(TestCase):
         self.assertNotIn("phone", profile)
         self.assertNotIn("email", profile)
         self.assertNotIn("birth_star", profile)
-        self.assertIn("profile_photo_url", profile)
+        self.assertNotIn("profile_photo_url", profile)
+        self.assertIsNone(profile["blurred_photo_url"])
+
+    def test_featured_photo_uses_guest_blurred_endpoint_without_exposing_original(self):
+        Registration.objects.filter(pk=self.profile.pk).update(
+            profile_photo="profiles/featured.jpg"
+        )
+
+        response = self.client.get("/api/registrations/featured/")
+
+        self.assertEqual(response.status_code, 200)
+        profile = response.data[0]
+        self.assertNotIn("profile_photo_url", profile)
+        self.assertEqual(
+            profile["blurred_photo_url"],
+            f"http://testserver/api/registrations/guest-photo/{self.profile.pk}/",
+        )
 
     def test_featured_profiles_include_gender_values_used_by_registration(self):
         male_user = User.objects.create_user(

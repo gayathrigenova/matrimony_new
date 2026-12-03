@@ -274,6 +274,9 @@ def _challenge_response_data(challenge, now):
     )
     return {
         "challenge_id": str(challenge.pk),
+        "email": challenge.email,
+        "phone": challenge.phone,
+        "phone_country_code": challenge.phone_country_code,
         "expires_in": max(email_expires_in, mobile_expires_in),
         "channel_expires_in": {
             "email": email_expires_in,
@@ -306,10 +309,13 @@ class VerificationStartView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        email = str(request.data.get("email", "")).strip().lower()
+        phone = str(request.data.get("phone", "")).strip()
+        phone_country_code = str(
+            request.data.get("phone_country_code", "+91")
+        ).strip()
         field = "email" if channel == "email" else "phone"
-        contact = str(request.data.get(field, "")).strip()
-        if channel == "email":
-            contact = contact.lower()
+        contact = email if channel == "email" else phone
         if not contact:
             return Response(
                 {field: f"A {'email address' if channel == 'email' else 'mobile number'} is required."},
@@ -323,6 +329,15 @@ class VerificationStartView(APIView):
                     {"email": "Enter a valid email address."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
+        elif (
+            not phone_country_code.startswith("+")
+            or not phone_country_code[1:].isdigit()
+            or len(phone_country_code) > 5
+        ):
+            return Response(
+                {"phone_country_code": "Enter a valid mobile country code."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         User = get_user_model()
         already_registered = (
@@ -377,12 +392,35 @@ class VerificationStartView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            if getattr(challenge, field) and getattr(challenge, field) != contact:
-                return Response(
-                    {"detail": "The contact does not match this verification request."},
-                    status=status.HTTP_400_BAD_REQUEST,
+            contact_changed = (
+                challenge.email != contact
+                if channel == "email"
+                else (
+                    challenge.phone != contact
+                    or challenge.phone_country_code != phone_country_code
                 )
-            if getattr(challenge, f"{field}_otp_hash"):
+            )
+            restore_only = request.data.get("restore_only") is True
+            if restore_only:
+                if (
+                    email != challenge.email
+                    or phone != challenge.phone
+                    or phone_country_code != challenge.phone_country_code
+                ):
+                    return Response(
+                        {"detail": "The saved contacts do not match this verification request."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                data = _challenge_response_data(challenge, now)
+                data.update({
+                    "verification_in_progress": True,
+                    "email_delivery": "restored",
+                    "mobile_delivery": "restored",
+                })
+                if challenge.email_verified and challenge.phone_verified:
+                    data["verification_token"] = str(challenge.pk)
+                return Response(data, status=status.HTTP_200_OK)
+            if not contact_changed and getattr(challenge, f"{field}_otp_hash"):
                 data = _challenge_response_data(challenge, now)
                 data.update({
                     "verification_in_progress": True,
@@ -393,16 +431,6 @@ class VerificationStartView(APIView):
                     data["verification_token"] = str(challenge.pk)
                 return Response(data, status=status.HTTP_200_OK)
         else:
-            email = (
-                str(request.data.get("email", "")).strip().lower()
-                if channel == "mobile"
-                else contact
-            )
-            phone = (
-                str(request.data.get("phone", "")).strip()
-                if channel == "email"
-                else contact
-            )
             challenge = None
 
         otp = _new_otp()
@@ -410,22 +438,33 @@ class VerificationStartView(APIView):
         cooldown = timedelta(seconds=settings.OTP_RESEND_COOLDOWN_SECONDS)
         if requested_challenge_id:
             setattr(challenge, field, contact)
+            if channel == "mobile":
+                challenge.phone_country_code = phone_country_code
             setattr(challenge, f"{field}_otp_hash", make_password(otp))
             setattr(challenge, f"{field}_attempts", 0)
             setattr(challenge, f"{field}_verified", False)
             setattr(challenge, f"{field}_resend_after", now + cooldown)
             setattr(challenge, f"{field}_expires_at", expires_at)
-            challenge.expires_at = max(
-                challenge.email_expires_at,
-                challenge.phone_expires_at,
-            )
-            challenge.save()
+            challenge.expires_at = max(challenge.expires_at, expires_at)
+            update_fields = [
+                field,
+                f"{field}_otp_hash",
+                f"{field}_attempts",
+                f"{field}_verified",
+                f"{field}_resend_after",
+                f"{field}_expires_at",
+                "expires_at",
+            ]
+            if channel == "mobile":
+                update_fields.append("phone_country_code")
+            challenge.save(update_fields=update_fields)
         else:
             email_expires_at = expires_at if channel == "email" else now
             phone_expires_at = expires_at if channel == "mobile" else now
             challenge = VerificationChallenge.objects.create(
                 email=email,
                 phone=phone,
+                phone_country_code=phone_country_code,
                 email_otp_hash=make_password(otp) if channel == "email" else "",
                 phone_otp_hash=make_password(otp) if channel == "mobile" else "",
                 email_resend_after=now + cooldown if channel == "email" else now,
@@ -436,12 +475,21 @@ class VerificationStartView(APIView):
             )
 
         sender = send_email_otp if channel == "email" else send_mobile_otp
+        target = contact if channel == "email" else f"{phone_country_code}{phone}"
         try:
-            delivery_mode = sender(contact, otp)
+            delivery_mode = sender(target, otp)
         except VerificationDeliveryError as exc:
             logger.warning("Verification %s delivery failed: %s", channel, exc)
-            challenge.consumed_at = timezone.now()
-            challenge.save(update_fields=["consumed_at"])
+            if requested_challenge_id:
+                setattr(challenge, f"{field}_otp_hash", "")
+                setattr(challenge, f"{field}_expires_at", timezone.now())
+                challenge.save(update_fields=[
+                    f"{field}_otp_hash",
+                    f"{field}_expires_at",
+                ])
+            else:
+                challenge.consumed_at = timezone.now()
+                challenge.save(update_fields=["consumed_at"])
             return Response(
                 {
                     "detail": (
@@ -468,9 +516,21 @@ class VerificationStartView(APIView):
 
         email = str(request.data.get("email", "")).strip().lower()
         phone = str(request.data.get("phone", "")).strip()
+        phone_country_code = str(
+            request.data.get("phone_country_code", "+91")
+        ).strip()
         if not email or not phone:
             return Response(
                 {"detail": "Email and mobile number are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if (
+            not phone_country_code.startswith("+")
+            or not phone_country_code[1:].isdigit()
+            or len(phone_country_code) > 5
+        ):
+            return Response(
+                {"phone_country_code": "Enter a valid mobile country code."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         try:
@@ -501,6 +561,7 @@ class VerificationStartView(APIView):
                     pk=requested_challenge_id,
                     email=email,
                     phone=phone,
+                    phone_country_code=phone_country_code,
                 )
             except (
                 VerificationChallenge.DoesNotExist,
@@ -545,6 +606,7 @@ class VerificationStartView(APIView):
             same_contacts = (
                 active_challenge.email == email
                 and active_challenge.phone == phone
+                and active_challenge.phone_country_code == phone_country_code
             )
             if not same_contacts and max(
                 active_challenge.email_resend_after,
@@ -575,6 +637,7 @@ class VerificationStartView(APIView):
             challenge = VerificationChallenge.objects.create(
                 email=email,
                 phone=phone,
+                phone_country_code=phone_country_code,
                 email_otp_hash=make_password(email_otp),
                 phone_otp_hash=make_password(phone_otp),
                 email_resend_after=now + cooldown,
@@ -602,7 +665,7 @@ class VerificationStartView(APIView):
         mobile_delivery = None
         for channel, sender, target, otp in (
             ("email", send_email_otp, email, email_otp),
-            ("mobile", send_mobile_otp, phone, phone_otp),
+            ("mobile", send_mobile_otp, f"{phone_country_code}{phone}", phone_otp),
         ):
             try:
                 delivery_mode = sender(target, otp)
@@ -648,7 +711,11 @@ class VerificationCodeView(APIView):
         challenge_id = request.data.get("challenge_id")
         channel = request.data.get("channel")
         otp = str(request.data.get("otp", "")).strip()
+        email = str(request.data.get("email", "")).strip().lower()
         phone = str(request.data.get("phone", "")).strip()
+        phone_country_code = str(
+            request.data.get("phone_country_code", "+91")
+        ).strip()
         if channel not in ("email", "mobile") or not otp:
             return Response(
                 {"detail": "A verification channel and code are required."},
@@ -671,7 +738,15 @@ class VerificationCodeView(APIView):
                     pk=challenge_id
                 )
                 now = timezone.now()
-                if channel == "mobile" and challenge.phone != phone:
+                if channel == "email" and email and challenge.email != email:
+                    return Response(
+                        {"detail": "The email address does not match this verification request."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                if channel == "mobile" and (
+                    challenge.phone != phone
+                    or challenge.phone_country_code != phone_country_code
+                ):
                     return Response(
                         {"detail": "The mobile number does not match this verification request."},
                         status=status.HTTP_400_BAD_REQUEST,
@@ -790,7 +865,11 @@ class VerificationResendView(APIView):
 
                 otp = _new_otp()
                 sender = send_email_otp if channel == "email" else send_mobile_otp
-                target = challenge.email if channel == "email" else challenge.phone
+                target = (
+                    challenge.email
+                    if channel == "email"
+                    else f"{challenge.phone_country_code}{challenge.phone}"
+                )
                 setattr(
                     challenge,
                     resend_field,
@@ -817,10 +896,7 @@ class VerificationResendView(APIView):
                     f"{field_channel}_expires_at",
                     channel_expires_at,
                 )
-                challenge.expires_at = max(
-                    challenge.email_expires_at,
-                    challenge.phone_expires_at,
-                )
+                challenge.expires_at = max(challenge.expires_at, channel_expires_at)
                 challenge.save(
                     update_fields=[
                         f"{field_channel}_otp_hash",

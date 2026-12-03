@@ -2,6 +2,7 @@ import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../../api.js";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
+import DefaultAvatar from "../../components/DefaultAvatar";
 import ProtectedImage from "../../components/ProtectedImage";
 import ProtectedFileLink from "../../components/ProtectedFileLink";
 import "./MyProfile.css";
@@ -156,9 +157,14 @@ export default function MyProfile() {
           <div className="profile-header-left">
             <div className="profile-header-avatar">
               {profile.profile_photo_url ? (
-                <ProtectedImage src={profile.profile_photo_url} alt={profile.full_name} />
+                <ProtectedImage
+                  src={profile.profile_photo_url}
+                  alt={profile.full_name}
+                  fallback={<DefaultAvatar size={64} />}
+                  watermark
+                />
               ) : (
-                profile.full_name?.charAt(0)?.toUpperCase() || "U"
+                <DefaultAvatar size={64} />
               )}
             </div>
             <div className="profile-header-info">
@@ -339,7 +345,12 @@ function ChangeValue({ change, side }) {
     <div className={`profile-change-value ${side}`}>
       <span>{side === "old" ? "Previous" : "Proposed"}</span>
       {url && isImage ? (
-        <ProtectedImage src={url} alt={`${side} ${fieldName.replaceAll("_", " ")}`} />
+        <ProtectedImage
+          src={url}
+          alt={`${side} ${fieldName.replaceAll("_", " ")}`}
+          watermark
+          watermarkClassName="watermarked-profile-photo--change-value"
+        />
       ) : url && isDocument ? (
         <ProtectedFileLink href={url}>{value || "View file"}</ProtectedFileLink>
       ) : side === "old" ? (

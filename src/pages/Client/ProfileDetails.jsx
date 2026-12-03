@@ -2,7 +2,9 @@ import { API_URL } from "../../api.js";
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
+import DefaultAvatar from "../../components/DefaultAvatar";
 import PremiumProfileInfo from "../../components/PremiumProfileInfo";
+import WatermarkedProfilePhoto from "../../components/WatermarkedProfilePhoto";
 import "./ProfileDetails.css";
 
 
@@ -12,6 +14,7 @@ export default function ProfileDetails() {
 
   const [profile, setProfile] = useState(null);
   const [loadedId, setLoadedId] = useState(null);
+  const [failedPhotoUrl, setFailedPhotoUrl] = useState("");
   const [error, setError] = useState("");
   const [actionFeedback, setActionFeedback] = useState({ type: "", text: "" });
   const loading = loadedId !== id;
@@ -36,6 +39,7 @@ export default function ProfileDetails() {
       })
       .then((data) => {
         setProfile(data);
+        setFailedPhotoUrl("");
 
         // Record profile view
         if (token) {
@@ -144,10 +148,16 @@ export default function ProfileDetails() {
         <div className="details-header-card">
           <div className="details-header-left">
             <div className="details-avatar">
-              {profile.profile_photo_url ? (
-                <img src={profile.profile_photo_url} alt={profile.full_name} />
+              {profile.profile_photo_url && failedPhotoUrl !== profile.profile_photo_url ? (
+                <WatermarkedProfilePhoto>
+                  <img
+                    src={profile.profile_photo_url}
+                    alt={profile.full_name}
+                    onError={() => setFailedPhotoUrl(profile.profile_photo_url)}
+                  />
+                </WatermarkedProfilePhoto>
               ) : (
-                profile.full_name?.charAt(0)?.toUpperCase() || "U"
+                <DefaultAvatar size={80} />
               )}
             </div>
             <div className="details-header-info">

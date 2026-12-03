@@ -1,5 +1,5 @@
 import { API_URL, readApiResponse } from "../api.js";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import "./RegistrationD3.css";
 import { TERMS_TEXT, PRIVACY_TEXT } from "../data/legalTexts";
@@ -25,6 +25,17 @@ const KERALA_DISTRICTS = [
 export default function RegistrationStep3() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [verificationFlowId] = useState(() => (
+    location.state?.verificationFlowId
+    || (window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random()}`)
+  ));
+  const verificationStorageKey = `registration:verification:${verificationFlowId}`;
+  const [initialVerificationReference] = useState(() => (
+    readVerificationReference(verificationStorageKey)
+    || location.state?.verificationReference
+    || null
+  ));
+  const [verificationReference, setVerificationReference] = useState(initialVerificationReference);
 
   // Step 1 + Step 2 data
   const registration = location.state?.registration || null;
@@ -67,12 +78,18 @@ export default function RegistrationStep3() {
   // =========================
   // LOGIN DETAILS STATE
   // =========================
-  const savedLogin = location.state?.loginFormData || {};
+  const savedLogin = location.state?.loginFormData || {
+    loginCountryCode: initialVerificationReference?.phoneCountryCode,
+    loginPhone: initialVerificationReference?.phone,
+    loginEmail: initialVerificationReference?.email,
+  };
   const [loginData, setLoginData] = useState({
     loginCountryCode: savedLogin.loginCountryCode || "+91",
     loginPhone: savedLogin.loginPhone || "",
     loginEmail: savedLogin.loginEmail || "",
   });
+  const loginDataRef = useRef(loginData);
+  loginDataRef.current = loginData;
   const [loginErrors, setLoginErrors] = useState({});
   const [verification, setVerification] = useState(null);
   const [verificationToken, setVerificationToken] = useState("");
@@ -87,6 +104,83 @@ export default function RegistrationStep3() {
   const [verificationMessage, setVerificationMessage] = useState({ type: "", text: "" });
   const [currentTime, setCurrentTime] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (verificationReference?.challengeId) {
+      window.sessionStorage.setItem(
+        verificationStorageKey,
+        JSON.stringify(verificationReference),
+      );
+    } else {
+      window.sessionStorage.removeItem(verificationStorageKey);
+    }
+  }, [verificationFlowId, verificationReference, verificationStorageKey]);
+
+  useEffect(() => {
+    if (!initialVerificationReference?.challengeId) return undefined;
+    let cancelled = false;
+    const restoreVerification = async () => {
+      try {
+        const response = await fetch(`${API_URL}/registrations/verification/start/`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            channel: "email",
+            restore_only: true,
+            challenge_id: initialVerificationReference.challengeId,
+            email: initialVerificationReference.email,
+            phone: initialVerificationReference.phone,
+            phone_country_code: initialVerificationReference.phoneCountryCode,
+          }),
+        });
+        const result = await readApiResponse(response);
+        if (!response.ok) {
+          if (response.status < 500 && !cancelled) {
+            setVerification(null);
+            setVerificationReference(null);
+            setVerificationToken("");
+            setVerificationMessage({
+              type: "info",
+              text: result.detail || "Your saved verification expired. Request new codes.",
+            });
+          } else if (!cancelled) {
+            setVerificationMessage({
+              type: "error",
+              text: "Could not restore verification status. Check your connection and try again.",
+            });
+          }
+          return;
+        }
+        if (cancelled) return;
+        const currentLogin = loginDataRef.current;
+        const emailMatches = currentLogin.loginEmail.trim().toLowerCase()
+          === initialVerificationReference.email;
+        const mobileMatches = currentLogin.loginPhone.trim()
+          === initialVerificationReference.phone
+          && currentLogin.loginCountryCode === initialVerificationReference.phoneCountryCode;
+        const restored = createVerificationState(result, Date.now());
+        restored.emailVerified = Boolean(result.email_verified && emailMatches);
+        restored.mobileVerified = Boolean(result.mobile_verified && mobileMatches);
+        setVerification(restored);
+        setVerificationToken(
+          restored.emailVerified && restored.mobileVerified
+            ? result.verification_token || ""
+            : "",
+        );
+      } catch {
+        if (!cancelled) {
+          setVerificationMessage({
+            type: "error",
+            text: "Could not restore verification status. Check your connection and try again.",
+          });
+        }
+      }
+    };
+    restoreVerification();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialVerificationReference]);
 
   useEffect(() => {
     if (!verification?.challengeId) return undefined;
@@ -118,23 +212,34 @@ export default function RegistrationStep3() {
     }
     setLoginData((prev) => ({ ...prev, [name]: next }));
     setLoginErrors((prev) => ({ ...prev, [name]: "" }));
-    if ((name === "loginEmail" || name === "loginPhone") && (verification || verificationToken)) {
-      setVerification(null);
+    const emailChanged = name === "loginEmail"
+      && loginData.loginEmail.trim().toLowerCase() !== next.trim().toLowerCase();
+    const mobileChanged = (
+      name === "loginPhone" && loginData.loginPhone !== next
+    ) || (
+      name === "loginCountryCode" && loginData.loginCountryCode !== next
+    );
+    if (emailChanged) {
+      setVerification((current) => current
+        ? { ...current, emailVerified: false }
+        : current);
       setVerificationToken("");
       setEmailOtp("");
-      setMobileOtp("");
-      setChannelMessages({ email: null, mobile: null });
-      setResendMessages({ email: null, mobile: null });
-      setOtpErrors({ email: "", mobile: "" });
-      setVerificationMessage({ type: "info", text: "Contact details changed. Request new verification codes." });
+      setChannelMessages((current) => ({ ...current, email: null }));
+      setResendMessages((current) => ({ ...current, email: null }));
+      setOtpErrors((current) => ({ ...current, email: "" }));
+      setVerificationMessage({ type: "info", text: "Email changed. Verify the new email address." });
     }
-    if (name === "loginCountryCode" && (verification || verificationToken)) {
-      setVerification(null);
+    if (mobileChanged) {
+      setVerification((current) => current
+        ? { ...current, mobileVerified: false }
+        : current);
       setVerificationToken("");
       setMobileOtp("");
-      setChannelMessages((c) => ({ ...c, mobile: null }));
-      setResendMessages((c) => ({ ...c, mobile: null }));
-      setOtpErrors((c) => ({ ...c, mobile: "" }));
+      setChannelMessages((current) => ({ ...current, mobile: null }));
+      setResendMessages((current) => ({ ...current, mobile: null }));
+      setOtpErrors((current) => ({ ...current, mobile: "" }));
+      setVerificationMessage({ type: "info", text: "Mobile number changed. Verify the new mobile number." });
     }
   };
 
@@ -154,7 +259,10 @@ export default function RegistrationStep3() {
         channel,
         email: loginData.loginEmail.trim().toLowerCase(),
         phone: loginData.loginPhone.trim(),
-        ...(verification?.challengeId && !allCodesExpired ? { challenge_id: verification.challengeId } : {}),
+        phone_country_code: loginData.loginCountryCode,
+        ...((verificationReference?.challengeId || verification?.challengeId) && !allCodesExpired
+          ? { challenge_id: verificationReference?.challengeId || verification.challengeId }
+          : {}),
       };
       const response = await fetch(`${API_URL}/registrations/verification/start/`, {
         method: "POST",
@@ -166,8 +274,30 @@ export default function RegistrationStep3() {
         const deliveryErrors = result.delivery_errors?.map((i) => i.detail).filter(Boolean).join(" ");
         throw new Error(deliveryErrors || result.detail || "Could not send verification code.");
       }
-      setVerification(createVerificationState(result, Date.now()));
-      setVerificationToken(result.verification_token || "");
+      const currentEmail = loginData.loginEmail.trim().toLowerCase();
+      const currentPhone = loginData.loginPhone.trim();
+      const acceptedReference = {
+        challengeId: result.challenge_id,
+        email: result.email || currentEmail,
+        phone: result.phone || currentPhone,
+        phoneCountryCode: result.phone_country_code || loginData.loginCountryCode,
+      };
+      setVerificationReference(acceptedReference);
+      const startedVerification = createVerificationState(result, Date.now());
+      startedVerification.emailVerified = Boolean(
+        result.email_verified && currentEmail === acceptedReference.email,
+      );
+      startedVerification.mobileVerified = Boolean(
+        result.mobile_verified
+        && currentPhone === acceptedReference.phone
+        && loginData.loginCountryCode === acceptedReference.phoneCountryCode,
+      );
+      setVerification(startedVerification);
+      setVerificationToken(
+        startedVerification.emailVerified && startedVerification.mobileVerified
+          ? result.verification_token || ""
+          : "",
+      );
       if (channel === "email") setEmailOtp(""); else setMobileOtp("");
       const delivery = channel === "email" ? result.email_delivery : result.mobile_delivery;
       const label = channel === "email" ? "Email" : "Mobile";
@@ -197,14 +327,29 @@ export default function RegistrationStep3() {
         body: JSON.stringify({
           challenge_id: verification.challengeId,
           channel,
+          email: loginData.loginEmail.trim().toLowerCase(),
           ...(channel === "mobile" ? { phone: loginData.loginPhone.trim() } : {}),
+          phone_country_code: loginData.loginCountryCode,
           otp,
         }),
       });
       const result = await readApiResponse(response);
       if (!response.ok) throw new Error(result.detail || "incorrect");
-      setVerification((cur) => ({ ...cur, emailVerified: result.email_verified, mobileVerified: result.mobile_verified }));
-      setVerificationToken(result.verification_token || "");
+      const emailMatches = loginData.loginEmail.trim().toLowerCase()
+        === verificationReference?.email;
+      const mobileMatches = loginData.loginPhone.trim()
+        === verificationReference?.phone
+        && loginData.loginCountryCode === verificationReference?.phoneCountryCode;
+      setVerification((cur) => ({
+        ...cur,
+        emailVerified: Boolean(result.email_verified && emailMatches),
+        mobileVerified: Boolean(result.mobile_verified && mobileMatches),
+      }));
+      setVerificationToken(
+        result.email_verified && emailMatches && result.mobile_verified && mobileMatches
+          ? result.verification_token || ""
+          : "",
+      );
       setChannelMessages((c) => ({ ...c, [channel]: { type: "success", text: `${channel === "email" ? "Email" : "Mobile number"} verified successfully.` } }));
     } catch (err) {
       const msg = /incorrect|invalid|wrong|code/i.test(err.message) ? "The verification code is incorrect." : err.message || "The verification code is incorrect.";
@@ -317,6 +462,7 @@ export default function RegistrationStep3() {
         // Login credentials
         email: loginData.loginEmail.trim().toLowerCase(),
         phone: loginData.loginPhone.trim(),
+        phone_country_code: loginData.loginCountryCode,
         verification_token: verificationToken,
         // Family Details
         father_name: formData.fatherName,
@@ -1046,6 +1192,8 @@ export default function RegistrationStep3() {
                     step2FormData: location.state?.step2FormData,
                     step3FormData: formData,
                     loginFormData: loginData,
+                    verificationReference,
+                    verificationFlowId,
                   },
                 })}
               >
@@ -1076,6 +1224,25 @@ export default function RegistrationStep3() {
       )}
     </>
   );
+}
+
+function readVerificationReference(storageKey) {
+  const saved = window.sessionStorage.getItem(storageKey);
+  if (!saved) return null;
+  try {
+    const reference = JSON.parse(saved);
+    if (
+      typeof reference.challengeId === "string"
+      && typeof reference.email === "string"
+      && typeof reference.phone === "string"
+      && typeof reference.phoneCountryCode === "string"
+    ) {
+      return reference;
+    }
+  } catch {
+    window.sessionStorage.removeItem(storageKey);
+  }
+  return null;
 }
 
 function createVerificationState(result, now) {

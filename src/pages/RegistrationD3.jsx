@@ -72,8 +72,6 @@ export default function RegistrationStep3() {
     loginCountryCode: savedLogin.loginCountryCode || "+91",
     loginPhone: savedLogin.loginPhone || "",
     loginEmail: savedLogin.loginEmail || "",
-    loginPassword: savedLogin.loginPassword || "",
-    loginConfirmPassword: savedLogin.loginConfirmPassword || "",
   });
   const [loginErrors, setLoginErrors] = useState({});
   const [verification, setVerification] = useState(null);
@@ -291,8 +289,6 @@ export default function RegistrationStep3() {
     if (!loginData.loginPhone.trim()) errors.loginPhone = "Mobile number is required.";
     else if (isIndian && phoneDigits.length !== 10) errors.loginPhone = "Enter a valid 10-digit mobile number.";
     if (!loginData.loginEmail.trim()) errors.loginEmail = "Email is required.";
-    if (!loginData.loginPassword) errors.loginPassword = "Password is required.";
-    if (loginData.loginPassword !== loginData.loginConfirmPassword) errors.loginConfirmPassword = "Passwords do not match.";
     if (Object.keys(errors).length > 0) { setLoginErrors(errors); return; }
 
     if (!verification?.emailVerified || !verification?.mobileVerified || !verificationToken) {
@@ -321,7 +317,6 @@ export default function RegistrationStep3() {
         // Login credentials
         email: loginData.loginEmail.trim().toLowerCase(),
         phone: loginData.loginPhone.trim(),
-        password: loginData.loginPassword,
         verification_token: verificationToken,
         // Family Details
         father_name: formData.fatherName,
@@ -383,7 +378,7 @@ export default function RegistrationStep3() {
         return;
       }
 
-      alert(`Registration submitted successfully!\n\nMatrimony ID: ${result.matrimony_id}\n\nYour profile is now waiting for admin verification.`);
+      alert(`Registration submitted successfully!\n\nMatrimony ID: ${result.matrimony_id}\n\nYour profile is now waiting for admin verification. Your login credentials will be sent to your email once your profile is published.`);
       navigate("/login");
     } catch (error) {
       console.error("Connection Error:", error);
@@ -1002,36 +997,8 @@ export default function RegistrationStep3() {
             </div>
 
             {/* PASSWORD */}
-            <div className="reg3-form-group">
-              <label>Password <span>*</span></label>
-              <div>
-                <input
-                  type="password"
-                  name="loginPassword"
-                  placeholder="Enter password"
-                  value={loginData.loginPassword}
-                  onChange={handleLoginChange}
-                  required
-                />
-                {loginErrors.loginPassword && <small className="reg3-field-error" role="alert">{loginErrors.loginPassword}</small>}
-              </div>
-            </div>
 
             {/* CONFIRM PASSWORD */}
-            <div className="reg3-form-group">
-              <label>Confirm Password <span>*</span></label>
-              <div>
-                <input
-                  type="password"
-                  name="loginConfirmPassword"
-                  placeholder="Re-enter password"
-                  value={loginData.loginConfirmPassword}
-                  onChange={handleLoginChange}
-                  required
-                />
-                {loginErrors.loginConfirmPassword && <small className="reg3-field-error" role="alert">{loginErrors.loginConfirmPassword}</small>}
-              </div>
-            </div>
 
             {verificationMessage.text && (
               <p className={`reg3-verification-msg ${verificationMessage.type}`} role={verificationMessage.type === "error" ? "alert" : "status"}>

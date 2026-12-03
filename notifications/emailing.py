@@ -87,20 +87,20 @@ def _format_changed_fields(changed_fields):
 
 
 def notify_registration_completed(registration):
-    profile_id = registration.matrimony_id or ""
+    matrimony_id = registration.matrimony_id or ""
     full_name = registration.full_name or "there"
-    profile_id_text = (
-        f"Matrimony Profile ID / Nest ID: {profile_id}\n\n"
-        if profile_id else ""
+    matrimony_id_text = (
+        f"Your Matrimony ID: {matrimony_id}\n\n"
+        if matrimony_id else ""
     )
     text_body = (
         f"Hello {full_name},\n\n"
-        "Welcome to Keralakkara Matrimony!\n\n"
-        "Your registration was successful. Thank you for choosing "
-        "Keralakkara Matrimony.\n\n"
-        f"{profile_id_text}"
-        "If admin approval is required for your profile, our team will review "
-        "it and contact you when the review is complete.\n\n"
+        "Thank you for submitting your profile to Keralakkara Matrimony. "
+        "Your profile has been successfully received and is currently under "
+        "verification by our team.\n\n"
+        f"{matrimony_id_text}"
+        "Once your profile is verified and published, you will receive a "
+        "separate email with your login credentials.\n\n"
         "Warm regards,\nKeralakkara Matrimony"
     )
 
@@ -109,11 +109,11 @@ def notify_registration_completed(registration):
             "notifications/registration_confirmation_email.html",
             {
                 "full_name": full_name,
-                "profile_id": profile_id,
+                "matrimony_id": matrimony_id,
             },
         )
         email = EmailMultiAlternatives(
-            subject="Welcome to Keralakkara Matrimony!",
+            subject="Your Keralakkara Matrimony Profile is Under Verification",
             body=text_body,
             from_email="info@keralakkaramatrimony.com",
             to=[registration.user.email],
@@ -223,3 +223,55 @@ def notify_client_decision(registration, status_label, message=""):
         text += f"\n\nAdmin message: {message}"
     text += "\n\nPlease log in to review your profile: " + settings.FRONTEND_URL + "/login"
     send_profile_email("Update about your Matrimony profile", text, registration.user.email)
+
+
+def notify_client_credentials(registration, temp_password):
+    """Send welcome email with login credentials when a profile is published."""
+    matrimony_id = registration.matrimony_id or ""
+    username = registration.user.username or matrimony_id
+    full_name = registration.full_name or "there"
+    text_body = (
+        f"Hello {full_name},\n\n"
+        "Congratulations! Your profile has been successfully verified and "
+        "published on Keralakkara Matrimony. Welcome to our community.\n\n"
+        "Your login credentials are:\n"
+        f"  Your Matrimony ID  : {matrimony_id}\n"
+        f"  Username           : {username}\n"
+        f"  Temporary Password : {temp_password}\n\n"
+        "Please log in and change your password immediately.\n\n"
+        "Warm regards,\nKeralakkara Matrimony"
+    )
+    try:
+        html_body = render_to_string(
+            "notifications/credentials_email.html",
+            {
+                "full_name": full_name,
+                "matrimony_id": matrimony_id,
+                "username": username,
+                "temp_password": temp_password,
+            },
+        )
+        email = EmailMultiAlternatives(
+            subject="Welcome to Keralakkara Matrimony — Your Login Credentials",
+            body=text_body,
+            from_email="info@keralakkaramatrimony.com",
+            to=[registration.user.email],
+        )
+        email.attach_alternative(html_body, "text/html")
+        sent_count = email.send(fail_silently=False)
+    except Exception as exc:
+        logger.error(
+            "Credentials email delivery failed: exception=%s detail=%s",
+            type(exc).__name__,
+            safe_email_error(
+                exc,
+                (registration.user.email, temp_password),
+            ),
+        )
+        return False
+    if sent_count != 1:
+        logger.error(
+            "Credentials email was not accepted by the configured email backend."
+        )
+        return False
+    return True

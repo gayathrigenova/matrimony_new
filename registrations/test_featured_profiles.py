@@ -77,6 +77,15 @@ class FeaturedProfileListTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data, [])
 
+    def test_inactive_accounts_are_not_featured(self):
+        self.profile.user.is_active = False
+        self.profile.user.save(update_fields=["is_active"])
+
+        response = self.client.get("/api/registrations/featured/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, [])
+
     def test_full_profile_details_still_require_authentication(self):
         response = self.client.get(
             f"/api/registrations/published/{self.profile.pk}/"

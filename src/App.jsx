@@ -53,7 +53,8 @@ function AppLayout() {
     "/shortlist",
     "/messages",
     "/photos",
-    "/settings"
+    "/settings",
+    "/membership"
   ];
 
   // Client subpages have their own dashboard layout
@@ -81,7 +82,7 @@ function AppLayout() {
           ========================= */}
 
           <Route path="/" element={<Home />} />
-          <Route path="/search" element={<ClientOnlyRoute><Search /></ClientOnlyRoute>} />
+          <Route path="/search" element={<Search />} />
           <Route path="/membership" element={<Membership />} />
           <Route path="/registration" element={<Registration />} />
           <Route path="/login" element={<Login />} />

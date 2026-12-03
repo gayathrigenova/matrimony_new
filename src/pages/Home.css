@@ -164,38 +164,44 @@
   justify-content: center;
   gap: 0.3rem;
   padding: 0.55rem;
-  border: 1px solid #dcdcdc;
+  border: 1.5px solid #dcdcdc;
   border-radius: 8px;
   font-size: 0.85rem;
   cursor: pointer;
-  background: #fafafa;
+  background: #ffffff;
   transition: all 0.2s ease;
-  color: #444;
+  color: #333;
+  font-weight: 500;
 }
 
 .gender-option.active {
   border-color: #00ab5b;
-  color: #00ab5b;
-  background: rgba(0, 171, 91, 0.04);
-  font-weight: 600;
+  color: #00733c;
+  background: #e8f7ef;
+  font-weight: 700;
 }
 
 .terms-row {
   display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.78rem;
-  color: #666;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: #333;
   margin: 0.85rem 0;
+  line-height: 1.5;
 }
 
 .terms-row input {
+  flex: 0 0 auto;
+  margin-top: 0.15rem;
   cursor: pointer;
+  width: 16px;
+  height: 16px;
+  accent-color: #00ab5b;
 }
 
-.terms-row a {
-  color: #00ab5b;
-  text-decoration: underline;
+.terms-row label {
+  cursor: pointer;
 }
 
 .hero-register-btn {

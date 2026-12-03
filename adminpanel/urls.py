@@ -6,10 +6,12 @@ from .views import (
     AdminFAQReorderView,
     AdminRegistrationListView,
     AdminRegistrationDetailView,
+    AdminRecoverRegistrationView,
     AdminApproveRegistrationView,
     AdminCorrectionRegistrationView,
     AdminRejectRegistrationView,
     AdminPublishRegistrationView,
+    AdminRegenerateCredentialsView,
     PublicFAQListView,
     AdminReportSummaryView,
     AdminReportRegistrationsView,
@@ -36,6 +38,12 @@ urlpatterns = [
     ),
 
     path(
+        "registrations/<int:pk>/recover/",
+        AdminRecoverRegistrationView.as_view(),
+        name="admin-registration-recover",
+    ),
+
+    path(
         "registrations/<int:pk>/approve/",
         AdminApproveRegistrationView.as_view(),
         name="admin-registration-approve",
@@ -57,6 +65,12 @@ urlpatterns = [
         "registrations/<int:pk>/publish/",
         AdminPublishRegistrationView.as_view(),
         name="admin-registration-publish",
+    ),
+
+    path(
+        "registrations/<int:pk>/credentials/",
+        AdminRegenerateCredentialsView.as_view(),
+        name="admin-registration-credentials",
     ),
 
     path("reports/summary/", AdminReportSummaryView.as_view(), name="admin-report-summary"),

@@ -63,11 +63,6 @@ class RegistrationSerializer(serializers.ModelSerializer):
         write_only=True
     )
 
-    password = serializers.CharField(
-        write_only=True,
-        min_length=6
-    )
-
     verification_token = serializers.UUIDField(write_only=True)
 
 
@@ -136,7 +131,6 @@ class RegistrationSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "email",
-            "password",
             "verification_token",
         ]
 
@@ -191,7 +185,6 @@ class RegistrationSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         email = validated_data.pop("email").strip().lower()
-        password = validated_data.pop("password")
         verification_token = validated_data.pop("verification_token")
         try:
             with transaction.atomic():
@@ -245,7 +238,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
 
                 user = User.objects.create_user(
                     email=email,
-                    password=password,
+                    password=None,
                     full_name=validated_data.get("full_name", ""),
                     role=User.Role.CLIENT,
                 )
@@ -363,6 +356,45 @@ class FeaturedProfileSerializer(PublicProfileSerializer):
             "state",
             "profile_photo_url",
         ]
+
+
+# =========================================================
+# GUEST PROFILE SERIALIZER  (limited, blurred photo)
+# =========================================================
+
+class GuestProfileSerializer(serializers.ModelSerializer):
+    age = serializers.SerializerMethodField()
+    blurred_photo_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Registration
+        fields = [
+            "id",
+            "full_name",
+            "age",
+            "education",
+            "education_level",
+            "birth_star",
+            "blurred_photo_url",
+        ]
+
+    def get_age(self, obj):
+        from datetime import date
+        if not obj.date_of_birth:
+            return None
+        today = date.today()
+        return (
+            today.year
+            - obj.date_of_birth.year
+            - ((today.month, today.day) < (obj.date_of_birth.month, obj.date_of_birth.day))
+        )
+
+    def get_blurred_photo_url(self, obj):
+        if not obj.profile_photo:
+            return None
+        request = self.context.get("request")
+        path = f"/api/registrations/guest-photo/{obj.pk}/"
+        return request.build_absolute_uri(path) if request else path
 
 
 # =========================================================

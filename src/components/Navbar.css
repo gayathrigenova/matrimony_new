@@ -262,10 +262,11 @@
   top: 100%;
   left: 0;
   width: 100%;
-  background: #1a1a1a;
+  background: #f0f0f0;
   padding: 0.75rem 1rem;
   box-sizing: border-box;
   z-index: 1000;
+  border-top: 1px solid #ddd;
 }
 
 .wn-mobile-search-bar form {
@@ -276,21 +277,38 @@
 
 .wn-mobile-search-bar input {
   flex: 1;
-  padding: 0.6rem 1rem;
-  border: none;
+  padding: 0.65rem 1rem;
+  border: 1px solid #ccc;
   border-radius: 8px;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   outline: none;
+  background: #f7f7f7;
+  color: #222;
 }
 
-.wn-mobile-search-bar button {
-  background: #00ab5b;
-  color: #fff;
-  border: none;
+.wn-mobile-search-bar input:focus {
+  border-color: #00ab5b;
+  background: #fff;
+}
+
+.wn-mobile-search-bar button[type="submit"] {
+  background: #f0f0f0;
+  color: #065c37;
+  border: 1px solid #ccc;
   border-radius: 8px;
-  padding: 0.6rem 1rem;
-  font-size: 1rem;
+  padding: 0.6rem 0.9rem;
+  font-size: 1.5rem;
+  line-height: 1;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 48px;
+}
+
+.wn-mobile-search-bar button[type="submit"]:hover {
+  background: #e0e0e0;
 }
 
 .wn-mobile-search-bar .wn-profile-search-result {

@@ -151,6 +151,17 @@ export default function ClientLayout({ children }) {
             <span>Shortlist</span>
           </button>
 
+          <button
+            className={`nav-item ${isActive("/membership") ? "active" : ""}`}
+            onClick={() => {
+              navigate("/membership");
+              setSidebarOpen(false);
+            }}
+          >
+            <span className="nav-icon">★</span>
+            <span>Membership</span>
+          </button>
+
           <p className="nav-heading second-heading">ACCOUNT</p>
 
           <button

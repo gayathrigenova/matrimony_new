@@ -1,4 +1,5 @@
 import os
+import re
 from smtplib import SMTPServerDisconnected
 from io import BytesIO
 import tempfile
@@ -15,7 +16,11 @@ from rest_framework.test import APIClient
 from accounts.models import User
 from adminpanel.models import ProfileChange, ProfileVerification
 from notifications.models import Notification
-from registrations.models import ClientPhoto, Registration
+from registrations.models import (
+    ClientPhoto,
+    ProfileLifecycleEvent,
+    Registration,
+)
 
 
 class ProfileReviewWorkflowTests(TestCase):
@@ -192,7 +197,7 @@ class ProfileReviewWorkflowTests(TestCase):
         self.assertEqual(self.client_user.email, "updated@example.com")
 
     def test_email_change_rejects_an_address_owned_by_another_account(self):
-        User.objects.create_user(email="taken@example.com", ******)
+        User.objects.create_user(email="taken@example.com")
 
         response = self.client_api.patch(
             "/api/registrations/my-profile/",
@@ -662,7 +667,7 @@ class ProfileReviewWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertTrue(Registration.objects.filter(pk=self.registration.pk).exists())
 
-    def test_admin_can_delete_profile_and_related_records(self):
+    def test_admin_archives_profile_and_retains_related_records_and_files(self):
         ProfileVerification.objects.create(client=self.client_user)
         ProfileChange.objects.create(
             registration=self.registration,
@@ -698,16 +703,35 @@ class ProfileReviewWorkflowTests(TestCase):
             )
 
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertFalse(Registration.objects.filter(pk=self.registration.pk).exists())
-        self.assertFalse(ClientPhoto.objects.filter(registration=self.registration).exists())
-        self.assertFalse(ProfileChange.objects.filter(user=self.client_user).exists())
-        self.assertFalse(ProfileVerification.objects.filter(client=self.client_user).exists())
-        self.assertFalse(User.objects.filter(pk=self.client_user.pk).exists())
+        self.registration.refresh_from_db()
+        self.client_user.refresh_from_db()
+        self.assertEqual(self.registration.status, Registration.Status.ARCHIVED)
+        self.assertTrue(self.registration.matrimony_id.startswith("KM1258"))
+        self.assertFalse(self.client_user.is_active)
+        self.assertTrue(Registration.objects.filter(pk=self.registration.pk).exists())
+        self.assertTrue(ClientPhoto.objects.filter(registration=self.registration).exists())
+        self.assertTrue(ProfileChange.objects.filter(user=self.client_user).exists())
+        self.assertTrue(ProfileVerification.objects.filter(client=self.client_user).exists())
+        self.assertTrue(User.objects.filter(pk=self.client_user.pk).exists())
         notification.refresh_from_db()
-        self.assertIsNone(notification.registration_id)
-        self.assertFalse(profile_photo_storage.exists(profile_photo_name))
+        self.assertEqual(notification.registration_id, self.registration.pk)
+        self.assertTrue(profile_photo_storage.exists(profile_photo_name))
+        delete_event = ProfileLifecycleEvent.objects.get(
+            registration=self.registration,
+            action=ProfileLifecycleEvent.Action.PROFILE_ARCHIVED,
+        )
+        self.assertEqual(delete_event.performed_by, self.admin_user)
+        self.assertIsNotNone(delete_event.performed_at)
+        self.assertEqual(
+            ProfileLifecycleEvent.objects.get(
+                user=self.client_user,
+                registration__isnull=True,
+                action=ProfileLifecycleEvent.Action.ACCOUNT_DEACTIVATED,
+            ).performed_by,
+            self.admin_user,
+        )
 
-    def test_deleting_one_profile_keeps_account_with_other_profiles(self):
+    def test_archiving_one_profile_keeps_account_active_with_other_profiles(self):
         other_registration = Registration.objects.create(
             user=self.client_user,
             full_name="Another Profile",
@@ -720,9 +744,106 @@ class ProfileReviewWorkflowTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertFalse(Registration.objects.filter(pk=self.registration.pk).exists())
+        self.registration.refresh_from_db()
+        self.assertEqual(self.registration.status, Registration.Status.ARCHIVED)
         self.assertTrue(Registration.objects.filter(pk=other_registration.pk).exists())
         self.assertTrue(User.objects.filter(pk=self.client_user.pk).exists())
+        self.client_user.refresh_from_db()
+        self.assertTrue(self.client_user.is_active)
+
+    def test_admin_can_recover_archived_profile_for_review_without_publishing(self):
+        original_matrimony_id = self.registration.matrimony_id
+        self.registration.profile_photo = "profiles/retained.jpg"
+        self.registration.save(update_fields=["profile_photo", "updated_at"])
+        archived = self.admin_api.delete(
+            f"/api/adminpanel/registrations/{self.registration.pk}/"
+        )
+        self.assertEqual(archived.status_code, 200, archived.data)
+
+        client_recovery = self.client_api.post(
+            f"/api/adminpanel/registrations/{self.registration.pk}/recover/"
+        )
+        self.assertEqual(client_recovery.status_code, 403)
+
+        recovered = self.admin_api.post(
+            f"/api/adminpanel/registrations/{self.registration.pk}/recover/"
+        )
+        self.assertEqual(recovered.status_code, 200, recovered.data)
+        self.registration.refresh_from_db()
+        self.client_user.refresh_from_db()
+        self.assertTrue(self.client_user.is_active)
+        self.assertEqual(
+            self.registration.status,
+            Registration.Status.UNDER_REVIEW,
+        )
+        self.assertEqual(self.registration.matrimony_id, original_matrimony_id)
+        self.assertEqual(recovered.data["matrimony_id"], original_matrimony_id)
+        self.assertFalse(
+            Registration.objects.filter(
+                pk=self.registration.pk,
+                status=Registration.Status.PUBLISHED,
+            ).exists()
+        )
+        recovery_event = ProfileLifecycleEvent.objects.get(
+            registration=self.registration,
+            action=ProfileLifecycleEvent.Action.PROFILE_RECOVERED,
+        )
+        self.assertEqual(recovery_event.performed_by, self.admin_user)
+        self.assertIsNotNone(recovery_event.performed_at)
+        details = self.admin_api.get(
+            f"/api/adminpanel/registrations/{self.registration.pk}/"
+        )
+        self.assertEqual(details.status_code, 200, details.data)
+        self.assertEqual(len(details.data["lifecycle_events"]), 4)
+
+    def test_recovering_inactive_account_returns_all_published_profiles_to_review(self):
+        sibling = Registration.objects.create(
+            user=self.client_user,
+            full_name="Sibling Profile",
+            gender="Female",
+            date_of_birth=date(1997, 1, 1),
+            status=Registration.Status.PUBLISHED,
+        )
+        self.client_user.is_active = False
+        self.client_user.save(update_fields=["is_active"])
+
+        response = self.admin_api.post(
+            f"/api/adminpanel/registrations/{self.registration.pk}/recover/"
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.client_user.refresh_from_db()
+        self.registration.refresh_from_db()
+        sibling.refresh_from_db()
+        self.assertTrue(self.client_user.is_active)
+        self.assertEqual(
+            self.registration.status,
+            Registration.Status.UNDER_REVIEW,
+        )
+        self.assertEqual(sibling.status, Registration.Status.UNDER_REVIEW)
+        self.assertEqual(
+            ProfileLifecycleEvent.objects.filter(
+                user=self.client_user,
+                action=ProfileLifecycleEvent.Action.ACCOUNT_REACTIVATED,
+                performed_by=self.admin_user,
+            ).count(),
+            1,
+        )
+
+    def test_admin_registration_list_keeps_archived_records_searchable(self):
+        self.admin_api.delete(
+            f"/api/adminpanel/registrations/{self.registration.pk}/"
+        )
+        response = self.admin_api.get("/api/adminpanel/registrations/")
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(len(response.data), 1)
+        row = response.data[0]["registration"]
+        self.assertEqual(row["id"], self.registration.pk)
+        self.assertEqual(row["status"], Registration.Status.ARCHIVED)
+        self.assertEqual(row["matrimony_id"], self.registration.matrimony_id)
+        self.assertEqual(row["email"], self.client_user.email)
+        self.assertFalse(row["account_active"])
 
     def test_registration_list_is_available_to_admin_but_forbidden_to_client(self):
         client_response = self.client_api.get("/api/adminpanel/registrations/")
@@ -735,6 +856,8 @@ class ProfileReviewWorkflowTests(TestCase):
     def test_initial_profile_email_is_sent_after_publication(self):
         self.registration.status = Registration.Status.PENDING
         self.registration.save(update_fields=["status"])
+        self.client_user.set_unusable_password()
+        self.client_user.save(update_fields=["password"])
         self.assertFalse(
             ProfileVerification.objects.filter(client=self.client_user).exists()
         )
@@ -743,6 +866,7 @@ class ProfileReviewWorkflowTests(TestCase):
             self.assertEqual(approved.status_code, 200)
             self.assertEqual(approved.data["status"], Registration.Status.APPROVED)
             self.assertEqual(approved.data["matrimony_id"], self.registration.matrimony_id)
+            self.assertEqual(mail.outbox, [])
             self.assertEqual(
                 ProfileVerification.objects.get(client=self.client_user).status,
                 ProfileVerification.Status.APPROVED,
@@ -750,16 +874,147 @@ class ProfileReviewWorkflowTests(TestCase):
             published = self.admin_api.post(f"/api/adminpanel/registrations/{self.registration.pk}/publish/")
             self.assertEqual(published.status_code, 200)
         self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].subject, "Your Matrimony Profile Has Been Approved")
-        self.assertIn(
-            "https://keralakkaramatrimony.com/login",
-            mail.outbox[0].body,
+        welcome = mail.outbox[0]
+        self.assertIn("Welcome to Keralakkara Matrimony", welcome.subject)
+        self.assertIn(self.registration.matrimony_id, welcome.body)
+        self.assertIn(self.registration.matrimony_id, welcome.alternatives[0][0])
+        self.assertIn("Client User", welcome.body)
+        temporary_password = re.search(
+            r"Temporary Password\s*:\s*(\S+)", welcome.body
+        ).group(1)
+        self.client_user.refresh_from_db()
+        self.assertIn(self.client_user.username, welcome.body)
+        self.assertTrue(self.client_user.check_password(temporary_password))
+        self.assertNotIn(temporary_password, str(published.data))
+
+        login_api = APIClient()
+        login = login_api.post(
+            "/api/accounts/login/",
+            {
+                "username": self.client_user.username,
+                "password": temporary_password,
+            },
+            format="json",
         )
-        self.assertEqual(
-            self.admin_api.post(f"/api/adminpanel/registrations/{self.registration.pk}/approve/").status_code,
-            200,
+        self.assertEqual(login.status_code, 200, login.data)
+        login_api.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {login.data['access']}"
         )
+        changed = login_api.post(
+            "/api/accounts/change-password/",
+            {
+                "old_password": temporary_password,
+                "new_password": "updated-secure-password-91",
+            },
+            format="json",
+        )
+        self.assertEqual(changed.status_code, 200, changed.data)
+        self.client_user.refresh_from_db()
+        self.assertTrue(
+            self.client_user.check_password("updated-secure-password-91")
+        )
+
+        password_before_repeat = self.client_user.password
+        repeated = self.admin_api.post(
+            f"/api/adminpanel/registrations/{self.registration.pk}/publish/"
+        )
+        self.assertEqual(repeated.status_code, 400)
+        self.client_user.refresh_from_db()
+        self.assertEqual(self.client_user.password, password_before_repeat)
         self.assertEqual(len(mail.outbox), 1)
+
+    def test_publishing_succeeds_when_welcome_email_delivery_fails(self):
+        self.registration.status = Registration.Status.APPROVED
+        self.registration.save(update_fields=["status"])
+        self.client_user.set_unusable_password()
+        self.client_user.save(update_fields=["password"])
+
+        with patch(
+            "notifications.emailing.EmailMultiAlternatives.send",
+            side_effect=SMTPServerDisconnected("mail provider unavailable"),
+        ):
+            with self.assertLogs("notifications.emailing", level="ERROR"):
+                with self.captureOnCommitCallbacks(execute=True):
+                    response = self.admin_api.post(
+                        f"/api/adminpanel/registrations/{self.registration.pk}/publish/"
+                    )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.registration.refresh_from_db()
+        self.client_user.refresh_from_db()
+        self.assertEqual(self.registration.status, Registration.Status.PUBLISHED)
+        self.assertTrue(self.client_user.has_usable_password())
+
+    def test_admin_can_regenerate_credentials_for_published_profile(self):
+        ProfileVerification.objects.create(
+            client=self.client_user,
+            status=ProfileVerification.Status.APPROVED,
+        )
+        old_password_hash = self.client_user.password
+        response = self.admin_api.post(
+            f"/api/adminpanel/registrations/{self.registration.pk}/credentials/"
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertNotIn("password", str(response.data).lower())
+        self.assertEqual(len(mail.outbox), 1)
+        welcome = mail.outbox[0]
+        self.assertIn(self.registration.matrimony_id, welcome.body)
+        temporary_password = re.search(
+            r"Temporary Password\s*:\s*(\S+)", welcome.body
+        ).group(1)
+        self.client_user.refresh_from_db()
+        self.assertNotEqual(self.client_user.password, old_password_hash)
+        self.assertTrue(self.client_user.check_password(temporary_password))
+
+        login = APIClient().post(
+            "/api/accounts/login/",
+            {
+                "username": self.client_user.username,
+                "password": temporary_password,
+            },
+            format="json",
+        )
+        self.assertEqual(login.status_code, 200, login.data)
+
+    def test_failed_credential_regeneration_preserves_existing_password(self):
+        old_password_hash = self.client_user.password
+        with patch(
+            "registrations.services._new_temporary_password",
+            return_value="sensitive-test-password",
+        ):
+            with patch(
+                "notifications.emailing.EmailMultiAlternatives.send",
+                side_effect=SMTPServerDisconnected("mail provider unavailable"),
+            ):
+                with self.assertLogs("notifications.emailing", level="ERROR"):
+                    response = self.admin_api.post(
+                        f"/api/adminpanel/registrations/{self.registration.pk}/credentials/"
+                    )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("sensitive-test-password", str(response.data))
+        self.client_user.refresh_from_db()
+        self.assertEqual(self.client_user.password, old_password_hash)
+        self.assertEqual(mail.outbox, [])
+
+    def test_client_cannot_regenerate_published_credentials(self):
+        response = self.client_api.post(
+            f"/api/adminpanel/registrations/{self.registration.pk}/credentials/"
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_credentials_cannot_be_regenerated_before_publication(self):
+        self.registration.status = Registration.Status.APPROVED
+        self.registration.save(update_fields=["status"])
+
+        response = self.admin_api.post(
+            f"/api/adminpanel/registrations/{self.registration.pk}/credentials/"
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(mail.outbox, [])
 
     def test_rejected_published_profile_edit_keeps_approved_version_live(self):
         with self.captureOnCommitCallbacks(execute=True):

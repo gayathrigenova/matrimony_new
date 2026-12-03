@@ -9,7 +9,11 @@ from rest_framework.views import APIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from accounts.permissions import IsAdmin
-from registrations.models import ClientPhoto, Registration
+from registrations.models import (
+    ClientPhoto,
+    ProfileLifecycleEvent,
+    Registration,
+)
 
 from .models import FAQ, ProfileVerification
 from .serializers import (
@@ -22,6 +26,13 @@ from .models import ProfileChange
 from notifications.emailing import (
     notify_client_approval,
     notify_client_decision,
+)
+from registrations.services import (
+    CredentialsEmailDeliveryError,
+    archive_registration,
+    publish_registration,
+    recover_registration,
+    regenerate_published_credentials,
 )
 import logging
 from datetime import date
@@ -119,6 +130,7 @@ def clear_pending_gallery(registration):
 def registration_payload(registration, request, change=None):
     data = RegistrationCheckingSerializer(registration, context={"request": request}).data
     data["email"] = registration.user.email
+    data["account_active"] = registration.user.is_active
     for field in ("identity_document", "additional_document"):
         if getattr(registration, field):
             kind = "client-" + field.replace("_", "-")
@@ -232,12 +244,12 @@ class AdminRegistrationListView(APIView):
                 verification.save(update_fields=["status", "updated_at"])
 
             data.append({
-                "verification": ProfileVerificationSerializer(
-                    verification
-                ).data,
-                "registration": RegistrationCheckingSerializer(
-                    registration
-                ).data,
+                "verification": ProfileVerificationSerializer(verification).data,
+                "registration": {
+                    **RegistrationCheckingSerializer(registration).data,
+                    "email": registration.user.email,
+                    "account_active": registration.user.is_active,
+                },
                 "has_pending_changes": bool(change),
             })
 
@@ -288,73 +300,80 @@ class AdminRegistrationDetailView(APIView):
                 "created_at": change.created_at,
             } if change else None),
             "pending_photos": pending_photos,
+            "lifecycle_events": [
+                {
+                    "action": event.action,
+                    "performed_at": event.performed_at,
+                    "performed_by": (
+                        event.performed_by.full_name
+                        or event.performed_by.email
+                        if event.performed_by else "System"
+                    ),
+                    "previous_status": event.previous_status,
+                    "new_status": event.new_status,
+                    "reason": event.reason,
+                }
+                for event in ProfileLifecycleEvent.objects.filter(
+                    Q(registration=registration)
+                    | Q(user=registration.user, registration__isnull=True)
+                ).select_related("performed_by").order_by(
+                    "-performed_at", "-pk"
+                )
+            ],
         })
 
     def delete(self, request, pk):
         try:
-            registration = Registration.objects.select_related("user").get(pk=pk)
+            registration, archived = archive_registration(
+                pk,
+                request.user,
+                (request.data.get("reason") or "").strip(),
+            )
         except Registration.DoesNotExist:
             return Response(
                 {"detail": "Registration not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        user = registration.user
-        stored_files = []
-        file_fields = (
-            "profile_photo",
-            "horoscope_file",
-            "identity_document",
-            "additional_document",
-        )
-        for field_name in file_fields:
-            file_field = getattr(registration, field_name)
-            if file_field:
-                stored_files.append((file_field.storage, file_field.name))
+        return Response({
+            "message": (
+                "Profile archived; all account data and uploaded files have been retained."
+                if archived else "Profile is already archived."
+            ),
+            "status": registration.status,
+        })
 
-        for photo in registration.photos.all():
-            for field_name in ("photo", "pending_photo"):
-                file_field = getattr(photo, field_name)
-                if file_field:
-                    stored_files.append((file_field.storage, file_field.name))
 
-        for change in registration.profile_changes.all():
-            for field_name in (
-                "pending_profile_photo",
-                "pending_identity_document",
-                "pending_additional_document",
-            ):
-                file_field = getattr(change, field_name)
-                if file_field:
-                    stored_files.append((file_field.storage, file_field.name))
+class AdminRecoverRegistrationView(APIView):
+    permission_classes = [IsAuthenticated, IsAdmin]
 
-        with transaction.atomic():
-            registration.delete()
-            if not Registration.objects.filter(user=user).exists():
-                user.delete()
-
-            transaction.on_commit(
-                lambda: self._delete_profile_files(stored_files, pk)
+    def post(self, request, pk):
+        try:
+            registration, recovered = recover_registration(pk, request.user)
+        except Registration.DoesNotExist:
+            return Response(
+                {"detail": "Registration not found."},
+                status=status.HTTP_404_NOT_FOUND,
             )
 
-        return Response({"message": "Profile deleted successfully."})
+        if not recovered:
+            return Response(
+                {
+                    "detail": (
+                        "Only archived, rejected, or inactive profiles "
+                        "can be recovered."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
-    @staticmethod
-    def _delete_profile_files(stored_files, registration_id):
-        deleted = set()
-        for storage, file_name in stored_files:
-            key = (id(storage), file_name)
-            if key in deleted:
-                continue
-            deleted.add(key)
-            try:
-                storage.delete(file_name)
-            except Exception:
-                logger.exception(
-                    "Could not delete uploaded file for registration %s (file=%s)",
-                    registration_id,
-                    file_name,
-                )
+        return Response({
+            "message": (
+                "Profile recovered for admin review. It has not been published."
+            ),
+            "status": registration.status,
+            "matrimony_id": registration.matrimony_id,
+        })
 
 
 class AdminApproveRegistrationView(APIView):
@@ -384,6 +403,20 @@ class AdminApproveRegistrationView(APIView):
             return Response(
                 {"detail": "Registration not found."},
                 status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if (
+            registration.status == Registration.Status.ARCHIVED
+            or not registration.user.is_active
+        ):
+            return Response(
+                {
+                    "detail": (
+                        "Recover the profile first. Recovered profiles return to "
+                        "under review and are not published automatically."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         change = pending_change(registration)
@@ -718,14 +751,14 @@ class AdminPublishRegistrationView(APIView):
 
     def post(self, request, pk):
         try:
-            registration = Registration.objects.get(pk=pk)
+            registration, published = publish_registration(pk, request.user)
         except Registration.DoesNotExist:
             return Response(
                 {"detail": "Registration not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        if registration.status != Registration.Status.APPROVED:
+        if not published:
             return Response(
                 {
                     "detail": (
@@ -736,35 +769,51 @@ class AdminPublishRegistrationView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        verification, created = ProfileVerification.objects.get_or_create(
-            client=registration.user
-        )
-
-        verification.status = ProfileVerification.Status.APPROVED
-        verification.assigned_admin = request.user
-        verification.reviewed_at = timezone.now()
-        verification.save()
-
-        registration.status = Registration.Status.PUBLISHED
-        registration.published_at = timezone.now()
-
-        registration.save(
-            update_fields=[
-                "status",
-                "published_at",
-                "updated_at",
-            ]
-        )
-        verification.status = ProfileVerification.Status.APPROVED
-        verification.assigned_admin = request.user
-        verification.reviewed_at = timezone.now()
-        verification.save(update_fields=["status", "assigned_admin", "reviewed_at", "updated_at"])
-        transaction.on_commit(lambda: notify_client_approval(registration, updated=False))
-
         return Response({
             "message": "Registration published successfully.",
             "status": registration.status,
             "matrimony_id": registration.matrimony_id,
+        })
+
+
+class AdminRegenerateCredentialsView(APIView):
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def post(self, request, pk):
+        try:
+            registration, regenerated = regenerate_published_credentials(pk)
+        except Registration.DoesNotExist:
+            return Response(
+                {"detail": "Registration not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        except CredentialsEmailDeliveryError:
+            return Response(
+                {
+                    "detail": (
+                        "Credentials email could not be delivered. "
+                        "The existing password remains unchanged; retry to "
+                        "generate and email new credentials."
+                    )
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        if not regenerated:
+            return Response(
+                {
+                    "detail": (
+                        "Credentials can only be regenerated for a published profile."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response({
+            "message": (
+                "New login credentials were emailed to the registered address."
+            ),
+            "status": registration.status,
         })
 
 

@@ -149,7 +149,7 @@ export default function Home() {
           
           {!isAuthenticated && <div className="hero-form-card">
             <div className="hero-form-header">
-              <h3>Find Your Partner From Profiles</h3>
+              <h3>Create Your Profile</h3>
             </div>
             <form onSubmit={handleRegisterSubmit}>
               <div className="hero-form-row">

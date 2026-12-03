@@ -1,9 +1,29 @@
 from django.contrib import admin
-from .models import Registration
+from .models import ProfileLifecycleEvent, Registration
+
+
+class ProfileLifecycleEventInline(admin.TabularInline):
+    model = ProfileLifecycleEvent
+    fk_name = "registration"
+    extra = 0
+    can_delete = False
+    fields = (
+        "action",
+        "performed_by",
+        "performed_at",
+        "previous_status",
+        "new_status",
+        "reason",
+    )
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Registration)
 class RegistrationAdmin(admin.ModelAdmin):
+    inlines = (ProfileLifecycleEventInline,)
 
     list_display = (
         "matrimony_id",
@@ -144,3 +164,41 @@ class RegistrationAdmin(admin.ModelAdmin):
             },
         ),
     )
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ProfileLifecycleEvent)
+class ProfileLifecycleEventAdmin(admin.ModelAdmin):
+    list_display = (
+        "action",
+        "registration",
+        "user",
+        "performed_by",
+        "performed_at",
+    )
+    list_filter = ("action", "performed_at")
+    search_fields = (
+        "registration__matrimony_id",
+        "registration__full_name",
+        "user__email",
+        "user__full_name",
+        "performed_by__email",
+    )
+    readonly_fields = (
+        "user",
+        "registration",
+        "performed_by",
+        "action",
+        "previous_status",
+        "new_status",
+        "reason",
+        "performed_at",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

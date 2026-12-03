@@ -68,6 +68,8 @@ export default function RegistrationReview() {
   const [actionLoading, setActionLoading] = useState(false);
 
   const [reason, setReason] = useState("");
+  const [holdReason, setHoldReason] = useState("");
+  const [holdModalOpen, setHoldModalOpen] = useState(false);
 
   const token = localStorage.getItem("access_token");
 
@@ -214,9 +216,133 @@ export default function RegistrationReview() {
     }
   };
 
-  // ==========================================
-  // LOADING
-  // ==========================================
+  const handleHold = async () => {
+    if (!holdReason.trim()) {
+      alert("Please enter the hold reason.");
+      return;
+    }
+    try {
+      setActionLoading(true);
+      const response = await fetchWithTokenRefresh(
+        `${API_URL}/adminpanel/registrations/${id}/hold/`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ hold_reason: holdReason.trim() }),
+          authRedirect: "/admin/login",
+        }
+      );
+      if (response.status === 401) return;
+      const data = await readApiResponse(response);
+      if (!response.ok) {
+        alert(data.detail || "Unable to hold profile.");
+        return;
+      }
+      setHoldModalOpen(false);
+      setHoldReason("");
+      await fetchRegistration();
+    } catch (e) {
+      alert("Unable to connect.");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleReleaseHold = async () => {
+    if (!window.confirm("Release hold?")) return;
+    try {
+      setActionLoading(true);
+      const response = await fetchWithTokenRefresh(
+        `${API_URL}/adminpanel/registrations/${id}/release-hold/`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          authRedirect: "/admin/login",
+        }
+      );
+      const data = await readApiResponse(response);
+      if (!response.ok) {
+        alert(data.detail || "Unable to release hold.");
+        return;
+      }
+      await fetchRegistration();
+    } catch (e) {
+      alert("Unable to connect.");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleRegenerateCredentials = async () => {
+    if (!window.confirm(
+      "Generate a new temporary password and email it to the registered address? The current password will stop working."
+    )) return;
+    try {
+      setActionLoading(true);
+      const response = await fetchWithTokenRefresh(
+        `${API_URL}/adminpanel/registrations/${id}/credentials/`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          authRedirect: "/admin/login",
+        }
+      );
+      const data = await readApiResponse(response);
+      if (!response.ok) {
+        alert(data.detail || "Unable to email new login credentials.");
+        return;
+      }
+      alert(data.message || "New login credentials were emailed.");
+    } catch (error) {
+      console.error("Credential regeneration failed:", error);
+      alert("Unable to connect to backend server.");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleRecover = async () => {
+    if (!window.confirm(
+      "Recover this profile for administrator review? It will not be published automatically."
+    )) return;
+    try {
+      setActionLoading(true);
+      const response = await fetchWithTokenRefresh(
+        `${API_URL}/adminpanel/registrations/${id}/recover/`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          authRedirect: "/admin/login",
+        }
+      );
+      if (response.status === 401) return;
+      const data = await readApiResponse(response);
+      if (!response.ok) {
+        alert(data.detail || "Unable to recover this profile.");
+        return;
+      }
+      alert(data.message || "Profile recovered for administrator review.");
+      await fetchRegistration();
+    } catch (error) {
+      console.error("Profile recovery failed:", error);
+      alert("Unable to connect to backend server.");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   if (loading) {
     return (
       <div style={styles.center}>
@@ -254,10 +380,16 @@ export default function RegistrationReview() {
   // ==========================================
   // STATUS
   // ==========================================
-  const status =
-    verification.status ||
-    data.status ||
-    "PENDING";
+  const status = data.status === "ARCHIVED"
+    ? "ARCHIVED"
+    : !data.account_active
+      ? "INACTIVE"
+      : data.status === "REJECTED"
+        ? "REJECTED"
+        : verification.status || data.status || "PENDING";
+  const requiresRecovery = data.status === "ARCHIVED"
+    || !data.account_active
+    || data.status === "REJECTED";
   const changedFields = registration.pending_change?.changed_fields || [];
 
   return (
@@ -320,6 +452,25 @@ export default function RegistrationReview() {
         </div>
 
       </div>
+
+      {registration.lifecycle_events?.length > 0 && (
+        <Section title="Profile Lifecycle History">
+          <div style={styles.lifecycleHistory}>
+            {registration.lifecycle_events.map((event, index) => (
+              <div
+                key={`${event.action}-${event.performed_at}-${index}`}
+                style={styles.lifecycleEvent}
+              >
+                <strong>{formatStatus(event.action)}</strong>
+                <span>
+                  {event.performed_by} · {new Date(event.performed_at).toLocaleString()}
+                </span>
+                {event.reason && <p>{event.reason}</p>}
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
 
       {changedFields.length > 0 && (
         <Section title="Profile Changes Awaiting Review">
@@ -647,45 +798,83 @@ export default function RegistrationReview() {
         {/* Buttons */}
         <div style={styles.actions}>
 
-          <button
-            style={styles.approveButton}
-            disabled={actionLoading}
-            onClick={() =>
-              handleAction("approve")
-            }
-          >
-            ✓ Approve
-          </button>
+          {requiresRecovery ? (
+            <button
+              style={styles.approveButton}
+              disabled={actionLoading}
+              onClick={handleRecover}
+            >
+              Recover for Review
+            </button>
+          ) : (
+            <>
+              {status !== "REJECTED" && (
+                <>
+                  <button
+                    style={styles.approveButton}
+                    disabled={actionLoading}
+                    onClick={() => handleAction("approve")}
+                  >
+                    ✓ Approve
+                  </button>
 
-          <button
-            style={styles.correctionButton}
-            disabled={actionLoading}
-            onClick={() =>
-              handleAction("correction")
-            }
-          >
-            ✎ Request Correction
-          </button>
+                  <button
+                    style={styles.correctionButton}
+                    disabled={actionLoading}
+                    onClick={() => handleAction("correction")}
+                  >
+                    ✎ Request Correction
+                  </button>
 
-          <button
-            style={styles.rejectButton}
-            disabled={actionLoading}
-            onClick={() =>
-              handleAction("reject")
-            }
-          >
-            ✕ Reject
-          </button>
+                  <button
+                    style={styles.rejectButton}
+                    disabled={actionLoading}
+                    onClick={() => handleAction("reject")}
+                  >
+                    ✕ Reject
+                  </button>
+                </>
+              )}
 
-          {status === "APPROVED" && (
+              {status === "APPROVED" && (
+                <button
+                  style={styles.publishButton}
+                  disabled={actionLoading}
+                  onClick={() => handleAction("publish")}
+                >
+                  ✓ Publish Profile
+                </button>
+              )}
+            </>
+          )}
+
+          {data.status === "PUBLISHED" && data.account_active && (
             <button
               style={styles.publishButton}
               disabled={actionLoading}
-              onClick={() =>
-                handleAction("publish")
-              }
+              onClick={handleRegenerateCredentials}
             >
-              ✓ Publish Profile
+              Email New Login Credentials
+            </button>
+          )}
+
+          {!requiresRecovery && (
+            <button
+              style={{ ...styles.rejectButton, background: "#7c3aed" }}
+              disabled={actionLoading}
+              onClick={() => setHoldModalOpen(true)}
+            >
+              ⏸ Hold Profile
+            </button>
+          )}
+
+          {status === "ON_HOLD" && (
+            <button
+              style={styles.approveButton}
+              disabled={actionLoading}
+              onClick={handleReleaseHold}
+            >
+              Release Hold
             </button>
           )}
 
@@ -817,6 +1006,27 @@ function ChangeComparison({ change }) {
           <strong style={styles.changeProposed}>{value("new")}</strong>
         </div>
       </div>
+
+      {holdModalOpen && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
+          <div style={{ background: "#fff", padding: 24, borderRadius: 10, width: 420, maxWidth: "90%" }}>
+            <h3>Hold Profile</h3>
+            <label>Reason for Holding Profile</label>
+            <textarea
+              value={holdReason}
+              onChange={(e) => setHoldReason(e.target.value)}
+              placeholder="Enter the reason for holding this profile..."
+              rows={4}
+              style={styles.textarea}
+            />
+            <div style={styles.actions}>
+              <button style={styles.approveButton} disabled={actionLoading} onClick={handleHold}>Confirm Hold</button>
+              <button style={styles.rejectButton} onClick={() => setHoldModalOpen(false)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
@@ -848,8 +1058,12 @@ function getStatusStyle(status) {
     case "PUBLISHED":
       return styles.publishedStatus;
 
-    case "UNDER_REVIEW":
-      return styles.reviewStatus;
+    case "ON_HOLD":
+      return { background: "#fef3c7", color: "#92400e" };
+
+    case "ARCHIVED":
+    case "INACTIVE":
+      return { background: "#eeeeee", color: "#555555" };
 
     default:
       return styles.pendingStatus;
@@ -925,6 +1139,20 @@ const styles = {
     background: "#f0fff7",
     color: "#075c35",
     fontSize: 13,
+  },
+  lifecycleHistory: {
+    gridColumn: "1 / -1",
+    display: "grid",
+    gap: "12px",
+    width: "100%",
+  },
+  lifecycleEvent: {
+    padding: "12px 14px",
+    border: "1px solid #e5e7eb",
+    borderRadius: "8px",
+    background: "#f9fafb",
+    display: "grid",
+    gap: "5px",
   },
   changeItem: {
     gridColumn: "1 / -1",

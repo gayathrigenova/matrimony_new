@@ -10,8 +10,9 @@ export default function AdminDashboard() {
   const [registrations, setRegistrations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("PENDING");
+  const [searchTerm, setSearchTerm] = useState("");
   const [error, setError] = useState("");
-  const [deletingRegistrationId, setDeletingRegistrationId] = useState(null);
+  const [archivingRegistrationId, setArchivingRegistrationId] = useState(null);
 
   // =====================================================
   // NORMALIZE STATUS
@@ -40,6 +41,9 @@ export default function AdminDashboard() {
       case "CORRECTION_REQUIRED":
       case "CORRECTION REQUIRED":
         return "CORRECTION_REQUIRED";
+
+      case "ARCHIVED":
+        return "ARCHIVED";
 
       default:
         return value;
@@ -126,10 +130,9 @@ export default function AdminDashboard() {
           Verification status is preferred.
         */
 
-        const rawStatus =
-          verification.status ||
-          registration.status ||
-          "PENDING";
+        const rawStatus = registration.status === "ARCHIVED"
+          ? "ARCHIVED"
+          : verification.status || registration.status || "PENDING";
 
         const normalizedStatus = normalizeStatus(rawStatus);
 
@@ -195,10 +198,22 @@ export default function AdminDashboard() {
   // FILTER
   // =====================================================
 
-  const filteredRegistrations = registrations.filter(
-    (registration) =>
-      registration.dashboard_status === filter
-  );
+  const filteredRegistrations = registrations.filter((registration) => {
+    const matchesFilter = filter === "ALL"
+      || (filter === "INACTIVE" && !registration.account_active)
+      || (filter === "ARCHIVED" && registration.status === "ARCHIVED")
+      || registration.dashboard_status === filter;
+    const query = searchTerm.trim().toLowerCase();
+    const matchesSearch = !query || [
+      registration.matrimony_id,
+      registration.full_name,
+      registration.email,
+      registration.phone,
+      registration.city,
+      registration.district,
+    ].some((value) => String(value || "").toLowerCase().includes(query));
+    return matchesFilter && matchesSearch;
+  });
 
   // =====================================================
   // LOGOUT
@@ -218,34 +233,50 @@ export default function AdminDashboard() {
   // VIEW REGISTRATION
   // =====================================================
 
-  const handleView = (registration) => {
-    /*
-      We use registration.id here.
-
-      Example:
-      /admin/view/5
-    */
-
-    if (!registration.id) {
-      console.error(
-        "Registration ID missing:",
-        registration
+  const handleApprovePublish = async (registration) => {
+    if (!window.confirm("Approve and publish this profile?")) return;
+    try {
+      const approveRes = await fetchWithTokenRefresh(
+        `${API_URL}/adminpanel/registrations/${registration.id}/approve/`,
+        { method: "POST", headers: { "Content-Type": "application/json" }, authRedirect: "/admin/login" }
       );
+      if (!approveRes.ok) {
+        const d = await readApiResponse(approveRes);
+        alert(d.detail || "Approve failed");
+        return;
+      }
+      const publishRes = await fetchWithTokenRefresh(
+        `${API_URL}/adminpanel/registrations/${registration.id}/publish/`,
+        { method: "POST", headers: { "Content-Type": "application/json" }, authRedirect: "/admin/login" }
+      );
+      if (!publishRes.ok) {
+        const d = await readApiResponse(publishRes);
+        alert(d.detail || "Publish failed");
+        return;
+      }
+      await fetchRegistrations();
+    } catch (e) {
+      alert("Unable to connect.");
+    }
+  };
+
+  const handleView = (registration) => {
+    if (!registration.id) {
+      console.error("Registration ID missing:", registration);
       return;
     }
-
     navigate(`/admin/view/${registration.id}`);
   };
 
-  const handleRemove = async (registration) => {
+  const handleArchive = async (registration) => {
     const profileName = registration.full_name || registration.name || "this profile";
     if (!window.confirm(
-      `Permanently delete ${profileName}'s profile and related data? If this user has no other profiles, their account will also be deleted. This cannot be undone.`
+      `Archive ${profileName}'s profile? Its Matrimony ID, account, profile data, documents, photos, and related records will be retained.`
     )) {
       return;
     }
 
-    setDeletingRegistrationId(registration.id);
+    setArchivingRegistrationId(registration.id);
     try {
       const response = await fetchWithTokenRefresh(
         `${API_URL}/adminpanel/registrations/${registration.id}/`,
@@ -258,18 +289,45 @@ export default function AdminDashboard() {
       const data = await readApiResponse(response);
 
       if (!response.ok) {
-        throw new Error(data.detail || "Unable to delete this profile.");
+        throw new Error(data.detail || "Unable to archive this profile.");
       }
 
-      setRegistrations((current) =>
-        current.filter((item) => item.id !== registration.id)
-      );
-      alert(data.message || "Profile deleted successfully.");
-    } catch (deleteError) {
-      console.error("Admin profile deletion error:", deleteError);
-      alert(deleteError.message || "Unable to delete this profile.");
+      alert(data.message || "Profile archived; its data was retained.");
+      await fetchRegistrations();
+    } catch (archiveError) {
+      console.error("Admin profile archive error:", archiveError);
+      alert(archiveError.message || "Unable to archive this profile.");
     } finally {
-      setDeletingRegistrationId(null);
+      setArchivingRegistrationId(null);
+    }
+  };
+
+  const handleRecover = async (registration) => {
+    if (!window.confirm(
+      `Recover ${registration.full_name || "this profile"} for admin review? It will not be published automatically.`
+    )) return;
+    try {
+      setArchivingRegistrationId(registration.id);
+      const response = await fetchWithTokenRefresh(
+        `${API_URL}/adminpanel/registrations/${registration.id}/recover/`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          authRedirect: "/admin/login",
+        }
+      );
+      if (response.status === 401) return;
+      const data = await readApiResponse(response);
+      if (!response.ok) {
+        throw new Error(data.detail || "Unable to recover this profile.");
+      }
+      alert(data.message || "Profile recovered for admin review.");
+      await fetchRegistrations();
+    } catch (recoverError) {
+      console.error("Admin profile recovery error:", recoverError);
+      alert(recoverError.message || "Unable to recover this profile.");
+    } finally {
+      setArchivingRegistrationId(null);
     }
   };
 
@@ -293,6 +351,18 @@ export default function AdminDashboard() {
 
       case "CORRECTION_REQUIRED":
         return "CORRECTION REQUIRED";
+
+      case "ON_HOLD":
+        return "ON HOLD";
+
+      case "ARCHIVED":
+        return "ARCHIVED";
+
+      case "ALL":
+        return "ALL";
+
+      case "INACTIVE":
+        return "INACTIVE";
 
       default:
         return status || "-";
@@ -319,6 +389,9 @@ export default function AdminDashboard() {
 
       case "CORRECTION_REQUIRED":
         return "correction-required";
+
+      case "ARCHIVED":
+        return "archived";
 
       default:
         return "";
@@ -422,6 +495,14 @@ export default function AdminDashboard() {
 
           <button
             type="button"
+            className={filter === "ALL" ? "active" : ""}
+            onClick={() => setFilter("ALL")}
+          >
+            All Profiles
+          </button>
+
+          <button
+            type="button"
             className={
               filter === "PENDING"
                 ? "active"
@@ -470,7 +551,48 @@ export default function AdminDashboard() {
             Rejected
           </button>
 
+          <button
+            type="button"
+            className={filter === "CORRECTION_REQUIRED" ? "active" : ""}
+            onClick={() => setFilter("CORRECTION_REQUIRED")}
+          >
+            Correction Required
+          </button>
+
+          <button
+            type="button"
+            className={filter === "ON_HOLD" ? "active" : ""}
+            onClick={() => setFilter("ON_HOLD")}
+          >
+            On Hold
+          </button>
+
+          <button
+            type="button"
+            className={filter === "ARCHIVED" ? "active" : ""}
+            onClick={() => setFilter("ARCHIVED")}
+          >
+            Archived
+          </button>
+
+          <button
+            type="button"
+            className={filter === "INACTIVE" ? "active" : ""}
+            onClick={() => setFilter("INACTIVE")}
+          >
+            Inactive Accounts
+          </button>
+
         </div>
+
+        <input
+          type="search"
+          value={searchTerm}
+          onChange={(event) => setSearchTerm(event.target.value)}
+          placeholder="Search Matrimony ID, name, email, phone, or location"
+          aria-label="Search profiles by Matrimony ID or registered details"
+          className="admin-registration-search"
+        />
 
         {/* =================================================
             ERROR
@@ -611,6 +733,11 @@ export default function AdminDashboard() {
                               Updated
                             </span>
                           )}
+                          {!registration.account_active && (
+                            <span className="profile-updated-indicator">
+                              Account inactive
+                            </span>
+                          )}
 
                         </td>
 
@@ -629,15 +756,45 @@ export default function AdminDashboard() {
                           >
                             View
                           </button>
+                          {registration.status !== "ARCHIVED"
+                            && registration.account_active
+                            && registration.status !== "PUBLISHED"
+                            && registration.status !== "ON_HOLD"
+                            && registration.status !== "REJECTED" && (
+                            <button
+                              type="button"
+                              className="approve-btn"
+                              onClick={() => handleApprovePublish(registration)}
+                            >
+                              Approve
+                            </button>
+                          )}
+                          {(registration.status === "ARCHIVED"
+                            || !registration.account_active
+                            || registration.status === "REJECTED") && (
+                            <button
+                              type="button"
+                              className="approve-btn"
+                              onClick={() => handleRecover(registration)}
+                              disabled={archivingRegistrationId === registration.id}
+                            >
+                              Recover
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="remove-profile-btn"
-                            onClick={() => handleRemove(registration)}
-                            disabled={deletingRegistrationId === registration.id}
+                            onClick={() => handleArchive(registration)}
+                            disabled={
+                              archivingRegistrationId === registration.id
+                              || registration.status === "ARCHIVED"
+                            }
                           >
-                            {deletingRegistrationId === registration.id
-                              ? "Removing..."
-                              : "Remove"}
+                            {archivingRegistrationId === registration.id
+                              ? "Working..."
+                              : registration.status === "ARCHIVED"
+                                ? "Archived"
+                                : "Archive"}
                           </button>
 
                         </td>

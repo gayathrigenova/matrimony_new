@@ -18,6 +18,7 @@ from adminpanel.models import ProfileChange, ProfileVerification
 from memberships.models import ContactCreditBalance, RazorpayOrder
 from registrations.models import (
     ClientPhoto,
+    ProfileLifecycleEvent,
     Registration,
     VerificationChallenge,
 )
@@ -116,7 +117,7 @@ class AccountDeletionTests(TestCase):
         self.assertTrue(User.objects.filter(pk=admin.pk).exists())
         self.assertTrue(User.objects.filter(pk=user.pk).exists())
 
-    def test_client_deletion_cascades_owned_data_and_preserves_shared_files(self):
+    def test_client_deactivation_retains_owned_data_and_uploaded_files(self):
         user = User.objects.create_user(
             email="delete-owner@example.com",
             password="current-password",
@@ -128,6 +129,7 @@ class AccountDeletionTests(TestCase):
             profile_photo="profiles/shared.jpg",
             identity_document="documents/identity/unique.pdf",
         )
+        original_matrimony_id = registration.matrimony_id
         photo = ClientPhoto.objects.create(
             registration=registration,
             photo="profiles/shared.jpg",
@@ -188,44 +190,53 @@ class AccountDeletionTests(TestCase):
         client.force_authenticate(user)
         storage = Registration._meta.get_field("profile_photo").storage
         with patch.object(storage, "delete") as delete_file:
-            with self.captureOnCommitCallbacks(execute=True):
-                response = client.post(
-                    "/api/accounts/delete-account/",
-                    {
-                        "password": "current-password",
-                        "user_id": other_user.pk,
-                    },
-                    format="json",
-                )
+            response = client.post(
+                "/api/accounts/delete-account/",
+                {
+                    "password": "current-password",
+                    "user_id": other_user.pk,
+                },
+                format="json",
+            )
 
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertFalse(User.objects.filter(pk=user.pk).exists())
-        self.assertFalse(Registration.objects.filter(pk=registration.pk).exists())
-        self.assertFalse(ClientPhoto.objects.filter(pk=photo.pk).exists())
-        self.assertFalse(ProfileChange.objects.filter(user=user).exists())
-        self.assertFalse(ProfileVerification.objects.filter(client=user).exists())
-        self.assertFalse(ContactCreditBalance.objects.filter(user=user).exists())
-        self.assertFalse(RazorpayOrder.objects.filter(user=user).exists())
-        self.assertFalse(PasswordResetToken.objects.filter(user_id=user.pk).exists())
-        self.assertFalse(
+        user.refresh_from_db()
+        registration.refresh_from_db()
+        self.assertTrue(User.objects.filter(pk=user.pk).exists())
+        self.assertFalse(user.is_active)
+        self.assertEqual(registration.status, Registration.Status.ARCHIVED)
+        self.assertEqual(registration.matrimony_id, original_matrimony_id)
+        self.assertTrue(Registration.objects.filter(pk=registration.pk).exists())
+        self.assertTrue(ClientPhoto.objects.filter(pk=photo.pk).exists())
+        self.assertTrue(ProfileChange.objects.filter(user=user).exists())
+        self.assertTrue(ProfileVerification.objects.filter(client=user).exists())
+        self.assertTrue(ContactCreditBalance.objects.filter(user=user).exists())
+        self.assertTrue(RazorpayOrder.objects.filter(user=user).exists())
+        self.assertTrue(PasswordResetToken.objects.filter(user_id=user.pk).exists())
+        self.assertTrue(
             VerificationChallenge.objects.filter(email__iexact=user.email).exists()
         )
+        self.assertTrue(
+            ProfileLifecycleEvent.objects.filter(
+                user=user,
+                registration=registration,
+                action=ProfileLifecycleEvent.Action.PROFILE_ARCHIVED,
+                performed_by=user,
+            ).exists()
+        )
+        self.assertTrue(
+            ProfileLifecycleEvent.objects.filter(
+                user=user,
+                registration__isnull=True,
+                action=ProfileLifecycleEvent.Action.ACCOUNT_DEACTIVATED,
+                performed_by=user,
+            ).exists()
+        )
+        delete_file.assert_not_called()
         self.assertTrue(User.objects.filter(pk=other_user.pk).exists())
         self.assertTrue(Registration.objects.filter(pk=other_registration.pk).exists())
         self.assertTrue(ContactCreditBalance.objects.filter(pk=other_balance.pk).exists())
         self.assertTrue(RazorpayOrder.objects.filter(pk=other_order.pk).exists())
-
-        deleted_file_names = {
-            call.args[0]
-            for call in delete_file.call_args_list
-        }
-        self.assertNotIn("profiles/shared.jpg", deleted_file_names)
-        self.assertIn("documents/identity/unique.pdf", deleted_file_names)
-        self.assertIn("profiles/pending.jpg", deleted_file_names)
-        self.assertIn(
-            "documents/pending_changes/pending.pdf",
-            deleted_file_names,
-        )
 
         old_login_response = APIClient().post(
             "/api/accounts/login/",
@@ -236,12 +247,10 @@ class AccountDeletionTests(TestCase):
             format="json",
         )
         self.assertEqual(old_login_response.status_code, 400)
-
-        replacement = User.objects.create_user(
-            email="delete-owner@example.com",
-            password="new-password",
+        self.assertEqual(
+            User.objects.filter(email__iexact="delete-owner@example.com").count(),
+            1,
         )
-        self.assertTrue(User.objects.filter(pk=replacement.pk).exists())
 
         client.force_authenticate(None)
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {access_token}")

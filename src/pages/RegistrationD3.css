@@ -112,9 +112,17 @@
 .reg3-phone-row select { flex: 0 0 165px; width: 165px; }
 .reg3-phone-row input { flex: 1; }
 .reg3-section-divider { height: 1px; margin: 1.8rem 0; border: 0; background: #e8efeb; }
-.reg3-checkbox-row { display: flex; align-items: flex-start; gap: .7rem; margin: 1.7rem 0 1.2rem; color: #536259; font-size: .9rem; line-height: 1.6; }
-.reg3-checkbox-row input { flex: 0 0 auto; width: 18px; height: 18px; margin-top: .15rem; accent-color: #168650; }
-.reg3-checkbox-row label { cursor: pointer; }
+.reg3-checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  margin: 1.7rem 0 1.2rem;
+  color: #2a3a30;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+.reg3-checkbox-row input { flex: 0 0 auto; width: 18px; height: 18px; margin-top: 0.2rem; accent-color: #168650; cursor: pointer; }
+.reg3-checkbox-row label { cursor: pointer; color: #2a3a30; font-size: 1rem; }
 .reg3-checkbox-row a { color: #8f0a50; font-weight: 650; text-decoration: none; }
 .reg3-checkbox-row a:hover { text-decoration: underline; }
 .reg3-actions {
@@ -245,11 +253,6 @@
 }
 .reg3-legal-link:hover {
   text-decoration: underline;
-}
-.reg3-checkbox-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 .reg3-legal-overlay {

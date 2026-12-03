@@ -742,7 +742,6 @@ class RegistrationDuplicateValidationTests(TestCase):
                             "gender": "Male",
                             "date_of_birth": "1994-01-01",
                             "email": "  New.User@Example.com ",
-                            "password": "pass123",
                             "phone": " 9123456780 ",
                             "verification_token": mobile_verified.data["verification_token"],
                         },
@@ -751,6 +750,9 @@ class RegistrationDuplicateValidationTests(TestCase):
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(len(callbacks), 1)
         self.assertTrue(User.objects.filter(email="new.user@example.com").exists())
+        self.assertFalse(
+            User.objects.get(email="new.user@example.com").has_usable_password()
+        )
         registration = Registration.objects.get(phone="9123456780")
         challenge = VerificationChallenge.objects.get(
             pk=mobile_verified.data["verification_token"]
@@ -759,22 +761,26 @@ class RegistrationDuplicateValidationTests(TestCase):
         self.assertEqual(len(mail.outbox), 3)
         self.assertEqual(
             mail.outbox[1].subject,
-            "Welcome to Keralakkara Matrimony!",
+            "Your Keralakkara Matrimony Profile is Under Verification",
         )
         self.assertEqual(mail.outbox[1].from_email, "info@keralakkaramatrimony.com")
         self.assertEqual(mail.outbox[1].to, ["new.user@example.com"])
         self.assertIn("New User", mail.outbox[1].body)
-        self.assertIn("registration was successful", mail.outbox[1].body)
+        self.assertIn("verification", mail.outbox[1].body.lower())
         self.assertIn(registration.matrimony_id, mail.outbox[1].body)
-        self.assertIn("If admin approval is required", mail.outbox[1].body)
+        self.assertNotIn("If admin approval is required", mail.outbox[1].body)
         self.assertEqual(len([
             message for message in mail.outbox
-            if message.subject == "Welcome to Keralakkara Matrimony!"
+            if message.subject == "Your Keralakkara Matrimony Profile is Under Verification"
         ]), 1)
         self.assertEqual(len(mail.outbox[1].alternatives), 1)
         self.assertIn(registration.matrimony_id, mail.outbox[1].alternatives[0][0])
         self.assertEqual(mail.outbox[2].subject, "New Matrimony registration requires review")
         self.assertIn(f"/admin/view/{registration.pk}", mail.outbox[2].body)
+        self.assertFalse(any(
+            "Welcome to Keralakkara Matrimony" in message.subject
+            for message in mail.outbox
+        ))
 
     def test_registration_cannot_complete_without_email_verification(self):
         response = self.client.post(

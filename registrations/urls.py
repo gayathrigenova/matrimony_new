@@ -4,6 +4,8 @@ from .views import (
     RegistrationCreateView,
     RegistrationAvailabilityView,
     FeaturedRegistrationListView,
+    GuestSearchView,
+    GuestPhotoView,
     VerificationStartView,
     VerificationCodeView,
     VerificationResendView,
@@ -16,6 +18,9 @@ from .views import (
     RegistrationRejectView,
     RegistrationCorrectionView,
     RegistrationPublishView,
+    RegistrationHoldView,
+    RegistrationUpdateHoldReasonView,
+    RegistrationReleaseHoldView,
     MyProfileView,
     MyHoroscopeFileView,
     ProfileViewCreateView,
@@ -63,6 +68,18 @@ urlpatterns = [
         "featured/",
         FeaturedRegistrationListView.as_view(),
         name="featured-registrations",
+    ),
+
+    path(
+        "guest-search/",
+        GuestSearchView.as_view(),
+        name="guest-search",
+    ),
+
+    path(
+        "guest-photo/<int:pk>/",
+        GuestPhotoView.as_view(),
+        name="guest-photo",
     ),
 
     path(
@@ -278,5 +295,22 @@ urlpatterns = [
         "<int:pk>/publish/",
         RegistrationPublishView.as_view(),
         name="registration-publish"
+    ),
+
+    # Hold profile
+    path(
+        "<int:pk>/hold/",
+        RegistrationHoldView.as_view(),
+        name="registration-hold"
+    ),
+    path(
+        "<int:pk>/hold-reason/",
+        RegistrationUpdateHoldReasonView.as_view(),
+        name="registration-hold-reason"
+    ),
+    path(
+        "<int:pk>/release-hold/",
+        RegistrationReleaseHoldView.as_view(),
+        name="registration-release-hold"
     ),
 ]

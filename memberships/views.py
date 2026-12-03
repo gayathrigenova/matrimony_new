@@ -334,6 +334,7 @@ class ContactUnlockView(ClientMembershipView):
         profile = Registration.objects.select_related("user").filter(
             pk=profile_id,
             status=Registration.Status.PUBLISHED,
+            user__is_active=True,
         ).first()
         if not profile:
             raise NotFound("Published profile not found.")

@@ -1,7 +1,7 @@
 import uuid
 
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 
 
 class VerificationChallenge(models.Model):
@@ -26,6 +26,10 @@ class VerificationChallenge(models.Model):
         indexes = [
             models.Index(fields=["email", "phone", "consumed_at"]),
         ]
+
+
+class MatrimonyIdSequence(models.Model):
+    last_number = models.PositiveBigIntegerField(default=0)
 
 
 class Registration(models.Model):
@@ -74,6 +78,8 @@ class Registration(models.Model):
         APPROVED = "APPROVED", "Approved"
         REJECTED = "REJECTED", "Rejected"
         PUBLISHED = "PUBLISHED", "Published"
+        ON_HOLD = "ON_HOLD", "On Hold"
+        ARCHIVED = "ARCHIVED", "Archived"
 
     # =========================================================
     # USER
@@ -296,6 +302,25 @@ class Registration(models.Model):
         default=Status.PENDING
     )
 
+    hold_reason = models.TextField(blank=True, null=True)
+    held_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="held_registrations",
+    )
+    held_at = models.DateTimeField(null=True, blank=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
+    archived_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="archived_registrations",
+    )
+    archive_reason = models.TextField(blank=True)
+
     correction_reason = models.TextField(
         blank=True
     )
@@ -458,32 +483,22 @@ class Registration(models.Model):
     # =========================================================
 
     def save(self, *args, **kwargs):
-
         if not self.matrimony_id:
+            with transaction.atomic():
+                sequence = MatrimonyIdSequence.objects.select_for_update().get(pk=1)
+                while True:
+                    sequence.last_number += 1
+                    candidate = f"KM1258{sequence.last_number:03d}"
+                    if not Registration.objects.filter(
+                        matrimony_id=candidate
+                    ).exists():
+                        self.matrimony_id = candidate
+                        break
+                sequence.save(update_fields=["last_number"])
 
-            last_registration = (
-                Registration.objects
-                .filter(matrimony_id__startswith="WN")
-                .order_by("-id")
-                .first()
-            )
-
-            if last_registration and last_registration.matrimony_id:
-
-                try:
-                    last_number = int(
-                        last_registration.matrimony_id.replace("WN", "")
-                    )
-
-                    next_number = last_number + 1
-
-                except ValueError:
-                    next_number = 100001
-
-            else:
-                next_number = 100001
-
-            self.matrimony_id = f"WN{next_number}"
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None:
+                kwargs["update_fields"] = set(update_fields) | {"matrimony_id"}
 
         super().save(*args, **kwargs)
 
@@ -493,6 +508,42 @@ class Registration(models.Model):
 
     def __str__(self):
         return f"{self.matrimony_id} - {self.full_name}"
+
+
+class ProfileLifecycleEvent(models.Model):
+    class Action(models.TextChoices):
+        PROFILE_ARCHIVED = "PROFILE_ARCHIVED", "Profile archived"
+        PROFILE_RECOVERED = "PROFILE_RECOVERED", "Profile recovered"
+        ACCOUNT_DEACTIVATED = "ACCOUNT_DEACTIVATED", "Account deactivated"
+        ACCOUNT_REACTIVATED = "ACCOUNT_REACTIVATED", "Account reactivated"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="profile_lifecycle_events",
+    )
+    registration = models.ForeignKey(
+        Registration,
+        on_delete=models.PROTECT,
+        related_name="lifecycle_events",
+        null=True,
+        blank=True,
+    )
+    performed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="performed_profile_lifecycle_events",
+        null=True,
+        blank=True,
+    )
+    action = models.CharField(max_length=32, choices=Action.choices)
+    previous_status = models.CharField(max_length=30, blank=True)
+    new_status = models.CharField(max_length=30, blank=True)
+    reason = models.TextField(blank=True)
+    performed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-performed_at", "-pk"]
 
 
 # =============================================================

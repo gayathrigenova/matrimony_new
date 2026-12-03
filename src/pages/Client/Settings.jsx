@@ -124,12 +124,12 @@ export default function Settings() {
       );
       const result = await readApiResponse(response);
       if (!response.ok) {
-        throw new Error(result.detail || "Your account could not be deleted.");
+        throw new Error(result.detail || "Your account could not be deactivated.");
       }
 
       setDeleteMessage({
         type: "success",
-        text: "Your account was deleted. Returning to the homepage…",
+        text: "Your account was deactivated and its data retained. Returning to the homepage…",
       });
       setDeletePassword("");
       window.setTimeout(() => {
@@ -143,7 +143,7 @@ export default function Settings() {
     } catch (error) {
       setDeleteMessage({
         type: "error",
-        text: error.message || "Your account could not be deleted.",
+        text: error.message || "Your account could not be deactivated.",
       });
     } finally {
       setDeletingAccount(false);
@@ -275,10 +275,11 @@ export default function Settings() {
 
         <section className="settings-card settings-danger-zone">
           <div className="danger-zone-copy">
-            <h3 className="settings-card-title">Danger Zone</h3>
+            <h3 className="settings-card-title">Account Deactivation</h3>
             <p>
-              Permanently remove your login account, profile, uploaded photos
-              and documents, and other account-linked records.
+              Deactivate your login account. Your profile, Matrimony ID, uploaded
+              photos, documents, and related records will be retained. Contact
+              support if you later need profile recovery.
             </p>
           </div>
           <button
@@ -289,7 +290,7 @@ export default function Settings() {
               setShowDeleteModal(true);
             }}
           >
-            Delete Account
+            Deactivate Account
           </button>
         </section>
 
@@ -301,11 +302,13 @@ export default function Settings() {
               aria-modal="true"
               aria-labelledby="delete-account-title"
             >
-              <h3 id="delete-account-title">Permanently delete your account?</h3>
+              <h3 id="delete-account-title">Deactivate your account?</h3>
               <p>
-                This action cannot be undone. Your profile and login account,
-                along with account-owned photos and documents, will be deleted.
-                You will need to register again to use this service.
+                Your login will be deactivated, but your existing profile,
+                Matrimony ID, photos, documents, and registration history will
+                be retained. Contact support to request recovery; recovery is
+                subject to administrator review and does not publish your
+                profile automatically.
               </p>
               {deleteMessage.text && (
                 <p
@@ -343,7 +346,7 @@ export default function Settings() {
                       className="btn-delete-account"
                       disabled={deletingAccount || !deletePassword}
                     >
-                      {deletingAccount ? "Deleting…" : "Delete my account"}
+                      {deletingAccount ? "Deactivating…" : "Deactivate my account"}
                     </button>
                   </div>
                 </form>

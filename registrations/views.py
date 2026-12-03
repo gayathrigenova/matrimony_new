@@ -2,8 +2,9 @@ from datetime import date, timedelta
 import logging
 import mimetypes
 import secrets
+from io import BytesIO
 from django.http import FileResponse
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageFilter, UnidentifiedImageError
 
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
@@ -39,6 +40,7 @@ from .models import (
 from .serializers import (
     RegistrationSerializer,
     FeaturedProfileSerializer,
+    GuestProfileSerializer,
     PublicProfileSerializer,
     ClientProfileSerializer,
     ProfileViewSerializer,
@@ -56,6 +58,7 @@ from .verification import (
     send_interest_notification,
     send_mobile_otp,
 )
+from .services import publish_registration
 
 
 logger = logging.getLogger(__name__)
@@ -875,8 +878,112 @@ class FeaturedRegistrationListView(generics.ListAPIView):
 
     def get_queryset(self):
         return Registration.objects.filter(
-            status=Registration.Status.PUBLISHED
+            status=Registration.Status.PUBLISHED,
+            user__is_active=True,
         ).order_by("-published_at")
+
+
+# =========================================================
+# GUEST - SEARCH PUBLISHED PROFILES (limited fields)
+# =========================================================
+
+class GuestSearchView(generics.ListAPIView):
+    serializer_class = GuestProfileSerializer
+    permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        queryset = Registration.objects.filter(
+            status=Registration.Status.PUBLISHED,
+            user__is_active=True,
+        ).order_by("-published_at")
+
+        params = self.request.query_params
+
+        gender = params.get("gender")
+        if gender and gender.lower() != "all":
+            queryset = queryset.filter(gender__iexact=gender)
+
+        religion = params.get("religion")
+        if religion:
+            queryset = queryset.filter(religion__icontains=religion)
+
+        caste = params.get("caste")
+        if caste:
+            queryset = queryset.filter(caste__icontains=caste)
+
+        birth_star = params.get("birth_star")
+        if birth_star:
+            queryset = queryset.filter(birth_star__iexact=birth_star)
+
+        age_from = params.get("age_from")
+        age_to = params.get("age_to")
+        today = date.today()
+        if age_from and age_from.isdigit():
+            max_dob = date(today.year - int(age_from), today.month, today.day)
+            queryset = queryset.filter(date_of_birth__lte=max_dob)
+        if age_to and age_to.isdigit():
+            min_dob = date(today.year - int(age_to) - 1, today.month, today.day)
+            queryset = queryset.filter(date_of_birth__gt=min_dob)
+
+        height_from = params.get("height_from_cm")
+        height_to = params.get("height_to_cm")
+        if (height_from and height_from.isdigit()) or (height_to and height_to.isdigit()):
+            min_h = int(height_from) if height_from and height_from.isdigit() else 0
+            max_h = int(height_to) if height_to and height_to.isdigit() else 1000
+            if min_h > max_h:
+                return queryset.none()
+            matching = [
+                f"{t // 12}'{t % 12}\""
+                for t in range(48, 85)
+                if min_h <= round(t * 2.54) <= max_h
+            ]
+            queryset = queryset.filter(height__in=matching)
+
+        return queryset
+
+
+# =========================================================
+# GUEST - BLURRED PROFILE PHOTO
+# =========================================================
+
+class GuestPhotoView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, pk):
+        try:
+            registration = Registration.objects.get(
+                pk=pk,
+                status=Registration.Status.PUBLISHED,
+                user__is_active=True,
+            )
+        except Registration.DoesNotExist:
+            return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        if not registration.profile_photo:
+            return Response({"detail": "No photo."}, status=status.HTTP_404_NOT_FOUND)
+
+        try:
+            with registration.profile_photo.open("rb") as f:
+                img = Image.open(f)
+                img.load()
+        except (OSError, UnidentifiedImageError):
+            return Response({"detail": "Photo unavailable."}, status=status.HTTP_404_NOT_FOUND)
+
+        # Resize to a small thumbnail first (limits resolution exposure),
+        # then apply a strong Gaussian blur server-side.
+        img = img.convert("RGB")
+        img.thumbnail((300, 300))
+        img = img.filter(ImageFilter.GaussianBlur(radius=12))
+
+        buf = BytesIO()
+        img.save(buf, format="JPEG", quality=60)
+        buf.seek(0)
+
+        from django.http import HttpResponse
+        response = HttpResponse(buf.read(), content_type="image/jpeg")
+        response["Cache-Control"] = "public, max-age=3600"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 
 
 class PublishedRegistrationListView(generics.ListAPIView):
@@ -887,7 +994,8 @@ class PublishedRegistrationListView(generics.ListAPIView):
     def get_queryset(self):
 
         queryset = Registration.objects.filter(
-            status=Registration.Status.PUBLISHED
+            status=Registration.Status.PUBLISHED,
+            user__is_active=True,
         ).order_by("-published_at")
 
         params = self.request.query_params
@@ -1048,6 +1156,7 @@ class PublishedRegistrationByMatrimonyIdView(APIView):
 
         profile = Registration.objects.filter(
             status=Registration.Status.PUBLISHED,
+            user__is_active=True,
             matrimony_id__iexact=matrimony_id,
         ).first()
         if not profile:
@@ -1070,7 +1179,8 @@ class PublishedRegistrationDetailView(
 ):
 
     queryset = Registration.objects.filter(
-        status=Registration.Status.PUBLISHED
+        status=Registration.Status.PUBLISHED,
+        user__is_active=True,
     )
 
     serializer_class = PublicProfileSerializer
@@ -1144,46 +1254,6 @@ class RegistrationApproveView(APIView):
                     )
                 },
                 status=status.HTTP_400_BAD_REQUEST
-            )
-
-        # -------------------------------------------------
-        # GENERATE MATRIMONY ID
-        # -------------------------------------------------
-
-        if not registration.matrimony_id:
-
-            last_registration = (
-                Registration.objects
-                .exclude(matrimony_id="")
-                .order_by("-id")
-                .first()
-            )
-
-            if (
-                last_registration
-                and last_registration.matrimony_id
-            ):
-
-                try:
-
-                    last_number = int(
-                        last_registration
-                        .matrimony_id
-                        .replace("WN", "")
-                    )
-
-                    next_number = last_number + 1
-
-                except ValueError:
-
-                    next_number = 100001
-
-            else:
-
-                next_number = 100001
-
-            registration.matrimony_id = (
-                f"WN{next_number}"
             )
 
         # -------------------------------------------------
@@ -1346,11 +1416,7 @@ class RegistrationPublishView(APIView):
     def post(self, request, pk):
 
         try:
-
-            registration = Registration.objects.get(
-                pk=pk
-            )
-
+            registration, published = publish_registration(pk, request.user)
         except Registration.DoesNotExist:
 
             return Response(
@@ -1360,8 +1426,7 @@ class RegistrationPublishView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
-        if registration.status != Registration.Status.APPROVED:
-
+        if not published:
             return Response(
                 {
                     "detail": (
@@ -1371,14 +1436,6 @@ class RegistrationPublishView(APIView):
                 },
                 status=status.HTTP_400_BAD_REQUEST
             )
-
-        registration.status = (
-            Registration.Status.PUBLISHED
-        )
-
-        registration.published_at = timezone.now()
-
-        registration.save()
 
         return Response(
             {
@@ -1704,7 +1761,8 @@ class ProfileViewCreateView(APIView):
 
             profile = Registration.objects.get(
                 pk=pk,
-                status=Registration.Status.PUBLISHED
+                status=Registration.Status.PUBLISHED,
+                user__is_active=True,
             )
 
         except Registration.DoesNotExist:
@@ -1754,7 +1812,8 @@ class SendInterestView(APIView):
 
             profile = Registration.objects.get(
                 pk=pk,
-                status=Registration.Status.PUBLISHED
+                status=Registration.Status.PUBLISHED,
+                user__is_active=True,
             )
 
         except Registration.DoesNotExist:
@@ -1942,7 +2001,8 @@ class ShortlistProfileView(APIView):
 
             profile = Registration.objects.get(
                 pk=pk,
-                status=Registration.Status.PUBLISHED
+                status=Registration.Status.PUBLISHED,
+                user__is_active=True,
             )
 
         except Registration.DoesNotExist:
@@ -2911,3 +2971,64 @@ class StartConversationView(APIView):
             serializer.data,
             status=status.HTTP_200_OK
         )
+
+# =========================================================
+# ADMIN - HOLD REGISTRATION
+# =========================================================
+
+class RegistrationHoldView(APIView):
+    permission_classes = [IsAdminUser]
+
+    def post(self, request, pk):
+        try:
+            registration = Registration.objects.get(pk=pk)
+        except Registration.DoesNotExist:
+            return Response({"detail": "Registration not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        reason = (request.data.get("hold_reason") or "").strip()
+        if not reason:
+            return Response({"detail": "Hold reason is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        registration.status = Registration.Status.ON_HOLD
+        registration.hold_reason = reason
+        registration.held_by = request.user
+        registration.held_at = timezone.now()
+        registration.save(update_fields=["status", "hold_reason", "held_by", "held_at"])
+        return Response({"message": "Profile put on hold.", "status": registration.status}, status=status.HTTP_200_OK)
+
+
+class RegistrationUpdateHoldReasonView(APIView):
+    permission_classes = [IsAdminUser]
+
+    def patch(self, request, pk):
+        try:
+            registration = Registration.objects.get(pk=pk)
+        except Registration.DoesNotExist:
+            return Response({"detail": "Registration not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        reason = (request.data.get("hold_reason") or "").strip()
+        if not reason:
+            return Response({"detail": "Hold reason is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        registration.hold_reason = reason
+        registration.held_by = request.user
+        registration.held_at = timezone.now()
+        registration.save(update_fields=["hold_reason", "held_by", "held_at"])
+        return Response({"message": "Hold reason updated.", "status": registration.status}, status=status.HTTP_200_OK)
+
+
+class RegistrationReleaseHoldView(APIView):
+    permission_classes = [IsAdminUser]
+
+    def post(self, request, pk):
+        try:
+            registration = Registration.objects.get(pk=pk)
+        except Registration.DoesNotExist:
+            return Response({"detail": "Registration not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        if registration.status != Registration.Status.ON_HOLD:
+            return Response({"detail": "Only on-hold profiles can be released."}, status=status.HTTP_400_BAD_REQUEST)
+
+        registration.status = Registration.Status.UNDER_REVIEW
+        registration.save(update_fields=["status"])
+        return Response({"message": "Hold released.", "status": registration.status}, status=status.HTTP_200_OK)

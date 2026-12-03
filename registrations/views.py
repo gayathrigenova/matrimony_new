@@ -11,7 +11,7 @@ from django.contrib.auth.hashers import check_password, make_password
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
@@ -956,6 +956,16 @@ class FeaturedRegistrationListView(generics.ListAPIView):
         return Registration.objects.filter(
             status=Registration.Status.PUBLISHED,
             user__is_active=True,
+        ).prefetch_related(
+            Prefetch(
+                "photos",
+                queryset=ClientPhoto.objects.filter(
+                    status=ClientPhoto.Status.APPROVED,
+                    is_main=True,
+                    photo__isnull=False,
+                ).exclude(photo="").order_by("slot_index"),
+                to_attr="featured_main_photos",
+            )
         ).order_by("-published_at")
 
 
@@ -1035,11 +1045,12 @@ class GuestPhotoView(APIView):
         except Registration.DoesNotExist:
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
-        if not registration.profile_photo:
+        profile_photo = registration.get_featured_profile_photo()
+        if not profile_photo:
             return Response({"detail": "No photo."}, status=status.HTTP_404_NOT_FOUND)
 
         try:
-            with registration.profile_photo.open("rb") as f:
+            with profile_photo.open("rb") as f:
                 img = Image.open(f)
                 img.load()
         except (OSError, UnidentifiedImageError):

@@ -1,10 +1,13 @@
 from datetime import date
+from io import BytesIO
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
+from PIL import Image
 from rest_framework.test import APIClient
 
 from accounts.models import User
-from registrations.models import Registration
+from registrations.models import ClientPhoto, Registration
 
 
 class FeaturedProfileListTests(TestCase):
@@ -57,10 +60,74 @@ class FeaturedProfileListTests(TestCase):
         self.assertEqual(response.status_code, 200)
         profile = response.data[0]
         self.assertNotIn("profile_photo_url", profile)
-        self.assertEqual(
+        self.assertRegex(
             profile["blurred_photo_url"],
-            f"http://testserver/api/registrations/guest-photo/{self.profile.pk}/",
+            rf"^http://testserver/api/registrations/guest-photo/{self.profile.pk}/\?v=[0-9a-f]{{12}}$",
         )
+
+        first_photo_url = profile["blurred_photo_url"]
+        Registration.objects.filter(pk=self.profile.pk).update(
+            profile_photo="profiles/featured-updated.jpg"
+        )
+        updated_response = self.client.get("/api/registrations/featured/")
+        self.assertNotEqual(
+            first_photo_url,
+            updated_response.data[0]["blurred_photo_url"],
+        )
+
+    def test_featured_photo_uses_approved_main_gallery_photo(self):
+        main_photo = ClientPhoto.objects.create(
+            registration=self.profile,
+            slot_index=1,
+            is_main=True,
+            status=ClientPhoto.Status.APPROVED,
+        )
+        image_bytes = BytesIO()
+        Image.new("RGB", (20, 20), "blue").save(image_bytes, format="PNG")
+        main_photo.photo.save(
+            "featured-gallery.png",
+            SimpleUploadedFile(
+                "featured-gallery.png",
+                image_bytes.getvalue(),
+                content_type="image/png",
+            ),
+        )
+        self.addCleanup(lambda: main_photo.photo.delete(save=False))
+
+        response = self.client.get("/api/registrations/featured/")
+        self.assertEqual(response.status_code, 200)
+        profile = response.data[0]
+        self.assertNotIn("profile_photo_url", profile)
+        self.assertIsNotNone(profile["blurred_photo_url"])
+
+        photo_path = profile["blurred_photo_url"].replace("http://testserver", "")
+        photo_response = self.client.get(photo_path)
+        self.assertEqual(photo_response.status_code, 200)
+        self.assertEqual(photo_response["Content-Type"], "image/jpeg")
+
+        old_storage = main_photo.photo.storage
+        old_name = main_photo.photo.name
+        image_bytes = BytesIO()
+        Image.new("RGB", (20, 20), "green").save(image_bytes, format="PNG")
+        main_photo.photo.save(
+            "featured-gallery-updated.png",
+            SimpleUploadedFile(
+                "featured-gallery-updated.png",
+                image_bytes.getvalue(),
+                content_type="image/png",
+            ),
+        )
+        self.addCleanup(old_storage.delete, old_name)
+
+        updated_response = self.client.get("/api/registrations/featured/")
+        self.assertNotEqual(
+            profile["blurred_photo_url"],
+            updated_response.data[0]["blurred_photo_url"],
+        )
+        updated_photo_path = updated_response.data[0]["blurred_photo_url"].replace(
+            "http://testserver", ""
+        )
+        self.assertEqual(self.client.get(updated_photo_path).status_code, 200)
 
     def test_featured_profiles_include_gender_values_used_by_registration(self):
         male_user = User.objects.create_user(

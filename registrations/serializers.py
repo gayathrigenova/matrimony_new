@@ -1,3 +1,5 @@
+import hashlib
+
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
@@ -377,10 +379,15 @@ class FeaturedProfileSerializer(PublicProfileSerializer):
         ]
 
     def get_blurred_photo_url(self, obj):
-        if not obj.profile_photo:
+        profile_photo = obj.get_featured_profile_photo()
+        if not profile_photo:
             return None
         request = self.context.get("request")
-        path = f"/api/registrations/guest-photo/{obj.pk}/"
+        photo_updated_at = profile_photo.instance.updated_at.isoformat()
+        photo_version = hashlib.sha256(
+            f"{profile_photo.name}:{photo_updated_at}".encode()
+        ).hexdigest()[:12]
+        path = f"/api/registrations/guest-photo/{obj.pk}/?v={photo_version}"
         return request.build_absolute_uri(path) if request else path
 
 

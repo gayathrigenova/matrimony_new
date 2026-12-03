@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { BIRTH_STAR_OPTIONS, CASTE_OPTIONS } from '../constants.js';
 import { API_URL, fetchWithTokenRefresh, hasAuthenticatedSession, readApiResponse } from '../api.js';
 import commonPageBanner from '../assets/commonpage.png';
+import WatermarkedProfilePhoto from '../components/WatermarkedProfilePhoto';
 import './Search.css';
 
 export default function Search() {
@@ -232,12 +233,14 @@ function GuestPhoto({ profile }) {
     );
   }
   return (
-    <img
-      src={profile.blurred_photo_url}
-      alt="Profile"
-      className="guest-blurred-photo"
-      onError={() => setFailed(true)}
-    />
+    <WatermarkedProfilePhoto>
+      <img
+        src={profile.blurred_photo_url}
+        alt="Profile"
+        className="guest-blurred-photo"
+        onError={() => setFailed(true)}
+      />
+    </WatermarkedProfilePhoto>
   );
 }
 
@@ -251,10 +254,12 @@ function SearchResultPhoto({ profile }) {
     );
   }
   return (
-    <img
-      src={profile.profile_photo_url}
-      alt={profile.full_name || 'Profile'}
-      onError={() => setFailed(true)}
-    />
+    <WatermarkedProfilePhoto>
+      <img
+        src={profile.profile_photo_url}
+        alt={profile.full_name || 'Profile'}
+        onError={() => setFailed(true)}
+      />
+    </WatermarkedProfilePhoto>
   );
 }

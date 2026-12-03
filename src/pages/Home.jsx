@@ -9,6 +9,7 @@ import {
 
 import { TERMS_TEXT, PRIVACY_TEXT } from "../data/legalTexts";
 import DefaultAvatar from "../components/DefaultAvatar";
+import WatermarkedProfilePhoto from "../components/WatermarkedProfilePhoto";
 import './Home.css';
 import homeBannerImage from "../assets/Slider.png";
 import {
@@ -370,11 +371,13 @@ function FeaturedProfilePhoto({ url, name }) {
   }
 
   return (
-    <img
-      src={url}
-      alt={name || "Profile photo"}
-      className="profile-img"
-      onError={() => setFailedUrl(url)}
-    />
+    <WatermarkedProfilePhoto>
+      <img
+        src={url}
+        alt={name || "Profile photo"}
+        className="profile-img"
+        onError={() => setFailedUrl(url)}
+      />
+    </WatermarkedProfilePhoto>
   );
 }

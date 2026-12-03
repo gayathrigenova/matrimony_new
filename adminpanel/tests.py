@@ -583,6 +583,123 @@ class ProfileReviewWorkflowTests(TestCase):
         self.assertTrue(gallery.data[1]["pending_photo_url"])
         self.assertEqual(gallery.data[2]["status"], "EMPTY")
 
+    def test_gallery_replacement_updates_existing_slot_and_survives_gallery_reload(self):
+        uploaded_ids = []
+        for color in ("red", "blue"):
+            image_bytes = BytesIO()
+            Image.new("RGB", (2, 2), color).save(image_bytes, format="PNG")
+            response = self.client_api.post(
+                "/api/registrations/photos/upload/",
+                {
+                    "slot_index": "1",
+                    "photo": SimpleUploadedFile(
+                        f"{color}.png",
+                        image_bytes.getvalue(),
+                        content_type="image/png",
+                    ),
+                },
+                format="multipart",
+            )
+            self.assertEqual(response.status_code, 200, response.data)
+            uploaded_ids.append(response.data["photo"]["id"])
+
+        self.assertEqual(uploaded_ids[0], uploaded_ids[1])
+        self.assertEqual(
+            ClientPhoto.objects.filter(registration=self.registration).count(),
+            1,
+        )
+        gallery = self.client_api.get("/api/registrations/photos/")
+        self.assertEqual(gallery.status_code, 200)
+        self.assertTrue(gallery.data[0]["pending_photo_url"])
+        self.assertEqual(gallery.data[0]["id"], uploaded_ids[0])
+
+    def test_gallery_upload_is_limited_to_four_slots(self):
+        for slot_index in range(1, 5):
+            image_bytes = BytesIO()
+            Image.new("RGB", (2, 2), "red").save(image_bytes, format="PNG")
+            response = self.client_api.post(
+                "/api/registrations/photos/upload/",
+                {
+                    "slot_index": str(slot_index),
+                    "photo": SimpleUploadedFile(
+                        f"slot-{slot_index}.png",
+                        image_bytes.getvalue(),
+                        content_type="image/png",
+                    ),
+                },
+                format="multipart",
+            )
+            self.assertEqual(response.status_code, 200, response.data)
+
+        image_bytes = BytesIO()
+        Image.new("RGB", (2, 2), "blue").save(image_bytes, format="PNG")
+        response = self.client_api.post(
+            "/api/registrations/photos/upload/",
+            {
+                "slot_index": "5",
+                "photo": SimpleUploadedFile(
+                    "slot-5.png",
+                    image_bytes.getvalue(),
+                    content_type="image/png",
+                ),
+            },
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            ClientPhoto.objects.filter(registration=self.registration).count(),
+            4,
+        )
+
+    def test_gallery_main_photo_selection_uses_admin_review_workflow(self):
+        photos = []
+        for slot_index, color in ((1, "red"), (2, "green")):
+            image_bytes = BytesIO()
+            Image.new("RGB", (2, 2), color).save(image_bytes, format="PNG")
+            photo = ClientPhoto.objects.create(
+                registration=self.registration,
+                slot_index=slot_index,
+                is_main=slot_index == 1,
+                status=ClientPhoto.Status.APPROVED,
+            )
+            photo.photo.save(
+                f"main-photo-{slot_index}.png",
+                SimpleUploadedFile(
+                    f"main-photo-{slot_index}.png",
+                    image_bytes.getvalue(),
+                    content_type="image/png",
+                ),
+            )
+            photos.append(photo)
+
+        self.registration.profile_photo = photos[0].photo
+        self.registration.save(update_fields=["profile_photo", "updated_at"])
+
+        response = self.client_api.post(
+            "/api/registrations/photos/2/set-main/",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        change = ProfileChange.objects.get(
+            registration=self.registration,
+            status=ProfileChange.Status.PENDING_REVIEW,
+        )
+        self.assertTrue(change.pending_profile_photo)
+
+        approval = self.admin_api.post(
+            f"/api/adminpanel/registrations/{self.registration.pk}/approve/"
+        )
+        self.assertEqual(approval.status_code, 200, approval.data)
+        self.registration.refresh_from_db()
+        main_photo = ClientPhoto.objects.get(
+            registration=self.registration,
+            slot_index=1,
+        )
+        self.assertTrue(main_photo.is_main)
+        self.assertEqual(
+            self.registration.profile_photo.name,
+            main_photo.photo.name,
+        )
+
     def test_gallery_delete_waits_for_review_and_keeps_next_main_photo_in_sync(self):
         photos = []
         for slot_index, color in ((1, "red"), (2, "green")):

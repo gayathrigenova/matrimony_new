@@ -120,7 +120,7 @@ export default function MyPhotos() {
     if (!files.length) return;
 
     const emptySlots = photoSlots
-      .filter((slot) => !slot.photo_url && !slot.pending_photo_url)
+      .filter((slot) => slot.pending_delete || (!slot.photo_url && !slot.pending_photo_url))
       .map((slot) => slot.slot_index);
     if (files.length > emptySlots.length) {
       setMessage({
@@ -152,7 +152,9 @@ export default function MyPhotos() {
     }
   };
 
-  const availableSlots = photoSlots.filter((slot) => !slot.photo_url && !slot.pending_photo_url).length;
+  const availableSlots = photoSlots.filter(
+    (slot) => slot.pending_delete || (!slot.photo_url && !slot.pending_photo_url),
+  ).length;
 
   return (
     <ClientLayout>
@@ -206,7 +208,9 @@ export default function MyPhotos() {
         ) : (
           <div className="photos-grid">
             {photoSlots.map((slot) => {
-              const displayPhoto = slot.pending_photo_url || slot.photo_url;
+              const displayPhoto = slot.pending_delete
+                ? null
+                : slot.pending_photo_url || slot.photo_url;
               const busy = Boolean(uploadProgress) || workingSlot === slot.slot_index;
               return (
                 <div key={slot.slot_index} className="photo-slot-card">
@@ -255,7 +259,11 @@ export default function MyPhotos() {
                     ) : (
                       <div className="empty-slot-placeholder">
                         <div className="empty-slot-icon">📷</div>
-                        <span>Empty Slot</span>
+                        <span>
+                          {slot.pending_delete
+                            ? "Photo removal pending approval"
+                            : "Empty Slot"}
+                        </span>
                       </div>
                     )}
                   </div>

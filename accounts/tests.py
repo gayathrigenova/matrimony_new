@@ -102,6 +102,17 @@ class LoginIdentifierTests(TestCase):
             self.assertTrue(response.data["refresh"])
             self.assertEqual(response.data["user"]["id"], self.user.id)
 
+    def test_matrimony_id_login_matches_case_and_ignores_stored_outer_spaces(self):
+        stored_id = self.registration.matrimony_id
+        Registration.objects.filter(pk=self.registration.pk).update(
+            matrimony_id=f"  {stored_id.lower()}  ",
+        )
+
+        response = self.login(stored_id.upper())
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["user"]["id"], self.user.id)
+
     def test_invalid_identifier_and_incorrect_password_are_rejected(self):
         for identifier in ("missing@example.com", "KM125899999"):
             response = self.login(identifier)

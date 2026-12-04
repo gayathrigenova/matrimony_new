@@ -9,6 +9,7 @@ import {
 
 import { TERMS_TEXT, PRIVACY_TEXT } from "../data/legalTexts";
 import DefaultAvatar from "../components/DefaultAvatar";
+import ProtectedImage from "../components/ProtectedImage";
 import WatermarkedProfilePhoto from "../components/WatermarkedProfilePhoto";
 import './Home.css';
 import homeBannerImage from "../assets/Slider.png";
@@ -251,6 +252,7 @@ export default function Home() {
               <FeaturedProfilePhoto
                 url={profile.blurred_photo_url}
                 name={profile.full_name}
+                isAuthenticated={isAuthenticated}
               />
               <div className="profile-info">
                 <h3>
@@ -358,10 +360,13 @@ export default function Home() {
   );
 }
 
-function FeaturedProfilePhoto({ url, name }) {
+function FeaturedProfilePhoto({ url, name, isAuthenticated }) {
   const [failedUrl, setFailedUrl] = useState("");
+  const photoUrl = url && isAuthenticated
+    ? `${url}${url.includes("?") ? "&" : "?"}unblurred=1`
+    : url;
 
-  if (!url || failedUrl === url) {
+  if (!url || failedUrl === photoUrl) {
     return (
       <DefaultAvatar
         className="profile-img profile-img-placeholder"
@@ -370,13 +375,32 @@ function FeaturedProfilePhoto({ url, name }) {
     );
   }
 
+  if (isAuthenticated) {
+    return (
+      <div className="featured-profile-photo-frame">
+        <ProtectedImage
+          src={photoUrl}
+          alt={name || "Profile photo"}
+          className="profile-img"
+          fallback={(
+            <DefaultAvatar
+              className="profile-img profile-img-placeholder"
+              size={96}
+            />
+          )}
+          watermark
+        />
+      </div>
+    );
+  }
+
   return (
     <WatermarkedProfilePhoto>
       <img
-        src={url}
+        src={photoUrl}
         alt={name || "Profile photo"}
         className="profile-img"
-        onError={() => setFailedUrl(url)}
+        onError={() => setFailedUrl(photoUrl)}
       />
     </WatermarkedProfilePhoto>
   );

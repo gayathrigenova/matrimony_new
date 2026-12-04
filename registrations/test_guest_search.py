@@ -14,10 +14,12 @@ Tests for Guest Search functionality.
 
 from datetime import date
 from io import BytesIO
+import tempfile
 
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
-from PIL import Image
+from PIL import Image, ImageStat
 from rest_framework.test import APIClient
 
 from .models import Registration
@@ -356,7 +358,8 @@ class GuestPhotoBlurTests(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        self.media_dir = None
+        self.media_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.media_dir.cleanup)
 
     @override_settings(MEDIA_ROOT=None)
     def test_guest_photo_endpoint_returns_404_when_no_photo(self):
@@ -396,6 +399,101 @@ class GuestPhotoBlurTests(TestCase):
         response = self.client.get(f"/api/registrations/guest-photo/{reg.pk}/")
         # 404 is fine; the key assertion is it's NOT 401/403
         self.assertNotIn(response.status_code, [401, 403])
+
+    def test_only_authenticated_request_can_get_unblurred_home_photo(self):
+        source_image = Image.new("RGB", (64, 64))
+        pixels = source_image.load()
+        for y in range(64):
+            for x in range(64):
+                pixels[x, y] = (
+                    (255, 255, 255)
+                    if (x // 4 + y // 4) % 2
+                    else (0, 0, 0)
+                )
+        image_buffer = BytesIO()
+        source_image.save(image_buffer, format="PNG")
+        image_bytes = image_buffer.getvalue()
+        user = User.objects.create_user(
+            email="gs-photo-auth@example.com",
+            password="pass",
+        )
+
+        with override_settings(MEDIA_ROOT=self.media_dir.name):
+            registration = Registration.objects.create(
+                user=user,
+                full_name="Photo Privacy Test",
+                gender="Female",
+                date_of_birth=date(1995, 1, 1),
+                status=Registration.Status.PUBLISHED,
+                profile_photo=SimpleUploadedFile(
+                    "profile.png",
+                    image_bytes,
+                    content_type="image/png",
+                ),
+            )
+            url = f"/api/registrations/guest-photo/{registration.pk}/"
+
+            guest_client = APIClient()
+            featured_response = guest_client.get(
+                "/api/registrations/featured/",
+            )
+            featured_profiles = (
+                featured_response.data
+                if isinstance(featured_response.data, list)
+                else featured_response.data.get("results", [])
+            )
+            featured_profile = next(
+                profile
+                for profile in featured_profiles
+                if profile["id"] == registration.pk
+            )
+            self.assertNotIn("profile_photo_url", featured_profile)
+            self.assertIn("guest-photo/", featured_profile["blurred_photo_url"])
+
+            guest_response = guest_client.get(url)
+            self.assertEqual(guest_response.status_code, 200)
+            self.assertEqual(
+                guest_response["Cache-Control"],
+                "public, max-age=3600",
+            )
+            blurred_image = Image.open(BytesIO(guest_response.content)).convert("L")
+            source_gray = source_image.convert("L")
+            self.assertLess(
+                ImageStat.Stat(blurred_image).var[0],
+                ImageStat.Stat(source_gray).var[0],
+            )
+
+            guest_unblurred_attempt = guest_client.get(
+                url,
+                {"unblurred": "1"},
+            )
+            self.assertEqual(guest_unblurred_attempt.status_code, 200)
+            self.assertNotEqual(guest_unblurred_attempt.content, image_bytes)
+
+            authenticated_client = APIClient()
+            authenticated_client.force_authenticate(user)
+
+            still_blurred_response = authenticated_client.get(url)
+            self.assertEqual(still_blurred_response.status_code, 200)
+            self.assertLess(
+                ImageStat.Stat(
+                    Image.open(BytesIO(still_blurred_response.content)).convert("L")
+                ).var[0],
+                ImageStat.Stat(source_gray).var[0],
+            )
+
+            clear_response = authenticated_client.get(
+                url,
+                {"unblurred": "1"},
+            )
+            self.assertEqual(clear_response.status_code, 200)
+            self.assertEqual(clear_response["Cache-Control"], "private, no-store")
+            self.assertEqual(clear_response["Content-Type"], "image/png")
+            self.assertEqual(
+                b"".join(clear_response.streaming_content),
+                image_bytes,
+            )
+            clear_response.close()
 
 
 class AuthenticatedSearchUnchangedTests(TestCase):

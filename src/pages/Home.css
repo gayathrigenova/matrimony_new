@@ -294,6 +294,12 @@
   object-fit: cover;
 }
 
+.featured-profile-photo-frame {
+  width: 100%;
+  height: 200px;
+  background-color: #f1f3f2;
+}
+
 .profile-img-placeholder {
   background-color: #f1f3f2;
   display: flex;

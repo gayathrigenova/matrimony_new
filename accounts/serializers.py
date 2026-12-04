@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db.models.functions import Trim
 
 from .models import User
 from adminpanel.models import ProfileVerification
@@ -46,9 +47,12 @@ class LoginSerializer(serializers.Serializer):
             user = User.objects.filter(email__iexact=username).first()
 
         if not user:
-            registration = Registration.objects.select_related("user").filter(
-                matrimony_id__iexact=username,
-            ).first()
+            registration = (
+                Registration.objects.select_related("user")
+                .annotate(normalized_matrimony_id=Trim("matrimony_id"))
+                .filter(normalized_matrimony_id__iexact=username)
+                .first()
+            )
             if registration:
                 user = registration.user
 

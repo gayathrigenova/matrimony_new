@@ -1193,6 +1193,22 @@ class GuestPhotoView(APIView):
         except (OSError, UnidentifiedImageError):
             return Response({"detail": "Photo unavailable."}, status=status.HTTP_404_NOT_FOUND)
 
+        if (
+            request.user.is_authenticated
+            and request.query_params.get("unblurred") == "1"
+        ):
+            content_type = (
+                mimetypes.guess_type(profile_photo.name)[0]
+                or "application/octet-stream"
+            )
+            response = FileResponse(
+                profile_photo.open("rb"),
+                content_type=content_type,
+            )
+            response["Cache-Control"] = "private, no-store"
+            response["X-Content-Type-Options"] = "nosniff"
+            return response
+
         # Resize to a small thumbnail first (limits resolution exposure),
         # then apply a strong Gaussian blur server-side.
         img = img.convert("RGB")

@@ -146,7 +146,7 @@ export default function Search() {
         <button className="search-back-btn" onClick={() => navigate(-1)}>&#8592; Back</button>
         <div className="search-banner-content">
           <h1>Search Your Partner Here</h1>
-          <p>Find your perfect partner from 5 Lakh+ profiles</p>
+          <p>Find your perfect partner </p>
         </div>
       </div>
 

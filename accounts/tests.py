@@ -65,6 +65,76 @@ class TokenRefreshTests(TestCase):
         self.assertEqual(response.status_code, 401)
 
 
+class LoginIdentifierTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="matrimony-login@example.com",
+            password="OriginalPassword#2026",
+            role=User.Role.CLIENT,
+        )
+        self.registration = Registration.objects.create(
+            user=self.user,
+            full_name="Login Client",
+            gender="Female",
+            date_of_birth=date(1995, 1, 1),
+            phone="9000000011",
+        )
+        ProfileVerification.objects.create(
+            client=self.user,
+            status=ProfileVerification.Status.APPROVED,
+        )
+        self.endpoint = "/api/accounts/login/"
+
+    def login(self, identifier, password="OriginalPassword#2026"):
+        return APIClient().post(
+            self.endpoint,
+            {"username": identifier, "password": password},
+            format="json",
+        )
+
+    def test_email_and_matrimony_id_login_return_tokens_for_same_account(self):
+        email_response = self.login("MATRIMONY-LOGIN@EXAMPLE.COM")
+        id_response = self.login(self.registration.matrimony_id.lower())
+
+        for response in (email_response, id_response):
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertTrue(response.data["access"])
+            self.assertTrue(response.data["refresh"])
+            self.assertEqual(response.data["user"]["id"], self.user.id)
+
+    def test_invalid_identifier_and_incorrect_password_are_rejected(self):
+        for identifier in ("missing@example.com", "KM125899999"):
+            response = self.login(identifier)
+            self.assertEqual(response.status_code, 400)
+            self.assertIn("detail", response.data)
+
+        response = self.login(self.registration.matrimony_id, "wrong-password")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("detail", response.data)
+
+    def test_inactive_account_is_rejected_for_matrimony_id_login(self):
+        self.user.is_active = False
+        self.user.save(update_fields=["is_active"])
+
+        response = self.login(self.registration.matrimony_id)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("This account is inactive.", response.data["detail"])
+
+    def test_unapproved_client_is_rejected_for_matrimony_id_login(self):
+        ProfileVerification.objects.filter(client=self.user).update(
+            status=ProfileVerification.Status.PENDING,
+        )
+
+        response = self.login(self.registration.matrimony_id)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(
+            "pending admin approval",
+            response.data["detail"][0],
+        )
+
+
 class AccountDeletionTests(TestCase):
     def create_registration(self, user, phone, **extra_fields):
         return Registration.objects.create(

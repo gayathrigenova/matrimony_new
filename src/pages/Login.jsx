@@ -7,7 +7,7 @@ export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState(null);
@@ -29,7 +29,7 @@ export default function Login() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            username: email,
+            username: identifier,
             password: password,
           }),
         }
@@ -38,7 +38,7 @@ export default function Login() {
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.detail || "Invalid email or password");
+        alert(data.detail || "Invalid email, Matrimony ID, or password");
         return;
       }
 
@@ -106,16 +106,16 @@ export default function Login() {
 
         <form onSubmit={handleLogin}>
 
-          {/* Email */}
+          {/* Login identifier */}
           <div className="login-form-group">
-            <label htmlFor="login-email">Email</label>
+            <label htmlFor="login-identifier">Email Address / Matrimony ID</label>
 
             <input
-              id="login-email"
-              type="email"
-              placeholder="Enter your registered email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              id="login-identifier"
+              type="text"
+              placeholder="Enter your email or Matrimony ID"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
               required
             />
           </div>

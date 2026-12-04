@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BIRTH_STAR_OPTIONS, CASTE_OPTIONS } from '../constants.js';
 import { INDIAN_STATES } from '../data/indianStatesCities.js';
+import indianLocationData from '../../registrations/data/indian_locations.json';
 import { API_URL, fetchWithTokenRefresh, hasAuthenticatedSession, readApiResponse } from '../api.js';
 import commonPageBanner from '../assets/commonpage.png';
 import WatermarkedProfilePhoto from '../components/WatermarkedProfilePhoto';
@@ -24,74 +25,20 @@ export default function Search() {
   const [hasSearched, setHasSearched] = useState(false);
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState('');
-  const [districts, setDistricts] = useState([]);
-  const [cities, setCities] = useState([]);
-  const [locationsLoading, setLocationsLoading] = useState(false);
-  const [locationError, setLocationError] = useState('');
   const navigate = useNavigate();
 
   const isGuest = !hasAuthenticatedSession();
-
-  useEffect(() => {
-    if (!filters.state) {
-      setDistricts([]);
-      setCities([]);
-      setLocationError('');
-      setLocationsLoading(false);
-      return undefined;
-    }
-
-    let active = true;
-    const controller = new AbortController();
-    const query = new URLSearchParams({ state: filters.state });
-    if (filters.district) query.set('district', filters.district);
-
-    setLocationError('');
-    setLocationsLoading(true);
-    fetch(`${API_URL}/registrations/search-locations/?${query}`, {
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        const data = await readApiResponse(response);
-        if (!response.ok) {
-          throw new Error(data.detail || 'Unable to load locations.');
-        }
-        return data;
-      })
-      .then((data) => {
-        if (!active) return;
-        setDistricts(Array.isArray(data.districts) ? data.districts : []);
-        setCities(Array.isArray(data.cities) ? data.cities : []);
-      })
-      .catch((error) => {
-        if (active && error.name !== 'AbortError') {
-          setDistricts([]);
-          setCities([]);
-          setLocationError(error.message || 'Unable to load locations.');
-        }
-      })
-      .finally(() => {
-        if (active) setLocationsLoading(false);
-      });
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [filters.state, filters.district]);
+  const stateLocations = indianLocationData.locations[filters.state] || {};
+  const districts = Object.keys(stateLocations);
+  const cities = filters.district ? stateLocations[filters.district] || [] : [];
 
   const handleFilterChange = (event) => {
     const { name, value } = event.target;
     if (name === 'state') {
-      setDistricts([]);
-      setCities([]);
-      setLocationError('');
       setFilters((current) => ({ ...current, state: value, district: '', city: '' }));
       return;
     }
     if (name === 'district') {
-      setCities([]);
-      setLocationError('');
       setFilters((current) => ({ ...current, district: value, city: '' }));
       return;
     }
@@ -186,7 +133,7 @@ export default function Search() {
                   name="district"
                   value={filters.district}
                   onChange={handleFilterChange}
-                  disabled={!filters.state || locationsLoading || districts.length === 0}
+                  disabled={!filters.state}
                 >
                   <option value="">Select District</option>
                   {districts.map((district) => <option key={district} value={district}>{district}</option>)}
@@ -199,7 +146,7 @@ export default function Search() {
                   name="city"
                   value={filters.city}
                   onChange={handleFilterChange}
-                  disabled={!filters.district || locationsLoading || cities.length === 0}
+                  disabled={!filters.district}
                 >
                   <option value="">Select City</option>
                   {cities.map((city) => <option key={city} value={city}>{city}</option>)}
@@ -241,7 +188,6 @@ export default function Search() {
               </div>
             </div>
 
-            {locationError && <p className="search-location-error" role="alert">{locationError}</p>}
             <button type="submit" className="search-submit-btn" disabled={loading}>
               Search
             </button>

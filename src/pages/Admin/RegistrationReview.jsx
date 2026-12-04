@@ -384,9 +384,11 @@ export default function RegistrationReview() {
     ? "ARCHIVED"
     : !data.account_active
       ? "INACTIVE"
-      : data.status === "REJECTED"
-        ? "REJECTED"
-        : verification.status || data.status || "PENDING";
+      : data.status === "PUBLISHED"
+        ? "PUBLISHED"
+        : data.status === "REJECTED"
+          ? "REJECTED"
+          : verification.status || data.status || "PENDING";
   const requiresRecovery = data.status === "ARCHIVED"
     || !data.account_active
     || data.status === "REJECTED";
@@ -811,14 +813,6 @@ export default function RegistrationReview() {
               {status !== "REJECTED" && (
                 <>
                   <button
-                    style={styles.approveButton}
-                    disabled={actionLoading}
-                    onClick={() => handleAction("approve")}
-                  >
-                    ✓ Approve
-                  </button>
-
-                  <button
                     style={styles.correctionButton}
                     disabled={actionLoading}
                     onClick={() => handleAction("correction")}
@@ -826,24 +820,16 @@ export default function RegistrationReview() {
                     ✎ Request Correction
                   </button>
 
-                  <button
-                    style={styles.rejectButton}
-                    disabled={actionLoading}
-                    onClick={() => handleAction("reject")}
-                  >
-                    ✕ Reject
-                  </button>
+                  {status !== "APPROVED" && status !== "PUBLISHED" && (
+                    <button
+                      style={styles.rejectButton}
+                      disabled={actionLoading}
+                      onClick={() => handleAction("reject")}
+                    >
+                      ✕ Reject
+                    </button>
+                  )}
                 </>
-              )}
-
-              {status === "APPROVED" && (
-                <button
-                  style={styles.publishButton}
-                  disabled={actionLoading}
-                  onClick={() => handleAction("publish")}
-                >
-                  ✓ Publish Profile
-                </button>
               )}
             </>
           )}

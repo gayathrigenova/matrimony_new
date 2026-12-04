@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 
 from .models import User
 from adminpanel.models import ProfileVerification
+from registrations.models import Registration
 
 
 class PasswordResetRequestSerializer(serializers.Serializer):
@@ -33,20 +34,27 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True)
 
     def validate(self, attrs):
-        username = attrs.get("username")
+        username = attrs.get("username", "").strip()
         password = attrs.get("password")
 
         # ==========================================
-        # FIND USER USING USERNAME OR EMAIL
+        # FIND USER USING USERNAME, EMAIL, OR MATRIMONY ID
         # ==========================================
-        user = User.objects.filter(username=username).first()
+        user = User.objects.filter(username__iexact=username).first()
 
         if not user:
-            user = User.objects.filter(email=username).first()
+            user = User.objects.filter(email__iexact=username).first()
+
+        if not user:
+            registration = Registration.objects.select_related("user").filter(
+                matrimony_id__iexact=username,
+            ).first()
+            if registration:
+                user = registration.user
 
         if not user:
             raise serializers.ValidationError({
-                "detail": "Invalid email or password."
+                "detail": "Invalid email, Matrimony ID, or password."
             })
 
         # ==========================================
@@ -54,7 +62,7 @@ class LoginSerializer(serializers.Serializer):
         # ==========================================
         if not user.check_password(password):
             raise serializers.ValidationError({
-                "detail": "Invalid email or password."
+                "detail": "Invalid email, Matrimony ID, or password."
             })
 
         # ==========================================

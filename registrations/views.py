@@ -1,6 +1,10 @@
 from datetime import date, timedelta
+from functools import lru_cache
+import json
 import logging
 import mimetypes
+from pathlib import Path
+import re
 import secrets
 from io import BytesIO
 from django.http import FileResponse
@@ -62,6 +66,132 @@ from .services import publish_registration
 
 
 logger = logging.getLogger(__name__)
+
+LOCATION_NAME_ALIASES = {
+    "state": {
+        "odisha": ("Orissa",),
+        "uttarakhand": ("Uttaranchal",),
+        "puducherry": ("Pondicherry",),
+        "andaman and nicobar islands": ("Andaman & Nicobar Islands",),
+        "dadra and nagar haveli and daman and diu": (
+            "Dadra and Nagar Haveli",
+            "Daman and Diu",
+        ),
+        "jammu and kashmir": ("Jammu & Kashmir",),
+    },
+    "district": {
+        "kozhikode": ("Calicut",),
+        "alappuzha": ("Alleppey",),
+        "thiruvananthapuram": ("Trivandrum",),
+        "thrissur": ("Trichur",),
+        "kannur": ("Cannanore",),
+        "kasaragod": ("Kasargod",),
+        "ananthapuramu": ("Anantapur",),
+        "dr. b.r. ambedkar konaseema": ("Konaseema",),
+        "sri potti sriramulu nellore": ("Spsr Nellore",),
+        "y.s.r. kadapa": ("Y.S.R.", "Kadapa"),
+        "visakhapatnam": ("Visakhapatanam",),
+        "sribhumi": ("Karimganj",),
+        "balodabazar-bhatapara": ("Baloda Bazar",),
+        "balrampur-ramanujganj": ("Balrampur",),
+        "dakshin bastar dantewada": ("Dantewada",),
+        "gaurela-pendra-marwahi": ("Gaurella Pendra Marwahi",),
+        "kabeerdham": ("Kabirdham",),
+        "uttar bastar kanker": ("Kanker",),
+        "charkhi dadri": ("Charki Dadri",),
+        "ahmedabad": ("Ahmadabad",),
+        "dahod": ("Dohad",),
+        "dangs": ("Dang",),
+        "bagalkote": ("Bagalkot",),
+        "bengaluru south": ("Ramanagara",),
+        "chamarajanagar": ("Chamarajanagara",),
+        "davanagere": ("Davangere",),
+        "vijayanagara": ("Vijaynagar",),
+        "lahaul and spiti": ("Lahul and Spiti",),
+        "siaha": ("Saiha",),
+        "ahilyanagar": ("Ahmednagar",),
+        "chhatrapati sambhajinagar": ("Aurangabad",),
+        "dharashiv": ("Osmanabad",),
+        "puducherry": ("Pondicherry",),
+        "ferozepur": ("Firozepur",),
+        "khandwa (east nimar)": ("East Nimar",),
+        "khargone (west nimar)": ("Khargone",),
+        "narmadapuram": ("Hoshangabad",),
+        "narsimhapur": ("Narsinghpur",),
+        "anugola": ("Anugul",),
+        "baragada": ("Bargarh",),
+        "debagada": ("Deogarh",),
+        "kataka": ("Cuttack",),
+        "kandhamala": ("Kandhamal",),
+        "kendrapada": ("Kendrapara",),
+        "nayagada": ("Nayagarh",),
+        "subarnapur": ("Sonepur",),
+        "sundaragada": ("Sundargarh",),
+        "gangtok": ("East District",),
+        "mangan": ("North District",),
+        "namchi": ("South District",),
+        "gyalshing": ("West District",),
+        "kancheepuram": ("Kanchipuram",),
+        "thoothukkudi": ("Tuticorin",),
+        "viluppuram": ("Villupuram",),
+        "dakshin dinajpur": ("Dinajpur Dakshin",),
+        "north 24 parganas": ("24 Paraganas North",),
+        "south 24 parganas": ("24 Paraganas South",),
+        "malda": ("Maldah",),
+        "paschim medinipur": ("Medinipur West",),
+        "purba medinipur": ("Medinipur East",),
+        "uttar dinajpur": ("Dinajpur Uttar",),
+        "mahrajganj": ("Maharajganj",),
+        "sant kabir nagar": ("Sant Kabeer Nagar",),
+        "shrawasti": ("Shravasti",),
+        "nicobars": ("Nicobar",),
+        "south andamans": ("South Andaman",),
+        "lakshadweep district": ("Lakshadweep",),
+        "udham singh nagar": ("Udam Singh Nagar",),
+    },
+    "city": {
+        "kozhikode": ("Calicut",),
+        "koyilandy": ("Koyilandi", "Quilandy"),
+        "vadakara": ("Vatakara",),
+        "balussery": ("Balusseri",),
+        "thamarassery": ("Thamarasseri", "Tamarasseri"),
+        "perambra": ("Perampra",),
+        "mukkam": ("Mokkam",),
+        "koduvally": ("Kotuvalli",),
+        "bengaluru": ("Bangalore",),
+        "mumbai": ("Bombay",),
+        "chennai": ("Madras",),
+        "kochi": ("Cochin",),
+    },
+}
+
+
+def _location_key(value):
+    return re.sub(r"[^a-z0-9]+", "", value.casefold())
+
+
+def _location_variants(field, value):
+    value = value.strip()
+    value_key = _location_key(value)
+    for canonical, aliases in LOCATION_NAME_ALIASES.get(field, {}).items():
+        alias_keys = {_location_key(alias) for alias in aliases}
+        if value_key == _location_key(canonical) or value_key in alias_keys:
+            return (canonical, *aliases)
+    return (value,)
+
+
+def _filter_location(queryset, field, value):
+    condition = Q()
+    for variant in _location_variants(field, value):
+        condition |= Q(**{f"{field}__iexact": variant})
+    return queryset.filter(condition)
+
+
+@lru_cache(maxsize=1)
+def _load_indian_locations():
+    dataset_path = Path(__file__).parent / "data" / "indian_locations.json"
+    with dataset_path.open(encoding="utf-8") as dataset_file:
+        return json.load(dataset_file)["locations"]
 
 
 class IsClientUser(IsAuthenticated):
@@ -994,15 +1124,15 @@ class GuestSearchView(generics.ListAPIView):
 
         state = params.get("state", "").strip()
         if state:
-            queryset = queryset.filter(state__iexact=state)
+            queryset = _filter_location(queryset, "state", state)
 
         district = params.get("district_exact", params.get("district", "")).strip()
         if district:
-            queryset = queryset.filter(district__iexact=district)
+            queryset = _filter_location(queryset, "district", district)
 
         city = params.get("city", "").strip()
         if city:
-            queryset = queryset.filter(city__iexact=city)
+            queryset = _filter_location(queryset, "city", city)
 
         birth_star = params.get("birth_star")
         if birth_star:
@@ -1080,35 +1210,40 @@ class GuestPhotoView(APIView):
         return response
 
 
-def _published_location_values(queryset, field):
-    values = {}
-    for raw_value in queryset.values_list(field, flat=True).distinct().order_by(field):
-        value = (raw_value or "").strip()
-        if value:
-            values.setdefault(value.casefold(), value)
-    return sorted(values.values(), key=str.casefold)
-
-
 class SearchLocationOptionsView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        queryset = Registration.objects.filter(
-            status=Registration.Status.PUBLISHED,
-            user__is_active=True,
-        )
+        locations = _load_indian_locations()
         state = request.query_params.get("state", "").strip()
         district = request.query_params.get("district", "").strip()
-        if state:
-            queryset = queryset.filter(state__iexact=state)
-        if district:
-            queryset = queryset.filter(district__iexact=district)
+        state_variants = {
+            _location_key(variant)
+            for variant in _location_variants("state", state)
+        }
+        state_name = next(
+            (name for name in locations if _location_key(name) in state_variants),
+            None,
+        )
+        districts = locations.get(state_name, {}) if state_name else {}
+        district_variants = {
+            _location_key(variant)
+            for variant in _location_variants("district", district)
+        }
+        district_name = next(
+            (
+                name
+                for name in districts
+                if _location_key(name) in district_variants
+            ),
+            None,
+        )
 
         return Response({
-            "districts": _published_location_values(queryset, "district"),
+            "districts": list(districts),
             "cities": (
-                _published_location_values(queryset, "city")
-                if district
+                districts[district_name]
+                if district_name
                 else []
             ),
         })
@@ -1159,15 +1294,15 @@ class PublishedRegistrationListView(generics.ListAPIView):
 
         state = params.get("state", "").strip()
         if state:
-            queryset = queryset.filter(state__iexact=state)
+            queryset = _filter_location(queryset, "state", state)
 
         district_exact = params.get("district_exact", "").strip()
         if district_exact:
-            queryset = queryset.filter(district__iexact=district_exact)
+            queryset = _filter_location(queryset, "district", district_exact)
 
         city = params.get("city", "").strip()
         if city:
-            queryset = queryset.filter(city__iexact=city)
+            queryset = _filter_location(queryset, "city", city)
 
         # -------------------------------------------------
         # MARITAL STATUS

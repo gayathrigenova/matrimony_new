@@ -21,6 +21,7 @@ from PIL import Image
 from rest_framework.test import APIClient
 
 from .models import Registration
+from .views import _load_indian_locations
 
 User = get_user_model()
 
@@ -222,21 +223,83 @@ class SearchLocationFilteringTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self._names(response), {"Pune Profile"})
 
-    def test_location_options_follow_published_profiles_and_parent_selection(self):
+    def test_location_options_include_verified_district_city_pairs(self):
+        locations = _load_indian_locations()
+        self.assertEqual(len(locations), 36)
+        self.assertGreaterEqual(
+            sum(len(districts) for districts in locations.values()),
+            780,
+        )
+
         response = self.client.get(
             "/api/registrations/search-locations/",
             {"state": "Kerala"},
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["districts"], ["Ernakulam", "Kollam"])
+        self.assertIn("Kozhikode", response.data["districts"])
+        self.assertIn("Ernakulam", response.data["districts"])
         self.assertEqual(response.data["cities"], [])
 
         response = self.client.get(
             "/api/registrations/search-locations/",
-            {"state": "Kerala", "district": "Kollam"},
+            {"state": "Kerala", "district": "Kozhikode"},
         )
-        self.assertEqual(response.data["cities"], ["Kollam", "Kottarakkara"])
-        self.assertNotIn("Hidden District", response.data["districts"])
+        expected_kozhikode_locations = {
+            "Kozhikode",
+            "Koyilandy",
+            "Vadakara",
+            "Feroke",
+            "Ramanattukara",
+            "Mukkam",
+            "Koduvally",
+            "Payyoli",
+            "Beypore",
+            "Balussery",
+            "Perambra",
+            "Thamarassery",
+        }
+        self.assertTrue(expected_kozhikode_locations.issubset(set(response.data["cities"])))
+        self.assertNotIn("Kochi", response.data["cities"])
+
+        response = self.client.get(
+            "/api/registrations/search-locations/",
+            {"state": "Maharashtra", "district": "Pune"},
+        )
+        self.assertIn("Pune", response.data["cities"])
+        self.assertNotIn("Koyilandy", response.data["cities"])
+
+        response = self.client.get(
+            "/api/registrations/search-locations/",
+            {"state": "Karnataka"},
+        )
+        self.assertIn("Bengaluru South", response.data["districts"])
+
+        response = self.client.get(
+            "/api/registrations/search-locations/",
+            {"state": "Puducherry"},
+        )
+        self.assertTrue({"Karaikal", "Mahe", "Puducherry", "Yanam"}.issubset(
+            set(response.data["districts"])
+        ))
+
+    def test_search_matches_common_kerala_location_spelling_variants(self):
+        self._create_profile(
+            "location-spelling@example.com",
+            "Kozhikode Spelling Variant",
+            "Kerala",
+            "Calicut",
+            "Koyilandi",
+        )
+
+        response = self.client.get(
+            "/api/registrations/guest-search/",
+            {
+                "state": "Kerala",
+                "district_exact": "Kozhikode",
+                "city": "Koyilandy",
+            },
+        )
+        self.assertEqual(self._names(response), {"Kozhikode Spelling Variant"})
 
 
 class GuestSearchPrivacyTests(TestCase):

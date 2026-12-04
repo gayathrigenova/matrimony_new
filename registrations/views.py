@@ -961,9 +961,8 @@ class FeaturedRegistrationListView(generics.ListAPIView):
                 "photos",
                 queryset=ClientPhoto.objects.filter(
                     status=ClientPhoto.Status.APPROVED,
-                    is_main=True,
                     photo__isnull=False,
-                ).exclude(photo="").order_by("slot_index"),
+                ).exclude(photo="").order_by("-is_main", "slot_index"),
                 to_attr="featured_main_photos",
             )
         ).order_by("-published_at")
@@ -989,13 +988,21 @@ class GuestSearchView(generics.ListAPIView):
         if gender and gender.lower() != "all":
             queryset = queryset.filter(gender__iexact=gender)
 
-        religion = params.get("religion")
-        if religion:
-            queryset = queryset.filter(religion__icontains=religion)
-
         caste = params.get("caste")
         if caste:
             queryset = queryset.filter(caste__icontains=caste)
+
+        state = params.get("state", "").strip()
+        if state:
+            queryset = queryset.filter(state__iexact=state)
+
+        district = params.get("district_exact", params.get("district", "")).strip()
+        if district:
+            queryset = queryset.filter(district__iexact=district)
+
+        city = params.get("city", "").strip()
+        if city:
+            queryset = queryset.filter(city__iexact=city)
 
         birth_star = params.get("birth_star")
         if birth_star:
@@ -1073,6 +1080,40 @@ class GuestPhotoView(APIView):
         return response
 
 
+def _published_location_values(queryset, field):
+    values = {}
+    for raw_value in queryset.values_list(field, flat=True).distinct().order_by(field):
+        value = (raw_value or "").strip()
+        if value:
+            values.setdefault(value.casefold(), value)
+    return sorted(values.values(), key=str.casefold)
+
+
+class SearchLocationOptionsView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        queryset = Registration.objects.filter(
+            status=Registration.Status.PUBLISHED,
+            user__is_active=True,
+        )
+        state = request.query_params.get("state", "").strip()
+        district = request.query_params.get("district", "").strip()
+        if state:
+            queryset = queryset.filter(state__iexact=state)
+        if district:
+            queryset = queryset.filter(district__iexact=district)
+
+        return Response({
+            "districts": _published_location_values(queryset, "district"),
+            "cities": (
+                _published_location_values(queryset, "city")
+                if district
+                else []
+            ),
+        })
+
+
 class PublishedRegistrationListView(generics.ListAPIView):
 
     serializer_class = PublicProfileSerializer
@@ -1098,17 +1139,6 @@ class PublishedRegistrationListView(generics.ListAPIView):
                 gender__iexact=gender
             )
 
-        # -------------------------------------------------
-        # RELIGION
-        # -------------------------------------------------
-
-        religion = params.get("religion")
-
-        if religion:
-            queryset = queryset.filter(
-                religion__icontains=religion
-            )
-
         birth_star = params.get("birth_star")
 
         if birth_star:
@@ -1126,6 +1156,18 @@ class PublishedRegistrationListView(generics.ListAPIView):
             queryset = queryset.filter(
                 caste__icontains=caste
             )
+
+        state = params.get("state", "").strip()
+        if state:
+            queryset = queryset.filter(state__iexact=state)
+
+        district_exact = params.get("district_exact", "").strip()
+        if district_exact:
+            queryset = queryset.filter(district__iexact=district_exact)
+
+        city = params.get("city", "").strip()
+        if city:
+            queryset = queryset.filter(city__iexact=city)
 
         # -------------------------------------------------
         # MARITAL STATUS

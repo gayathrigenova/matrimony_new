@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BIRTH_STAR_OPTIONS, CASTE_OPTIONS } from '../constants.js';
+import { INDIAN_STATES } from '../data/indianStatesCities.js';
 import { API_URL, fetchWithTokenRefresh, hasAuthenticatedSession, readApiResponse } from '../api.js';
 import commonPageBanner from '../assets/commonpage.png';
 import WatermarkedProfilePhoto from '../components/WatermarkedProfilePhoto';
@@ -9,8 +10,10 @@ import './Search.css';
 export default function Search() {
   const [filters, setFilters] = useState({
     lookingFor: 'Bride',
-    religion: '',
     caste: '',
+    state: '',
+    district: '',
+    city: '',
     heightFrom: '124',
     heightTo: '203',
     ageFrom: '18',
@@ -21,12 +24,77 @@ export default function Search() {
   const [hasSearched, setHasSearched] = useState(false);
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState('');
+  const [districts, setDistricts] = useState([]);
+  const [cities, setCities] = useState([]);
+  const [locationsLoading, setLocationsLoading] = useState(false);
+  const [locationError, setLocationError] = useState('');
   const navigate = useNavigate();
 
   const isGuest = !hasAuthenticatedSession();
 
+  useEffect(() => {
+    if (!filters.state) {
+      setDistricts([]);
+      setCities([]);
+      setLocationError('');
+      setLocationsLoading(false);
+      return undefined;
+    }
+
+    let active = true;
+    const controller = new AbortController();
+    const query = new URLSearchParams({ state: filters.state });
+    if (filters.district) query.set('district', filters.district);
+
+    setLocationError('');
+    setLocationsLoading(true);
+    fetch(`${API_URL}/registrations/search-locations/?${query}`, {
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        const data = await readApiResponse(response);
+        if (!response.ok) {
+          throw new Error(data.detail || 'Unable to load locations.');
+        }
+        return data;
+      })
+      .then((data) => {
+        if (!active) return;
+        setDistricts(Array.isArray(data.districts) ? data.districts : []);
+        setCities(Array.isArray(data.cities) ? data.cities : []);
+      })
+      .catch((error) => {
+        if (active && error.name !== 'AbortError') {
+          setDistricts([]);
+          setCities([]);
+          setLocationError(error.message || 'Unable to load locations.');
+        }
+      })
+      .finally(() => {
+        if (active) setLocationsLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [filters.state, filters.district]);
+
   const handleFilterChange = (event) => {
     const { name, value } = event.target;
+    if (name === 'state') {
+      setDistricts([]);
+      setCities([]);
+      setLocationError('');
+      setFilters((current) => ({ ...current, state: value, district: '', city: '' }));
+      return;
+    }
+    if (name === 'district') {
+      setCities([]);
+      setLocationError('');
+      setFilters((current) => ({ ...current, district: value, city: '' }));
+      return;
+    }
     setFilters((f) => ({ ...f, [name]: value }));
   };
 
@@ -44,8 +112,10 @@ export default function Search() {
       height_from_cm: filters.heightFrom,
       height_to_cm: filters.heightTo,
     });
-    if (filters.religion) query.set('religion', filters.religion);
     if (filters.caste) query.set('caste', filters.caste);
+    if (filters.state) query.set('state', filters.state);
+    if (filters.district) query.set('district_exact', filters.district);
+    if (filters.city) query.set('city', filters.city);
     if (filters.birthStar) query.set('birth_star', filters.birthStar);
 
     const endpoint = isGuest
@@ -93,17 +163,53 @@ export default function Search() {
                 </select>
               </div>
               <div className="filter-group">
-                <label>Religion</label>
-                <select name="religion" value={filters.religion} onChange={handleFilterChange}>
-                  <option value="">Select Religion</option>
-                  <option>Hindu</option>
-                </select>
-              </div>
-              <div className="filter-group">
                 <label>Caste</label>
                 <select name="caste" value={filters.caste} onChange={handleFilterChange}>
                   <option value="">Select Caste</option>
                   {CASTE_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              <div className="filter-group">
+                <label htmlFor="search-state">State</label>
+                <select id="search-state" name="state" value={filters.state} onChange={handleFilterChange}>
+                  <option value="">Select State</option>
+                  {INDIAN_STATES.map((state) => <option key={state} value={state}>{state}</option>)}
+                </select>
+              </div>
+            </div>
+
+            <div className="filter-row">
+              <div className="filter-group">
+                <label htmlFor="search-district">District</label>
+                <select
+                  id="search-district"
+                  name="district"
+                  value={filters.district}
+                  onChange={handleFilterChange}
+                  disabled={!filters.state || locationsLoading || districts.length === 0}
+                >
+                  <option value="">Select District</option>
+                  {districts.map((district) => <option key={district} value={district}>{district}</option>)}
+                </select>
+              </div>
+              <div className="filter-group">
+                <label htmlFor="search-city">City</label>
+                <select
+                  id="search-city"
+                  name="city"
+                  value={filters.city}
+                  onChange={handleFilterChange}
+                  disabled={!filters.district || locationsLoading || cities.length === 0}
+                >
+                  <option value="">Select City</option>
+                  {cities.map((city) => <option key={city} value={city}>{city}</option>)}
+                </select>
+              </div>
+              <div className="filter-group">
+                <label htmlFor="search-birth-star">Birth Star</label>
+                <select id="search-birth-star" name="birthStar" value={filters.birthStar} onChange={handleFilterChange}>
+                  <option value="">select</option>
+                  {BIRTH_STAR_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
             </div>
@@ -133,15 +239,9 @@ export default function Search() {
                   </select>
                 </div>
               </div>
-              <div className="filter-group">
-                <label htmlFor="search-birth-star">Birth Star</label>
-                <select id="search-birth-star" name="birthStar" value={filters.birthStar} onChange={handleFilterChange}>
-                  <option value="">select</option>
-                  {BIRTH_STAR_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
-              </div>
             </div>
 
+            {locationError && <p className="search-location-error" role="alert">{locationError}</p>}
             <button type="submit" className="search-submit-btn" disabled={loading}>
               Search
             </button>

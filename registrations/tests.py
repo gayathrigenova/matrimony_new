@@ -255,7 +255,6 @@ class RegistrationBirthStarTests(TestCase):
         )
         mismatch_profiles = [
             ("wrong-gender@example.com", "Wrong Gender", {"gender": "Male"}),
-            ("wrong-religion@example.com", "Wrong Religion", {"religion": "Christian"}),
             ("wrong-caste@example.com", "Wrong Caste", {"caste": "Ezhava"}),
             ("wrong-star@example.com", "Wrong Star", {"birth_star": "Revathi"}),
             (
@@ -304,7 +303,6 @@ class RegistrationBirthStarTests(TestCase):
             "/api/registrations/published/",
             {
                 "gender": "Female",
-                "religion": "Hindu",
                 "caste": "Thiyya",
                 "birth_star": "Ashwathi",
                 "age_from": "29",

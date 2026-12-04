@@ -508,19 +508,18 @@ class Registration(models.Model):
     def get_featured_profile_photo(self):
         main_photos = getattr(self, "featured_main_photos", None)
         if main_photos is None:
-            main_photo = (
+            approved_photos = (
                 self.photos.filter(
                     status=ClientPhoto.Status.APPROVED,
-                    is_main=True,
                     photo__isnull=False,
                 )
                 .exclude(photo="")
-                .order_by("slot_index")
-                .first()
+                .order_by("-is_main", "slot_index")
             )
         else:
-            main_photo = next(iter(main_photos), None)
+            approved_photos = main_photos
 
+        main_photo = next(iter(approved_photos), None)
         if main_photo and main_photo.photo:
             return main_photo.photo
         return self.profile_photo

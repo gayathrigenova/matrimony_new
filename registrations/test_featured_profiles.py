@@ -75,16 +75,16 @@ class FeaturedProfileListTests(TestCase):
             updated_response.data[0]["blurred_photo_url"],
         )
 
-    def test_featured_photo_uses_approved_main_gallery_photo(self):
-        main_photo = ClientPhoto.objects.create(
+    def test_featured_photo_uses_approved_gallery_photo_when_no_legacy_photo_exists(self):
+        gallery_photo = ClientPhoto.objects.create(
             registration=self.profile,
             slot_index=1,
-            is_main=True,
+            is_main=False,
             status=ClientPhoto.Status.APPROVED,
         )
         image_bytes = BytesIO()
         Image.new("RGB", (20, 20), "blue").save(image_bytes, format="PNG")
-        main_photo.photo.save(
+        gallery_photo.photo.save(
             "featured-gallery.png",
             SimpleUploadedFile(
                 "featured-gallery.png",
@@ -92,7 +92,7 @@ class FeaturedProfileListTests(TestCase):
                 content_type="image/png",
             ),
         )
-        self.addCleanup(lambda: main_photo.photo.delete(save=False))
+        self.addCleanup(lambda: gallery_photo.photo.delete(save=False))
 
         response = self.client.get("/api/registrations/featured/")
         self.assertEqual(response.status_code, 200)
@@ -105,11 +105,11 @@ class FeaturedProfileListTests(TestCase):
         self.assertEqual(photo_response.status_code, 200)
         self.assertEqual(photo_response["Content-Type"], "image/jpeg")
 
-        old_storage = main_photo.photo.storage
-        old_name = main_photo.photo.name
+        old_storage = gallery_photo.photo.storage
+        old_name = gallery_photo.photo.name
         image_bytes = BytesIO()
         Image.new("RGB", (20, 20), "green").save(image_bytes, format="PNG")
-        main_photo.photo.save(
+        gallery_photo.photo.save(
             "featured-gallery-updated.png",
             SimpleUploadedFile(
                 "featured-gallery-updated.png",

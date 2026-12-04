@@ -103,6 +103,142 @@ class GuestSearchResultsTests(TestCase):
         self.assertNotIn("Hidden Profile", names)
 
 
+class SearchLocationFilteringTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.member = User.objects.create_user(
+            email="location-member@example.com",
+            password="pass",
+            role=User.Role.CLIENT,
+        )
+        self._create_profile(
+            "location-kollam@example.com",
+            "Kollam City Profile",
+            "Kerala",
+            "Kollam",
+            "Kollam",
+            "Hindu",
+        )
+        self._create_profile(
+            "location-kottarakkara@example.com",
+            "Kottarakkara Profile",
+            "Kerala",
+            "Kollam",
+            "Kottarakkara",
+            "Christian",
+        )
+        self._create_profile(
+            "location-kochi@example.com",
+            "Kochi Profile",
+            "Kerala",
+            "Ernakulam",
+            "Kochi",
+        )
+        self._create_profile(
+            "location-pune@example.com",
+            "Pune Profile",
+            "Maharashtra",
+            "Pune",
+            "Pune",
+        )
+        self._create_profile(
+            "location-hidden@example.com",
+            "Unpublished Location",
+            "Kerala",
+            "Hidden District",
+            "Hidden City",
+            status=Registration.Status.PENDING,
+        )
+
+    def _create_profile(
+        self,
+        email,
+        name,
+        state,
+        district,
+        city,
+        religion="",
+        status=Registration.Status.PUBLISHED,
+    ):
+        user = User.objects.create_user(email=email, password="pass")
+        return Registration.objects.create(
+            user=user,
+            full_name=name,
+            gender="Female",
+            date_of_birth=date(1995, 1, 1),
+            state=state,
+            district=district,
+            city=city,
+            religion=religion,
+            status=status,
+        )
+
+    @staticmethod
+    def _names(response):
+        results = response.data if isinstance(response.data, list) else response.data.get("results", [])
+        return {profile["full_name"] for profile in results}
+
+    def test_guest_search_supports_optional_location_filters_and_ignores_religion(self):
+        response = self.client.get(
+            "/api/registrations/guest-search/",
+            {"state": "kerala", "religion": "Buddhist"},
+        )
+        self.assertEqual(self._names(response), {
+            "Kollam City Profile",
+            "Kottarakkara Profile",
+            "Kochi Profile",
+        })
+
+        response = self.client.get(
+            "/api/registrations/guest-search/",
+            {"state": "Kerala", "district_exact": "Kollam"},
+        )
+        self.assertEqual(self._names(response), {
+            "Kollam City Profile",
+            "Kottarakkara Profile",
+        })
+
+        response = self.client.get(
+            "/api/registrations/guest-search/",
+            {
+                "state": "Kerala",
+                "district_exact": "Kollam",
+                "city": "Kottarakkara",
+            },
+        )
+        self.assertEqual(self._names(response), {"Kottarakkara Profile"})
+
+    def test_member_search_filters_by_location_without_changing_published_scope(self):
+        self.client.force_authenticate(self.member)
+        response = self.client.get(
+            "/api/registrations/published/",
+            {
+                "state": "Maharashtra",
+                "district_exact": "Pune",
+                "city": "Pune",
+                "religion": "Hindu",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self._names(response), {"Pune Profile"})
+
+    def test_location_options_follow_published_profiles_and_parent_selection(self):
+        response = self.client.get(
+            "/api/registrations/search-locations/",
+            {"state": "Kerala"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["districts"], ["Ernakulam", "Kollam"])
+        self.assertEqual(response.data["cities"], [])
+
+        response = self.client.get(
+            "/api/registrations/search-locations/",
+            {"state": "Kerala", "district": "Kollam"},
+        )
+        self.assertEqual(response.data["cities"], ["Kollam", "Kottarakkara"])
+        self.assertNotIn("Hidden District", response.data["districts"])
+
+
 class GuestSearchPrivacyTests(TestCase):
     """Tests 5 & 7: limited fields only, no private data."""
 

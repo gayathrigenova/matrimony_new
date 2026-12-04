@@ -5,6 +5,7 @@ from .views import (
     RegistrationAvailabilityView,
     FeaturedRegistrationListView,
     GuestSearchView,
+    SearchLocationOptionsView,
     GuestPhotoView,
     VerificationStartView,
     VerificationCodeView,
@@ -74,6 +75,12 @@ urlpatterns = [
         "guest-search/",
         GuestSearchView.as_view(),
         name="guest-search",
+    ),
+
+    path(
+        "search-locations/",
+        SearchLocationOptionsView.as_view(),
+        name="search-location-options",
     ),
 
     path(

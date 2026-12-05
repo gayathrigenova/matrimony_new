@@ -19,6 +19,7 @@ from django.db.models import Prefetch, Q
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
+from accounts.models import DUPLICATE_EMAIL_MESSAGE
 from rest_framework import generics, status
 from rest_framework.permissions import (
     AllowAny,
@@ -55,7 +56,7 @@ from .serializers import (
     MessageSerializer,
 )
 from adminpanel.models import ProfileChange, ProfileVerification
-from notifications.emailing import notify_profile_update
+from notifications.emailing import notify_admin_profile_change, notify_profile_update
 from .verification import (
     VerificationDeliveryError,
     send_email_otp,
@@ -361,8 +362,9 @@ class RegistrationAvailabilityView(APIView):
         errors = {}
         email = str(request.data.get("email", "")).strip().lower()
         phone = str(request.data.get("phone", "")).strip()
-        if email and get_user_model().objects.filter(email__iexact=email).exists():
-            errors["email"] = "This email address is already registered. Please log in or use a different email address."
+        User = get_user_model()
+        if email and User.objects.matching_email(email).exists():
+            errors["email"] = DUPLICATE_EMAIL_MESSAGE
         if phone and Registration.objects.filter(phone__iexact=phone).exists():
             errors["phone"] = "This phone number is already registered. Please use a different number."
         return Response({"available": not errors, "errors": errors})
@@ -471,14 +473,14 @@ class VerificationStartView(APIView):
 
         User = get_user_model()
         already_registered = (
-            User.objects.filter(email__iexact=contact).exists()
+            User.objects.matching_email(contact).exists()
             if channel == "email"
             else Registration.objects.filter(phone__iexact=contact).exists()
         )
         if already_registered:
             key = "email" if channel == "email" else "phone"
             message = (
-                "This email address is already registered."
+                DUPLICATE_EMAIL_MESSAGE
                 if channel == "email"
                 else "This phone number is already registered."
             )
@@ -673,8 +675,8 @@ class VerificationStartView(APIView):
 
         errors = {}
         User = get_user_model()
-        if User.objects.filter(email__iexact=email).exists():
-            errors["email"] = "This email address is already registered."
+        if User.objects.matching_email(email).exists():
+            errors["email"] = DUPLICATE_EMAIL_MESSAGE
         if Registration.objects.filter(phone__iexact=phone).exists():
             errors["phone"] = "This phone number is already registered."
         if errors:
@@ -973,6 +975,19 @@ class VerificationResendView(APIView):
                 if challenge.consumed_at or challenge.expires_at <= now:
                     return Response(
                         {"detail": "This verification request has expired. Start verification again."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                if (
+                    channel == "email"
+                    and get_user_model().objects.matching_email(
+                        challenge.email,
+                    ).exists()
+                ):
+                    return Response(
+                        {
+                            "detail": "Please use available contact information.",
+                            "errors": {"email": DUPLICATE_EMAIL_MESSAGE},
+                        },
                         status=status.HTTP_400_BAD_REQUEST,
                     )
                 field_channel = "phone" if channel == "mobile" else channel
@@ -2635,7 +2650,7 @@ class ClientPhotoUploadView(APIView):
         details = list(change.changed_fields)
         transaction.on_commit(
             lambda registration=registration, details=details: (
-                notify_profile_update(registration, details)
+                notify_admin_profile_change(registration, details)
             )
         )
 

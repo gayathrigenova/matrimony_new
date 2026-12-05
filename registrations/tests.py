@@ -450,11 +450,39 @@ class RegistrationDuplicateValidationTests(TestCase):
     def test_availability_rejects_case_insensitive_email_and_phone(self):
         response = self.client.post(
             "/api/registrations/availability/",
-            {"email": "EXISTING@EXAMPLE.COM", "phone": "9876543210"},
+            {"email": " EXISTING@EXAMPLE.COM ", "phone": "9876543210"},
             format="json",
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(set(response.data["errors"]), {"email", "phone"})
+        self.assertEqual(
+            response.data["errors"]["email"],
+            "This email address is already registered. Please use a different email address.",
+        )
+
+    @patch("registrations.views.send_email_otp")
+    def test_existing_email_cannot_receive_registration_otp(self, send_email):
+        response = self.client.post(
+            "/api/registrations/verification/start/",
+            {
+                "channel": "email",
+                "email": " EXISTING@EXAMPLE.COM ",
+                "phone": "9123456781",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.data["errors"]["email"],
+            "This email address is already registered. Please use a different email address.",
+        )
+        send_email.assert_not_called()
+        self.assertFalse(
+            VerificationChallenge.objects.filter(
+                email="existing@example.com",
+            ).exists()
+        )
 
     def test_registration_rejects_duplicate_email_and_phone(self):
         response = self.client.post(
@@ -2122,8 +2150,8 @@ class EmailVerifiedPersistenceTests(TestCase):
             expires_at=future,
         )
 
-    def _register(self):
-        s = RegistrationSerializer(data={
+    def _register(self, **registration_fields):
+        registration_data = {
             "full_name": "Persist Test",
             "gender": "Male",
             "date_of_birth": "1993-03-03",
@@ -2131,7 +2159,9 @@ class EmailVerifiedPersistenceTests(TestCase):
             "email": "ev-persist@example.com",
             "password": "testpass123",
             "verification_token": str(self.challenge.pk),
-        })
+        }
+        registration_data.update(registration_fields)
+        s = RegistrationSerializer(data=registration_data)
         self.assertTrue(s.is_valid(), s.errors)
         return s.save()
 
@@ -2164,6 +2194,29 @@ class EmailVerifiedPersistenceTests(TestCase):
         self.assertTrue(reg.email_verified)
         self.assertTrue(reg.phone_verified)
         self.assertEqual(reg.phone_country_code, "+91")
+
+    def test_registration_location_and_address_are_saved_and_retrieved(self):
+        location_fields = {
+            "address": "Rose House, Kakkodi, Kakkodi S.O.",
+            "state": "Kerala",
+            "district": "Kozhikode",
+            "city": "Kakkodi",
+            "house_name": "Rose House",
+            "bus_stop": "Kakkodi",
+            "post_office": "Kakkodi S.O.",
+        }
+        with self.captureOnCommitCallbacks(execute=False):
+            registration = self._register(**location_fields)
+
+        registration.refresh_from_db()
+        client = APIClient()
+        client.force_authenticate(registration.user)
+        response = client.get("/api/registrations/my-profile/")
+
+        self.assertEqual(response.status_code, 200)
+        for field, value in location_fields.items():
+            self.assertEqual(response.data[field], value)
+        self.assertEqual(registration.religion, "")
 
     @override_settings(
         EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",

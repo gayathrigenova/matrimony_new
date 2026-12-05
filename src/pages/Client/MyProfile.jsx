@@ -249,7 +249,6 @@ export default function MyProfile() {
             <DetailItem label="Age" value={profile.age ? `${profile.age} Years` : null} />
             <DetailItem label="Gender" value={profile.gender} />
             <DetailItem label="Date of Birth" value={profile.date_of_birth} />
-            <DetailItem label="Religion" value={profile.religion} />
             <DetailItem label="Caste" value={profile.caste} />
             <DetailItem label="Birth Star" value={profile.birth_star} />
             <DetailItem label="Marital Status" value={profile.marital_status} />
@@ -273,7 +272,10 @@ export default function MyProfile() {
             <DetailItem label="City" value={profile.city} />
             <DetailItem label="District" value={profile.district} />
             <DetailItem label="State" value={profile.state} />
-            <DetailItem label="Address" value={profile.address} />
+            <DetailItem
+              label="Address"
+              value={profile.address || [profile.house_name, profile.bus_stop, profile.post_office].filter(Boolean).join(", ")}
+            />
             <DetailItem label="Native Place" value={profile.place} />
             <DetailItem label="House Name" value={profile.house_name} />
           </div>
@@ -288,7 +290,6 @@ export default function MyProfile() {
             <DetailItem label="Highest Education" value={profile.highest_education} />
             <DetailItem label="Occupation Level" value={profile.occupation_level} />
             <DetailItem label="Occupation" value={profile.occupation} />
-            <DetailItem label="Company" value={profile.company} />
             <DetailItem label="Annual Income" value={profile.income} />
             <DetailItem label="Work Location" value={profile.work_location || profile.working_place} />
           </div>
@@ -318,7 +319,6 @@ export default function MyProfile() {
           <h3 className="section-card-title">📞 Contact Details</h3>
           <div className="details-grid">
             <DetailItem label="Phone Number" value={profile.phone} />
-            <DetailItem label="Alternate Phone" value={profile.alternate_phone} />
             <DetailItem label="Contact Person Name" value={profile.contact_name} />
             <DetailItem label="Relationship" value={profile.relationship} />
             <DetailItem label="Contact Person Phone" value={profile.contact_phone ? `${profile.country_code || '+91'} ${profile.contact_phone}` : null} />

@@ -268,6 +268,18 @@ export default function MyPhotos() {
                     )}
                   </div>
 
+                  <div className="photo-verification-status">
+                    {slot.id && !slot.pending_delete && (
+                      slot.status === "PENDING" ? (
+                        <span className="photo-status-badge pending">⏳ Pending Verification</span>
+                      ) : slot.status === "APPROVED" ? (
+                        <span className="photo-status-badge approved">✓ Verified</span>
+                      ) : slot.status === "REJECTED" ? (
+                        <span className="photo-status-badge rejected">✗ Rejected</span>
+                      ) : null
+                    )}
+                  </div>
+
                   <div className="photo-slot-actions">
                     <label className="btn-upload-label">
                       {uploadProgress

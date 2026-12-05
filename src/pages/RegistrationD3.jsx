@@ -3,24 +3,11 @@ import { useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import "./RegistrationD3.css";
 import { TERMS_TEXT, PRIVACY_TEXT } from "../data/legalTexts";
-import { INDIAN_STATES, STATE_CITIES } from "../data/indianStatesCities";
+import { INDIAN_STATES } from "../data/indianStatesCities";
+import indianLocationData from "../../registrations/data/indian_locations.json";
 
-const KERALA_DISTRICTS = [
-  "Thiruvananthapuram",
-  "Kollam",
-  "Pathanamthitta",
-  "Alappuzha",
-  "Kottayam",
-  "Idukki",
-  "Ernakulam",
-  "Thrissur",
-  "Palakkad",
-  "Malappuram",
-  "Kozhikode",
-  "Wayanad",
-  "Kannur",
-  "Kasaragod",
-];
+const DUPLICATE_EMAIL_MESSAGE =
+  "This email address is already registered. Please use a different email address.";
 
 export default function RegistrationStep3() {
   const navigate = useNavigate();
@@ -39,9 +26,20 @@ export default function RegistrationStep3() {
 
   // Step 1 + Step 2 data
   const registration = location.state?.registration || null;
+  const previousStep3FormData = location.state?.step3FormData || {};
+  const initialState = INDIAN_STATES.includes(previousStep3FormData.state)
+    ? previousStep3FormData.state
+    : INDIAN_STATES.includes(previousStep3FormData.place)
+      ? previousStep3FormData.place
+      : "";
+  const initialDistricts = indianLocationData.locations[initialState] || {};
+  const initialDistrict = previousStep3FormData.state === initialState
+    && Object.prototype.hasOwnProperty.call(initialDistricts, previousStep3FormData.district)
+    ? previousStep3FormData.district
+    : "";
 
   const [legalModal, setLegalModal] = useState(null);
-  const [formData, setFormData] = useState({
+  const initialFormData = {
     // Family Details
     fatherName: "",
     fatherOccupation: "",
@@ -56,12 +54,12 @@ export default function RegistrationStep3() {
 
     // Permanent / Native Address
     place: "",
+    state: "",
     city: "",
     houseName: "",
     busStop: "",
     postOffice: "",
     district: "",
-    village: "",
 
     // Contact Details
     contactName: "",
@@ -73,7 +71,13 @@ export default function RegistrationStep3() {
     // Terms
     acceptTerms: false,
     ...location.state?.step3FormData,
-  });
+  };
+  initialFormData.place = "";
+  initialFormData.state = initialState;
+  initialFormData.district = initialDistrict;
+  initialFormData.city = initialDistrict ? previousStep3FormData.city || "" : "";
+  delete initialFormData.village;
+  const [formData, setFormData] = useState(initialFormData);
 
   // =========================
   // LOGIN DETAILS STATE
@@ -91,6 +95,10 @@ export default function RegistrationStep3() {
   const loginDataRef = useRef(loginData);
   loginDataRef.current = loginData;
   const [loginErrors, setLoginErrors] = useState({});
+  const [emailAvailability, setEmailAvailability] = useState({
+    email: "",
+    status: "idle",
+  });
   const [verification, setVerification] = useState(null);
   const [verificationToken, setVerificationToken] = useState("");
   const [emailOtp, setEmailOtp] = useState("");
@@ -189,6 +197,42 @@ export default function RegistrationStep3() {
     return () => window.clearInterval(timer);
   }, [verification?.challengeId]);
 
+  useEffect(() => {
+    const email = loginData.loginEmail.trim().toLowerCase();
+    if (!email || !email.includes("@")) {
+      setEmailAvailability({ email, status: "idle" });
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setEmailAvailability({ email, status: "checking" });
+    const timeout = window.setTimeout(async () => {
+      try {
+        const response = await fetch(`${API_URL}/registrations/availability/`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+          signal: controller.signal,
+        });
+        const result = await readApiResponse(response);
+        if (!response.ok) throw new Error("Could not check email availability.");
+        setEmailAvailability({
+          email,
+          status: result.errors?.email ? "duplicate" : "available",
+        });
+      } catch {
+        if (!controller.signal.aborted) {
+          setEmailAvailability({ email, status: "unknown" });
+        }
+      }
+    }, 300);
+
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [loginData.loginEmail]);
+
   const emailSecondsLeft = verification
     ? Math.max(0, Math.ceil((verification.emailExpiresAt - currentTime) / 1000))
     : 0;
@@ -202,6 +246,10 @@ export default function RegistrationStep3() {
   const isIndian = loginData.loginCountryCode === "+91";
   const phoneDigits = loginData.loginPhone.replace(/\D/g, "");
   const phoneValid = isIndian ? phoneDigits.length === 10 : loginData.loginPhone.trim().length >= 5;
+  const normalizedLoginEmail = loginData.loginEmail.trim().toLowerCase();
+  const emailAlreadyRegistered = emailAvailability.email === normalizedLoginEmail
+    && emailAvailability.status === "duplicate";
+  const districtOptions = Object.keys(indianLocationData.locations[formData.state] || {});
 
   const handleLoginChange = (e) => {
     const { name, value } = e.target;
@@ -221,7 +269,13 @@ export default function RegistrationStep3() {
     );
     if (emailChanged) {
       setVerification((current) => current
-        ? { ...current, emailVerified: false }
+        ? {
+          ...current,
+          emailStarted: false,
+          emailVerified: false,
+          emailExpiresAt: 0,
+          emailResendAfter: 0,
+        }
         : current);
       setVerificationToken("");
       setEmailOtp("");
@@ -245,6 +299,13 @@ export default function RegistrationStep3() {
 
   const handleStartVerification = async (channel) => {
     if (!channel || startingChannel) return;
+    if (channel === "email" && emailAlreadyRegistered) {
+      setLoginErrors((prev) => ({
+        ...prev,
+        loginEmail: DUPLICATE_EMAIL_MESSAGE,
+      }));
+      return;
+    }
     if (channel === "mobile" && !phoneValid) {
       setLoginErrors((prev) => ({ ...prev, loginPhone: isIndian ? "Enter a valid 10-digit mobile number." : "Enter a valid mobile number." }));
       return;
@@ -271,6 +332,17 @@ export default function RegistrationStep3() {
       });
       const result = await readApiResponse(response);
       if (!response.ok) {
+        if (channel === "email" && result.errors?.email) {
+          setLoginErrors((prev) => ({
+            ...prev,
+            loginEmail: DUPLICATE_EMAIL_MESSAGE,
+          }));
+          setEmailAvailability({
+            email: normalizedLoginEmail,
+            status: "duplicate",
+          });
+          return;
+        }
         const deliveryErrors = result.delivery_errors?.map((i) => i.detail).filter(Boolean).join(" ");
         throw new Error(deliveryErrors || result.detail || "Could not send verification code.");
       }
@@ -408,7 +480,8 @@ export default function RegistrationStep3() {
     setFormData((prev) => ({
       ...prev,
       [name]: type === "checkbox" ? checked : value,
-      ...(name === "place" ? { city: "" } : {}),
+      ...(name === "state" ? { district: "", city: "" } : {}),
+      ...(name === "district" ? { city: "" } : {}),
     }));
   };
 
@@ -476,14 +549,17 @@ export default function RegistrationStep3() {
         financial_level: formData.financialLevel,
         about_family: formData.aboutFamily,
         // Permanent Address
-        place: formData.place,
-        state: formData.place,
+        address: registration.address || [
+          formData.houseName,
+          formData.busStop,
+          formData.postOffice,
+        ].filter(Boolean).join(", "),
+        state: formData.state,
         city: formData.city,
         house_name: formData.houseName,
         bus_stop: formData.busStop,
         post_office: formData.postOffice,
         district: formData.district,
-        village: formData.village,
         // Contact Details
         contact_name: formData.contactName,
         relationship: formData.relationship,
@@ -809,8 +885,8 @@ export default function RegistrationStep3() {
               </label>
 
               <select
-                name="place"
-                value={formData.place}
+                name="state"
+                value={formData.state}
                 onChange={handleChange}
                 required
               >
@@ -826,26 +902,25 @@ export default function RegistrationStep3() {
               </select>
             </div>
 
-            {/* City */}
+            {/* District */}
             <div className="reg3-form-group">
               <label>
-                City <span>*</span>
+                District <span>*</span>
               </label>
 
               <select
-                name="city"
-                value={formData.city}
+                name="district"
+                value={formData.district}
                 onChange={handleChange}
                 required
-                disabled={!formData.place}
+                disabled={!formData.state}
               >
                 <option value="">
-                  {formData.place ? "--SELECT--" : "Select State first"}
+                  {formData.state ? "--SELECT--" : "Select State first"}
                 </option>
-
-                {(STATE_CITIES[formData.place] || []).map((city) => (
-                  <option key={city} value={city}>
-                    {city}
+                {districtOptions.map((district) => (
+                  <option key={district} value={district}>
+                    {district}
                   </option>
                 ))}
               </select>
@@ -897,18 +972,19 @@ export default function RegistrationStep3() {
               />
             </div>
 
-            {/* Village */}
+            {/* City */}
             <div className="reg3-form-group">
               <label>
-                Village <span>*</span>
+                City <span>*</span>
               </label>
 
               <input
                 type="text"
-                name="village"
-                value={formData.village}
+                name="city"
+                value={formData.city}
                 onChange={handleChange}
-                placeholder="Enter village"
+                placeholder="Enter city"
+                disabled={!formData.district}
                 required
               />
             </div>
@@ -1087,12 +1163,16 @@ export default function RegistrationStep3() {
                     type="button"
                     className="reg3-otp-send-btn"
                     onClick={() => handleStartVerification("email")}
-                    disabled={startingChannel !== null || !loginData.loginEmail.trim() || (verification?.emailStarted && !allCodesExpired)}
+                    disabled={startingChannel !== null || !loginData.loginEmail.trim() || emailAlreadyRegistered || (verification?.emailStarted && !allCodesExpired)}
                   >
                     {startingChannel === "email" ? "Sending..." : "Send OTP"}
                   </button>
                 </div>
-                {loginErrors.loginEmail && <small className="reg3-field-error" role="alert">{loginErrors.loginEmail}</small>}
+                {(emailAlreadyRegistered || loginErrors.loginEmail) && (
+                  <small className="reg3-field-error" role="alert">
+                    {emailAlreadyRegistered ? DUPLICATE_EMAIL_MESSAGE : loginErrors.loginEmail}
+                  </small>
+                )}
                 <p className={`reg3-channel-status${verification?.emailVerified ? " verified" : ""}`}>
                   Email: {verification?.emailVerified ? "Verified ✓" : "Not Verified"}
                 </p>

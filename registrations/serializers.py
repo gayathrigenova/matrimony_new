@@ -6,6 +6,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from PIL import Image, UnidentifiedImageError
 
+from accounts.models import DUPLICATE_EMAIL_MESSAGE
 from .models import (
     Registration,
     ProfileView,
@@ -171,9 +172,9 @@ class RegistrationSerializer(serializers.ModelSerializer):
 
     def validate_email(self, value):
         value = value.strip().lower()
-        if User.objects.filter(email__iexact=value).exists():
+        if User.objects.matching_email(value).exists():
             raise serializers.ValidationError(
-                "This email address is already registered. Please log in or use a different email address."
+                DUPLICATE_EMAIL_MESSAGE
             )
         return value
 
@@ -277,8 +278,8 @@ class RegistrationSerializer(serializers.ModelSerializer):
                 )
                 return registration
         except IntegrityError:
-            if User.objects.filter(email__iexact=email).exists():
-                raise serializers.ValidationError({"email": "This email address is already registered. Please log in or use a different email address."}) from None
+            if User.objects.matching_email(email).exists():
+                raise serializers.ValidationError({"email": DUPLICATE_EMAIL_MESSAGE}) from None
             phone = validated_data.get("phone")
             if phone and Registration.objects.filter(phone__iexact=phone).exists():
                 raise serializers.ValidationError({"phone": "This phone number is already registered. Please use a different number."}) from None
@@ -614,9 +615,9 @@ class ClientProfileSerializer(serializers.ModelSerializer):
 
     def validate_email(self, value):
         value = value.strip().lower()
-        if User.objects.filter(email__iexact=value).exclude(pk=self.instance.user_id).exists():
+        if User.objects.matching_email(value).exclude(pk=self.instance.user_id).exists():
             raise serializers.ValidationError(
-                "This email address is already registered. Please use a different email address."
+                DUPLICATE_EMAIL_MESSAGE
             )
         return value
 

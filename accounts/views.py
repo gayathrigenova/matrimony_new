@@ -11,6 +11,7 @@ from django.db import transaction
 from django.template.loader import render_to_string
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from anymail.exceptions import AnymailError
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -20,6 +21,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .password_reset import PasswordResetToken
+from .models import DUPLICATE_EMAIL_MESSAGE
 from .serializers import (
     DeleteAccountSerializer,
     LoginSerializer,
@@ -84,10 +86,9 @@ class PasswordResetRequestView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        user = User.objects.filter(
-            email__iexact=serializer.validated_data["email"],
-            is_active=True,
-        ).first()
+        user = User.objects.matching_email(
+            serializer.validated_data["email"],
+        ).filter(is_active=True).first()
         if user:
             raw_token = PasswordResetToken.generate_for_user(user)
             token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
@@ -127,9 +128,15 @@ class PasswordResetRequestView(APIView):
                         used=False,
                     ).update(used=True)
                     logger.error("Password reset email was not accepted by the configured email backend.")
+                else:
+                    logger.info(
+                        "Password reset email accepted by configured backend=%s.",
+                        settings.EMAIL_BACKEND,
+                    )
             except (
                 OSError,
                 smtplib.SMTPException,
+                AnymailError,
                 ImproperlyConfigured,
                 ValueError,
             ) as exc:
@@ -270,9 +277,9 @@ class UpdateAccountView(APIView):
             if email != user.email:
                 previous_email = user.email
                 from accounts.models import User
-                if User.objects.filter(email=email).exclude(pk=user.pk).exists():
+                if User.objects.matching_email(email).exclude(pk=user.pk).exists():
                     return Response(
-                        {"detail": "This email address is already in use."},
+                        {"detail": DUPLICATE_EMAIL_MESSAGE},
                         status=status.HTTP_400_BAD_REQUEST
                     )
                 user.email = email

@@ -161,6 +161,37 @@
   font-weight: 600;
 }
 
+.photo-verification-status {
+  padding: 8px 14px 0;
+  min-height: 28px;
+}
+
+.photo-status-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 12px;
+}
+
+.photo-status-badge.pending {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+}
+
+.photo-status-badge.approved {
+  background: #d1fae5;
+  color: #065f46;
+  border: 1px solid #6ee7b7;
+}
+
+.photo-status-badge.rejected {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+}
+
 .photo-slot-actions {
   padding: 14px;
   background: white;

@@ -44,7 +44,7 @@ class LoginSerializer(serializers.Serializer):
         user = User.objects.filter(username__iexact=username).first()
 
         if not user:
-            user = User.objects.filter(email__iexact=username).first()
+            user = User.objects.matching_email(username).first()
 
         if not user:
             registration = (

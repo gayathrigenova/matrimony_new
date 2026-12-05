@@ -7,9 +7,11 @@ from unittest.mock import patch
 
 from django.test import TestCase, override_settings
 from django.core.cache import cache
+from django.db import IntegrityError, transaction
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.utils import timezone
+from anymail.exceptions import AnymailError
 
 from .models import User
 from .password_reset import PasswordResetToken
@@ -22,6 +24,21 @@ from registrations.models import (
     Registration,
     VerificationChallenge,
 )
+
+
+class UserEmailUniquenessTests(TestCase):
+    def test_database_rejects_emails_matching_after_case_and_space_normalization(self):
+        User.objects.create_user(
+            email="existing@example.com",
+            password="pass123",
+        )
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                User.objects.create(
+                    email="  EXISTING@EXAMPLE.COM  ",
+                    password="pass123",
+                )
 
 
 class TokenRefreshTests(TestCase):
@@ -358,10 +375,10 @@ class PasswordResetTests(TestCase):
         )
         self.client = APIClient()
 
-    def request_reset(self):
+    def request_reset(self, email=None):
         return self.client.post(
             "/api/accounts/password-reset/",
-            {"email": self.user.email},
+            {"email": self.user.email if email is None else email},
             format="json",
         )
 
@@ -398,6 +415,12 @@ class PasswordResetTests(TestCase):
         self.assertEqual(known_response.data, unknown_response.data)
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].from_email, "no-reply@example.com")
+
+    def test_registered_email_lookup_ignores_case_and_outer_whitespace(self):
+        response = self.request_reset("  RESET@EXAMPLE.COM  ")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(mail.outbox[0].to, [self.user.email])
 
     @override_settings(
         EMAIL_HOST_USER="private.sender@example.com",
@@ -510,6 +533,19 @@ class PasswordResetTests(TestCase):
         self.assertEqual(response.status_code, 200)
         token = PasswordResetToken.objects.get(user=self.user)
         self.assertTrue(token.used)
+
+    @patch(
+        "accounts.views.EmailMultiAlternatives.send",
+        side_effect=AnymailError("Provider rejected the email"),
+    )
+    def test_provider_api_error_invalidates_issued_token(self, _send):
+        with self.assertLogs("accounts.views", level="ERROR") as captured:
+            response = self.request_reset()
+
+        self.assertEqual(response.status_code, 200)
+        token = PasswordResetToken.objects.get(user=self.user)
+        self.assertTrue(token.used)
+        self.assertIn("exception=AnymailError", "\n".join(captured.output))
 
 
 class AccountContactNotificationTests(TestCase):

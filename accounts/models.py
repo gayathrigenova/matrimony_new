@@ -1,18 +1,29 @@
 from django.db import models
+from django.db.models.functions import Lower, Trim
 from django.contrib.auth.models import (
     AbstractBaseUser,
     PermissionsMixin,
     BaseUserManager,
 )
 
+DUPLICATE_EMAIL_MESSAGE = (
+    "This email address is already registered. Please use a different email address."
+)
+
 
 class UserManager(BaseUserManager):
+
+    def matching_email(self, email):
+        normalized_email = email.strip().lower()
+        return self.get_queryset().annotate(
+            _normalized_email=Lower(Trim("email")),
+        ).filter(_normalized_email=normalized_email)
 
     def create_user(self, email, password=None, **extra_fields):
         if not email:
             raise ValueError("Email address is required")
 
-        email = self.normalize_email(email)
+        email = self.normalize_email(email.strip()).lower()
 
         user = self.model(
             email=email,
@@ -93,6 +104,14 @@ class User(AbstractBaseUser, PermissionsMixin):
     USERNAME_FIELD = "email"
 
     REQUIRED_FIELDS = []
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                Lower(Trim("email")),
+                name="accounts_user_email_normalized_unique",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.username} - {self.full_name} ({self.email})"

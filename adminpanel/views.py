@@ -103,11 +103,21 @@ def pending_gallery_photos(registration):
     return registration.photos.filter(
         Q(pending_delete=True)
         | (Q(pending_photo__isnull=False) & ~Q(pending_photo=""))
-    )
+    ).exclude(status=ClientPhoto.Status.REJECTED)
 
 
-def clear_pending_gallery(registration):
+def clear_pending_gallery(registration, rejection_reason=None):
     for photo in pending_gallery_photos(registration):
+        if rejection_reason and photo.pending_photo and not photo.pending_delete:
+            photo.status = ClientPhoto.Status.REJECTED
+            photo.rejection_reason = rejection_reason
+            photo.save(update_fields=[
+                "status",
+                "rejection_reason",
+                "updated_at",
+            ])
+            continue
+
         pending_file = photo.pending_photo
         if pending_file:
             transaction.on_commit(
@@ -117,10 +127,12 @@ def clear_pending_gallery(registration):
             photo.pending_photo = None
             photo.pending_delete = False
             photo.status = ClientPhoto.Status.APPROVED
+            photo.rejection_reason = ""
             photo.save(update_fields=[
                 "pending_photo",
                 "pending_delete",
                 "status",
+                "rejection_reason",
                 "updated_at",
             ])
         else:
@@ -571,6 +583,7 @@ class AdminApproveRegistrationView(APIView):
                         pending_file.close()
                     photo.pending_photo = None
                     photo.status = photo.Status.APPROVED
+                    photo.rejection_reason = ""
                     photo.save()
                     pending_file.delete(save=False)
                     if photo.is_main:
@@ -730,7 +743,7 @@ class AdminRejectRegistrationView(APIView):
             change.reviewed_by = request.user
             change.reviewed_at = timezone.now()
             change.save(update_fields=["status", "rejection_reason", "reviewed_by", "reviewed_at", "updated_at"])
-            clear_pending_gallery(registration)
+            clear_pending_gallery(registration, rejection_reason=reason)
 
         keep_published = bool(change and change.previous_status == Registration.Status.PUBLISHED)
         if not keep_published:

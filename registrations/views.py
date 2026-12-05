@@ -56,7 +56,7 @@ from .serializers import (
     MessageSerializer,
 )
 from adminpanel.models import ProfileChange, ProfileVerification
-from notifications.emailing import notify_admin_profile_change, notify_profile_update
+from notifications.emailing import notify_profile_update
 from .verification import (
     VerificationDeliveryError,
     send_email_otp,
@@ -278,7 +278,7 @@ def _profile_change_deltas(registration, change):
         Q(pending_photo__isnull=False)
         & ~Q(pending_photo="")
         | Q(pending_delete=True)
-    )
+    ).exclude(status=ClientPhoto.Status.REJECTED)
     for photo in pending_photos:
         changed.append({
             "field_name": "gallery_photo",
@@ -2501,6 +2501,7 @@ class ClientPhotoListView(APIView):
                             if photo_url
                             else "EMPTY"
                         ),
+                        "rejection_reason": "",
                         "photo_url": photo_url,
                         "pending_photo_url": None,
                         "created_at": None,
@@ -2622,6 +2623,7 @@ class ClientPhotoUploadView(APIView):
         client_photo.pending_photo = photo_file
         client_photo.pending_delete = False
         client_photo.status = ClientPhoto.Status.PENDING
+        client_photo.rejection_reason = ""
         client_photo.save()
         if old_pending_photo:
             transaction.on_commit(
@@ -2647,13 +2649,6 @@ class ClientPhotoUploadView(APIView):
             "rejection_reason",
             "updated_at",
         ])
-        details = list(change.changed_fields)
-        transaction.on_commit(
-            lambda registration=registration, details=details: (
-                notify_admin_profile_change(registration, details)
-            )
-        )
-
         message = (
             "Photo uploaded and sent for admin review. "
             "Existing photos remain visible until approval."

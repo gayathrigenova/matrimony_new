@@ -36,8 +36,14 @@ from registrations.services import deactivate_client_account
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
-PASSWORD_RESET_MESSAGE = (
-    "If an account exists with this email, a password reset link has been sent."
+PASSWORD_RESET_SUCCESS_MESSAGE = (
+    "Password reset email sent successfully. Please check your inbox."
+)
+PASSWORD_RESET_UNREGISTERED_MESSAGE = (
+    "This email is not registered. Please use your registered email address."
+)
+PASSWORD_RESET_DELIVERY_ERROR_MESSAGE = (
+    "Unable to send the password reset email right now. Please try again later."
 )
 INVALID_RESET_LINK_MESSAGE = "This password reset link is invalid or has expired."
 
@@ -89,74 +95,88 @@ class PasswordResetRequestView(APIView):
         user = User.objects.matching_email(
             serializer.validated_data["email"],
         ).filter(is_active=True).first()
-        if user:
-            raw_token = PasswordResetToken.generate_for_user(user)
-            token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
-            uid = urlsafe_base64_encode(force_str(user.pk).encode())
-            frontend_url = settings.FRONTEND_URL
-            reset_url = urljoin(
-                f"{frontend_url}/",
-                f"reset-password/{uid}/{raw_token}",
+        if not user:
+            return Response(
+                {"detail": PASSWORD_RESET_UNREGISTERED_MESSAGE},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
-            try:
-                context = {
-                    "full_name": user.full_name or "there",
-                    "reset_url": reset_url,
-                    "expiry_minutes": PasswordResetToken.EXPIRY_MINUTES,
-                }
-                message = EmailMultiAlternatives(
-                    subject="Reset your Matrimony password",
-                    body=render_to_string(
-                        "accounts/password_reset_email.txt",
-                        context,
-                    ),
-                    from_email=settings.DEFAULT_FROM_EMAIL,
-                    to=[user.email],
-                )
-                message.attach_alternative(
-                    render_to_string(
-                        "accounts/password_reset_email.html",
-                        context,
-                    ),
-                    "text/html",
-                )
-                sent_count = message.send(fail_silently=False)
-                if sent_count != 1:
-                    PasswordResetToken.objects.filter(
-                        token_hash=token_hash,
-                        used=False,
-                    ).update(used=True)
-                    logger.error("Password reset email was not accepted by the configured email backend.")
-                else:
-                    logger.info(
-                        "Password reset email accepted by configured backend=%s.",
-                        settings.EMAIL_BACKEND,
-                    )
-            except (
-                OSError,
-                smtplib.SMTPException,
-                AnymailError,
-                ImproperlyConfigured,
-                ValueError,
-            ) as exc:
+        raw_token = PasswordResetToken.generate_for_user(user)
+        token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+        uid = urlsafe_base64_encode(force_str(user.pk).encode())
+        frontend_url = settings.FRONTEND_URL
+        reset_url = urljoin(
+            f"{frontend_url}/",
+            f"reset-password/{uid}/{raw_token}",
+        )
+
+        try:
+            context = {
+                "full_name": user.full_name or "there",
+                "reset_url": reset_url,
+                "expiry_minutes": PasswordResetToken.EXPIRY_MINUTES,
+            }
+            message = EmailMultiAlternatives(
+                subject="Reset your Matrimony password",
+                body=render_to_string(
+                    "accounts/password_reset_email.txt",
+                    context,
+                ),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                to=[user.email],
+            )
+            message.attach_alternative(
+                render_to_string(
+                    "accounts/password_reset_email.html",
+                    context,
+                ),
+                "text/html",
+            )
+            sent_count = message.send(fail_silently=False)
+            if sent_count != 1:
                 PasswordResetToken.objects.filter(
                     token_hash=token_hash,
                     used=False,
                 ).update(used=True)
                 logger.error(
-                    "Password reset email delivery failed: exception=%s "
-                    "smtp_code=%s detail=%s",
-                    type(exc).__name__,
-                    getattr(exc, "smtp_code", None),
-                    safe_email_error(
-                        exc,
-                        (user.email, raw_token, reset_url),
-                    ),
+                    "Password reset email was not accepted by the configured email backend."
                 )
+                return Response(
+                    {"detail": PASSWORD_RESET_DELIVERY_ERROR_MESSAGE},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+            logger.info(
+                "Password reset email accepted by configured backend=%s.",
+                settings.EMAIL_BACKEND,
+            )
+        except (
+            OSError,
+            smtplib.SMTPException,
+            AnymailError,
+            ImproperlyConfigured,
+            ValueError,
+        ) as exc:
+            PasswordResetToken.objects.filter(
+                token_hash=token_hash,
+                used=False,
+            ).update(used=True)
+            logger.error(
+                "Password reset email delivery failed: exception=%s "
+                "smtp_code=%s detail=%s",
+                type(exc).__name__,
+                getattr(exc, "smtp_code", None),
+                safe_email_error(
+                    exc,
+                    (user.email, raw_token, reset_url),
+                ),
+            )
+            return Response(
+                {"detail": PASSWORD_RESET_DELIVERY_ERROR_MESSAGE},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
 
         return Response(
-            {"message": PASSWORD_RESET_MESSAGE},
+            {"message": PASSWORD_RESET_SUCCESS_MESSAGE},
             status=status.HTTP_200_OK,
         )
 

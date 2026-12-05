@@ -91,7 +91,7 @@ export default function PremiumProfileInfo({ profileId }) {
             </span>
             {token ? (
               contactsRemaining === 0 ? (
-                <Link className="premium-profile-info-cta" to="/membership">
+                <Link className="premium-profile-info-cta premium-profile-info-cta--large" to="/membership">
                   No contacts remaining. View membership plans
                 </Link>
               ) : (
@@ -125,7 +125,7 @@ export default function PremiumProfileInfo({ profileId }) {
         <span className="premium-profile-info-preview" aria-hidden="true">
           Horoscope details
         </span>
-        <span className="premium-profile-info-cta">
+        <span className="premium-profile-info-cta premium-profile-info-cta--large">
           🔒 Upgrade membership to view this horoscope
         </span>
       </Link>

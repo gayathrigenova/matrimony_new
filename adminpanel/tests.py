@@ -220,10 +220,19 @@ class ProfileReviewWorkflowTests(TestCase):
             format="multipart",
         )
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["photo"]["status"], ClientPhoto.Status.PENDING)
+        self.assertEqual(response.data["photo"]["rejection_reason"], "")
         photo = ClientPhoto.objects.get(registration=self.registration, slot_index=1)
         self.assertTrue(photo.pending_photo)
 
         pending_url = response.data["photo"]["pending_photo_url"]
+        admin_detail = self.admin_api.get(
+            f"/api/adminpanel/registrations/{self.registration.pk}/"
+        )
+        self.assertEqual(
+            admin_detail.data["pending_photos"][0]["slot_index"],
+            1,
+        )
         stranger = User.objects.create_user(email="other@example.com", password="good-password")
         stranger_api = APIClient()
         stranger_api.force_authenticate(stranger)
@@ -232,8 +241,122 @@ class ProfileReviewWorkflowTests(TestCase):
         self.assertEqual(self.admin_api.post(f"/api/adminpanel/registrations/{self.registration.pk}/approve/").status_code, 200)
         photo.refresh_from_db()
         self.assertEqual(photo.status, ClientPhoto.Status.APPROVED)
+        self.assertEqual(photo.rejection_reason, "")
         self.assertFalse(photo.pending_photo)
         self.assertNotIn("pending_gallery", photo.photo.name)
+
+    def test_gallery_photo_uploads_do_not_send_email_for_single_or_multiple_photos(self):
+        def upload(slot_index):
+            image_bytes = BytesIO()
+            Image.new("RGB", (2, 2), "green").save(image_bytes, format="PNG")
+            return self.client_api.post(
+                "/api/registrations/photos/upload/",
+                {
+                    "slot_index": str(slot_index),
+                    "photo": SimpleUploadedFile(
+                        f"photo-{slot_index}.png",
+                        image_bytes.getvalue(),
+                        content_type="image/png",
+                    ),
+                },
+                format="multipart",
+            )
+
+        with patch("notifications.emailing.send_profile_email") as send_email:
+            with self.captureOnCommitCallbacks(execute=True):
+                single_response = upload(1)
+            self.assertEqual(single_response.status_code, 200, single_response.data)
+
+            with self.captureOnCommitCallbacks(execute=True):
+                multiple_responses = [upload(slot_index) for slot_index in (2, 3)]
+
+            self.assertTrue(
+                all(response.status_code == 200 for response in multiple_responses),
+                [response.data for response in multiple_responses],
+            )
+            send_email.assert_not_called()
+
+    def test_rejected_gallery_photo_keeps_its_status_and_reason_per_slot(self):
+        image_bytes = BytesIO()
+        Image.new("RGB", (2, 2), "red").save(image_bytes, format="PNG")
+        first_upload = self.client_api.post(
+            "/api/registrations/photos/upload/",
+            {
+                "slot_index": "1",
+                "photo": SimpleUploadedFile(
+                    "approved.png",
+                    image_bytes.getvalue(),
+                    content_type="image/png",
+                ),
+            },
+            format="multipart",
+        )
+        self.assertEqual(first_upload.status_code, 200, first_upload.data)
+        self.assertEqual(
+            self.admin_api.post(
+                f"/api/adminpanel/registrations/{self.registration.pk}/approve/"
+            ).status_code,
+            200,
+        )
+
+        image_bytes = BytesIO()
+        Image.new("RGB", (2, 2), "blue").save(image_bytes, format="PNG")
+        second_upload = self.client_api.post(
+            "/api/registrations/photos/upload/",
+            {
+                "slot_index": "2",
+                "photo": SimpleUploadedFile(
+                    "rejected.png",
+                    image_bytes.getvalue(),
+                    content_type="image/png",
+                ),
+            },
+            format="multipart",
+        )
+        self.assertEqual(second_upload.status_code, 200, second_upload.data)
+        admin_detail = self.admin_api.get(
+            f"/api/adminpanel/registrations/{self.registration.pk}/"
+        )
+        self.assertEqual(
+            [photo["slot_index"] for photo in admin_detail.data["pending_photos"]],
+            [2],
+        )
+
+        reason = "The uploaded photo is not clear."
+        rejection = self.admin_api.post(
+            f"/api/adminpanel/registrations/{self.registration.pk}/reject/",
+            {"rejection_reason": reason},
+            format="json",
+        )
+        self.assertEqual(rejection.status_code, 200, rejection.data)
+
+        gallery = self.client_api.get("/api/registrations/photos/")
+        self.assertEqual(gallery.status_code, 200)
+        self.assertEqual(gallery.data[0]["status"], ClientPhoto.Status.APPROVED)
+        self.assertEqual(gallery.data[1]["status"], ClientPhoto.Status.REJECTED)
+        self.assertEqual(gallery.data[1]["rejection_reason"], reason)
+        self.assertTrue(gallery.data[1]["pending_photo_url"])
+        rejected_file = self.client_api.get(gallery.data[1]["pending_photo_url"])
+        self.assertEqual(rejected_file.status_code, 200)
+        rejected_file.close()
+
+        image_bytes = BytesIO()
+        Image.new("RGB", (2, 2), "yellow").save(image_bytes, format="PNG")
+        replacement = self.client_api.post(
+            "/api/registrations/photos/upload/",
+            {
+                "slot_index": "2",
+                "photo": SimpleUploadedFile(
+                    "replacement.png",
+                    image_bytes.getvalue(),
+                    content_type="image/png",
+                ),
+            },
+            format="multipart",
+        )
+        self.assertEqual(replacement.status_code, 200, replacement.data)
+        self.assertEqual(replacement.data["photo"]["status"], ClientPhoto.Status.PENDING)
+        self.assertEqual(replacement.data["photo"]["rejection_reason"], "")
 
     def test_missing_pending_photo_can_be_reuploaded_before_approval(self):
         image_bytes = BytesIO()

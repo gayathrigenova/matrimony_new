@@ -8,6 +8,7 @@ export default function ForgotPassword() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
   const [error, setError] = useState('');
 
   const handleSubmit = async (e) => {
@@ -21,10 +22,15 @@ export default function ForgotPassword() {
         body: JSON.stringify({ email: email.trim() }),
       });
       const data = await readApiResponse(res);
-      if (res.ok) {
+      if (res.ok && typeof data.message === 'string') {
+        setSuccessMessage(data.message);
         setSent(true);
       } else {
-        setError(data.detail || data.email?.[0] || 'Something went wrong. Please try again.');
+        setError(
+          data.detail
+          || data.email?.[0]
+          || 'Unable to send the password reset email right now. Please try again later.',
+        );
       }
     } catch {
       setError('Unable to connect to server. Please try again.');
@@ -47,7 +53,7 @@ export default function ForgotPassword() {
           <div className="fp-success" role="status" aria-live="polite">
             <div className="fp-success-icon">✉️</div>
             <h2>Check Your Email</h2>
-            <p>If an account exists with this email, a password reset link has been sent.</p>
+            <p>{successMessage}</p>
             <button onClick={() => navigate('/login')} className="fp-btn">Back to Login</button>
           </div>
         ) : (

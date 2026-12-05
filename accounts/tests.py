@@ -387,7 +387,7 @@ class PasswordResetTests(TestCase):
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(
             response.data["message"],
-            "If an account exists with this email, a password reset link has been sent.",
+            "Password reset email sent successfully. Please check your inbox.",
         )
         html_body = mail.outbox[-1].alternatives[0][0]
         match = re.search(
@@ -402,7 +402,7 @@ class PasswordResetTests(TestCase):
         )
         return match.group(2), match.group(3)
 
-    def test_request_response_does_not_disclose_account_existence(self):
+    def test_registered_email_sends_reset_email_and_unregistered_email_returns_validation(self):
         known_response = self.request_reset()
         unknown_response = self.client.post(
             "/api/accounts/password-reset/",
@@ -411,16 +411,26 @@ class PasswordResetTests(TestCase):
         )
 
         self.assertEqual(known_response.status_code, 200)
-        self.assertEqual(unknown_response.status_code, 200)
-        self.assertEqual(known_response.data, unknown_response.data)
+        self.assertEqual(
+            known_response.data["message"],
+            "Password reset email sent successfully. Please check your inbox.",
+        )
+        self.assertEqual(unknown_response.status_code, 400)
+        self.assertEqual(
+            unknown_response.data["detail"],
+            "This email is not registered. Please use your registered email address.",
+        )
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].from_email, "no-reply@example.com")
+        self.assertEqual(mail.outbox[0].to, [self.user.email])
+        self.assertEqual(PasswordResetToken.objects.count(), 1)
 
     def test_registered_email_lookup_ignores_case_and_outer_whitespace(self):
         response = self.request_reset("  RESET@EXAMPLE.COM  ")
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(mail.outbox[0].to, [self.user.email])
+        self.assertEqual(PasswordResetToken.objects.count(), 1)
 
     @override_settings(
         EMAIL_HOST_USER="private.sender@example.com",
@@ -438,7 +448,11 @@ class PasswordResetTests(TestCase):
         with self.assertLogs("accounts.views", level="ERROR") as captured:
             response = self.request_reset()
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(
+            response.data["detail"],
+            "Unable to send the password reset email right now. Please try again later.",
+        )
         token = PasswordResetToken.objects.get(user=self.user)
         self.assertTrue(token.used)
         log_output = "\n".join(captured.output)
@@ -530,9 +544,11 @@ class PasswordResetTests(TestCase):
     def test_email_delivery_failure_invalidates_issued_token(self, _send):
         response = self.request_reset()
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("Please try again later.", response.data["detail"])
         token = PasswordResetToken.objects.get(user=self.user)
         self.assertTrue(token.used)
+        self.assertEqual(mail.outbox, [])
 
     @patch(
         "accounts.views.EmailMultiAlternatives.send",
@@ -542,10 +558,21 @@ class PasswordResetTests(TestCase):
         with self.assertLogs("accounts.views", level="ERROR") as captured:
             response = self.request_reset()
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("Please try again later.", response.data["detail"])
         token = PasswordResetToken.objects.get(user=self.user)
         self.assertTrue(token.used)
         self.assertIn("exception=AnymailError", "\n".join(captured.output))
+
+    @patch("accounts.views.EmailMultiAlternatives.send", return_value=0)
+    def test_unaccepted_email_invalidates_token_and_returns_retryable_error(self, _send):
+        response = self.request_reset()
+
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("Please try again later.", response.data["detail"])
+        token = PasswordResetToken.objects.get(user=self.user)
+        self.assertTrue(token.used)
+        self.assertEqual(mail.outbox, [])
 
 
 class AccountContactNotificationTests(TestCase):

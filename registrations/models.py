@@ -730,6 +730,11 @@ class ClientPhoto(models.Model):
         default=Status.APPROVED
     )
 
+    rejection_reason = models.TextField(
+        blank=True,
+        default="",
+    )
+
     created_at = models.DateTimeField(
         auto_now_add=True
     )

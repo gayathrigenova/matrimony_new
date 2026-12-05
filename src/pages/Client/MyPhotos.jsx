@@ -238,7 +238,7 @@ export default function MyPhotos() {
                                 alt={`Proposed photo for slot ${slot.slot_index}`}
                                 watermark
                               />
-                              <span>Proposed</span>
+                              <span>{slot.status === "REJECTED" ? "Rejected" : "Proposed"}</span>
                             </div>
                           </div>
                         ) : slot.pending_photo_url ? (
@@ -248,7 +248,9 @@ export default function MyPhotos() {
                             <img src={displayPhoto} alt={`Slot ${slot.slot_index}`} />
                           </WatermarkedProfilePhoto>
                         )}
-                        {(slot.pending_delete || slot.pending_photo_url || slot.status === "PENDING") && (
+                        {(slot.pending_delete || (
+                          slot.status === "PENDING" && slot.pending_photo_url
+                        )) && (
                           <div className="pending-photo-overlay">
                             {slot.pending_delete
                               ? "Photo removal pending approval — current photo remains visible"
@@ -270,13 +272,27 @@ export default function MyPhotos() {
 
                   <div className="photo-verification-status">
                     {slot.id && !slot.pending_delete && (
-                      slot.status === "PENDING" ? (
-                        <span className="photo-status-badge pending">⏳ Pending Verification</span>
-                      ) : slot.status === "APPROVED" ? (
-                        <span className="photo-status-badge approved">✓ Verified</span>
-                      ) : slot.status === "REJECTED" ? (
-                        <span className="photo-status-badge rejected">✗ Rejected</span>
-                      ) : null
+                      <>
+                        {slot.status === "PENDING" ? (
+                          <>
+                            <span className="photo-status-badge pending">⏳ Pending Verification</span>
+                            <p className="photo-verification-message">
+                              Your photo has been uploaded successfully and is waiting for admin verification.
+                            </p>
+                          </>
+                        ) : slot.status === "APPROVED" ? (
+                          <span className="photo-status-badge approved">✓ Verified</span>
+                        ) : slot.status === "REJECTED" ? (
+                          <>
+                            <span className="photo-status-badge rejected">✗ Rejected</span>
+                            {slot.rejection_reason && (
+                              <p className="photo-rejection-reason">
+                                {slot.rejection_reason}
+                              </p>
+                            )}
+                          </>
+                        ) : null}
+                      </>
                     )}
                   </div>
 

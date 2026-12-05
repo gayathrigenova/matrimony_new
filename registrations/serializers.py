@@ -964,6 +964,7 @@ class ClientPhotoSerializer(serializers.ModelSerializer):
             "slot_index",
             "is_main",
             "status",
+            "rejection_reason",
             "pending_delete",
             "photo_url",
             "pending_photo_url",

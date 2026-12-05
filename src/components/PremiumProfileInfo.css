@@ -44,7 +44,7 @@
 
 .premium-profile-info-label {
   color: #555;
-  font-size: 13px;
+  font-size: 18px;
   font-weight: 600;
 }
 
@@ -64,6 +64,11 @@
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
+}
+
+.premium-profile-info-cta--large {
+  font-size: 22px;
+  line-height: 1.35;
 }
 
 .premium-profile-info-cta:hover {

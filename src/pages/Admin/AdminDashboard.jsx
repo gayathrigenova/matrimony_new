@@ -763,7 +763,7 @@ export default function AdminDashboard() {
                             && registration.status !== "REJECTED" && (
                             <button
                               type="button"
-                              className="approve-btn"
+                              className="approve-btn approve-profile-btn"
                               onClick={() => handleApprovePublish(registration)}
                             >
                               Approve

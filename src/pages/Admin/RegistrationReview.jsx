@@ -392,6 +392,8 @@ export default function RegistrationReview() {
   const requiresRecovery = data.status === "ARCHIVED"
     || !data.account_active
     || data.status === "REJECTED";
+  const canApproveProfile = !requiresRecovery
+    && ["PENDING", "UNDER_REVIEW", "CORRECTION_REQUIRED", "ON_HOLD"].includes(data.status);
   const changedFields = registration.pending_change?.changed_fields || [];
 
   return (
@@ -851,6 +853,16 @@ export default function RegistrationReview() {
               onClick={() => setHoldModalOpen(true)}
             >
               ⏸ Hold Profile
+            </button>
+          )}
+
+          {canApproveProfile && (
+            <button
+              style={styles.approveButton}
+              disabled={actionLoading}
+              onClick={() => handleAction("approve")}
+            >
+              Approve Profile
             </button>
           )}
 

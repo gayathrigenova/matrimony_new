@@ -337,9 +337,23 @@
 
 .reg3-login-phone-row {
   display: grid;
-  grid-template-columns: 140px minmax(0, 1fr) auto;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
   gap: 0.6rem;
   align-items: center;
+}
+
+.reg3-login-country-code {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  border: 1px solid #d7e1db;
+  border-radius: 9px;
+  background: #fbfdfc;
+  color: #26362e;
+  font: inherit;
+  font-size: 0.94rem;
+  font-weight: 600;
 }
 
 .reg3-login-email-row {
@@ -456,7 +470,7 @@
 
 @media (max-width: 680px) {
   .reg3-login-phone-row {
-    grid-template-columns: 110px minmax(0, 1fr);
+    grid-template-columns: 76px minmax(0, 1fr);
     grid-template-rows: auto auto;
   }
   .reg3-login-phone-row .reg3-otp-send-btn {

@@ -84,7 +84,7 @@ export default function RegistrationStep3() {
     loginEmail: initialVerificationReference?.email,
   };
   const [loginData, setLoginData] = useState({
-    loginCountryCode: savedLogin.loginCountryCode || "+91",
+    loginCountryCode: "+91",
     loginPhone: savedLogin.loginPhone || "",
     loginEmail: savedLogin.loginEmail || "",
   });
@@ -1010,17 +1010,7 @@ export default function RegistrationStep3() {
               <label>Phone Number <span>*</span></label>
               <div className="reg3-login-contact-field">
                 <div className="reg3-login-phone-row">
-                  <select
-                    name="loginCountryCode"
-                    value={loginData.loginCountryCode}
-                    onChange={handleLoginChange}
-                  >
-                    <option value="+91">+91 India</option>
-                    <option value="+971">+971 UAE</option>
-                    <option value="+966">+966 Saudi</option>
-                    <option value="+1">+1 USA</option>
-                    <option value="+44">+44 UK</option>
-                  </select>
+                  <span className="reg3-login-country-code">+91</span>
                   <input
                     type="tel"
                     name="loginPhone"

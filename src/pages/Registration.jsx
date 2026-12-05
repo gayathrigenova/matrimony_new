@@ -54,13 +54,20 @@ export default function Registration() {
       source: formData.source,
     };
 
+    // Carry the phone from the Home page into loginFormData so Step 3
+    // pre-fills the "For Matrimony Login" phone field without re-entry.
+    const inheritedPhone = (prefill.phone || "").replace(/\D/g, "").slice(0, 10);
+    const loginFormData = prefill.loginFormData || (
+      inheritedPhone ? { loginCountryCode: "+91", loginPhone: inheritedPhone, loginEmail: "" } : undefined
+    );
+
     navigate("/registration-details", {
       state: {
         registration: registrationData,
         step1FormData: formData,
         step2FormData: prefill.step2FormData,
         step3FormData: prefill.step3FormData,
-        loginFormData: prefill.loginFormData,
+        loginFormData,
         verificationReference: prefill.verificationReference,
         verificationFlowId,
       },

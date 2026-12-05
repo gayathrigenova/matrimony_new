@@ -35,7 +35,7 @@ export default function Footer() {
       <div className="km-footer-curve">
         <svg viewBox="0 0 1440 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
           <path d="M0,60 C360,120 1080,0 1440,60 L1440,120 L0,120 Z" fill="#063b2a" />
-          <path d="M0,60 C360,120 1080,0 1440,60" fill="none" stroke="#d4af37" strokeWidth="3" />
+          <path d="M0,60 H1440" fill="none" stroke="#d4af37" strokeWidth="3" />
         </svg>
       </div>
 

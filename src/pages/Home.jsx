@@ -4,7 +4,12 @@ import {
   Mail,
   MessageCircle,
   Phone,
-  MessageCircleMore
+  MessageCircleMore,
+  IdCard,
+  Cake,
+  Briefcase,
+  UsersRound,
+  MapPin,
 } from "lucide-react";
 
 import { TERMS_TEXT, PRIVACY_TEXT } from "../data/legalTexts";
@@ -242,41 +247,63 @@ export default function Home() {
         )}
 
         <div className="profiles-grid">
-          {visibleProfiles.map((profile) => (
-            <Link
-              key={profile.id}
-              className="profile-card"
-              to={`/profiles/${profile.id}`}
-              aria-label={`View ${profile.full_name}'s profile`}
-            >
-              <FeaturedProfilePhoto
-                url={profile.blurred_photo_url}
-                name={profile.full_name}
-                isAuthenticated={isAuthenticated}
-              />
-              <div className="profile-info">
-                <h3>
-                  {profile.full_name || "Profile"}
-                  {profile.matrimony_id ? ` (${profile.matrimony_id})` : ""}
-                </h3>
-                <p>
-                  {[
-                    profile.age != null ? `${profile.age} Yrs` : "",
-                    profile.occupation || profile.occupation_level,
-                    profile.caste,
-                  ].filter(Boolean).join(", ") || "Profile details unavailable"}
-                </p>
-                <p>
-                  {[profile.district, profile.state].filter(Boolean).join(", ") || "Location not specified"}
-                </p>
-                <div className="home-profile-actions">
-                  <span className="home-view-profile-btn">
-                    View Profile
-                  </span>
+          {visibleProfiles.map((profile) => {
+            const occupation = profile.occupation || profile.occupation_level;
+            const location = [profile.district, profile.state].filter(Boolean).join(", ");
+            const hasDetails = profile.age != null || occupation || profile.caste;
+
+            return (
+              <Link
+                key={profile.id}
+                className="profile-card"
+                to={`/profiles/${profile.id}`}
+                aria-label={`View ${profile.full_name}'s profile`}
+              >
+                <FeaturedProfilePhoto
+                  url={profile.blurred_photo_url}
+                  name={profile.full_name}
+                  isAuthenticated={isAuthenticated}
+                />
+                <div className="profile-info">
+                  <h3 className="home-profile-name">{profile.full_name || "Profile"}</h3>
+                  <div className="home-profile-id">
+                    <IdCard size={14} aria-hidden="true" />
+                    <span>{profile.matrimony_id || "Not assigned"}</span>
+                  </div>
+                  <div className="home-profile-details">
+                    {profile.age != null && (
+                      <span className="home-profile-detail">
+                        <Cake size={14} aria-hidden="true" />
+                        <span>{profile.age} Yrs</span>
+                      </span>
+                    )}
+                    {occupation && (
+                      <span className="home-profile-detail">
+                        <Briefcase size={14} aria-hidden="true" />
+                        <span>{occupation}</span>
+                      </span>
+                    )}
+                    {profile.caste && (
+                      <span className="home-profile-detail">
+                        <UsersRound size={14} aria-hidden="true" />
+                        <span>{profile.caste}</span>
+                      </span>
+                    )}
+                    {!hasDetails && <span>Profile details unavailable</span>}
+                  </div>
+                  <div className="home-profile-location">
+                    <MapPin size={14} aria-hidden="true" />
+                    <span>{location || "Location not specified"}</span>
+                  </div>
+                  <div className="home-profile-actions">
+                    <span className="home-view-profile-btn">
+                      View Profile
+                    </span>
+                  </div>
                 </div>
-              </div>
-            </Link>
-          ))}
+              </Link>
+            );
+          })}
         </div>
       </div>
 

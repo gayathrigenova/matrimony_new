@@ -14,7 +14,7 @@
 .hero-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.15) 40%, rgba(0, 0, 0, 0) 70%);
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.893) 0%, rgba(0, 0, 0, 0.15) 40%, rgba(0, 0, 0, 0) 70%);
   pointer-events: none;
 }
 
@@ -249,7 +249,7 @@
 /* Standard Section Layouts */
 .section-container {
   max-width: 1400px;
-  margin: 4rem auto;
+  margin: 2rem auto;
   padding: 0 2rem;
 }
 
@@ -263,7 +263,7 @@
 .section-subtitle {
   text-align: center;
   color: #666;
-  margin-bottom: 3rem;
+  margin-bottom: 2rem;
 }
 
 .profiles-grid {
@@ -277,10 +277,15 @@
   background: #ffffff;
   border-radius: 8px;
   overflow: hidden;
+  
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
   transition: all 0.3s ease;
   color: inherit;
   text-decoration: none;
+}
+
+.section-container .profiles-grid .profile-card {
+  border: 1px solid #689e8d;
 }
 
 .profile-card:hover {
@@ -321,6 +326,63 @@
   text-overflow: ellipsis;
 }
 
+.profile-info .home-profile-name {
+  font-weight: 700;
+}
+
+.home-profile-id {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  margin: 0 0 0.4rem;
+  color: #00ab5b;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.home-profile-id svg,
+.home-profile-detail svg,
+.home-profile-location svg {
+  flex-shrink: 0;
+}
+
+.home-profile-id span,
+.home-profile-detail span,
+.home-profile-location span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.home-profile-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.65rem;
+  row-gap: 0.25rem;
+  margin: 0 0 2px;
+  color: #666;
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+
+.home-profile-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.home-profile-location {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0 0 2px;
+  color: #666;
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+
 .profile-id {
   font-size: 0.8rem;
   color: #00ab5b;
@@ -346,11 +408,12 @@
   display: flex;
   min-width: 0;
   align-items: center;
+  background: #76e6b277;
   justify-content: center;
   padding: 0.6rem 0.35rem;
-  border: 1px solid #00ab5b;
+  border: 1px solid #056337;
   border-radius: 8px;
-  color: #008244;
+  color: #100f0f !important;
   font-size: 0.85rem;
   font-weight: 600;
   text-align: center;
@@ -359,7 +422,8 @@
 }
 
 .home-view-profile-btn:hover {
-  background: #e8f7ef;
+  background: #035328;
+  color: #ffffff !important;
 }
 
 .view-profile-btn {

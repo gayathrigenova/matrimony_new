@@ -1,4 +1,4 @@
-import { API_URL } from "../../api.js";
+import { API_URL, fetchWithTokenRefresh } from "../../api.js";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
@@ -18,7 +18,7 @@ export default function Shortlist() {
     setLoading(true);
     setError("");
 
-    fetch(`${API_URL}/registrations/shortlist/`, {
+    fetchWithTokenRefresh(`${API_URL}/registrations/shortlist/`, {
       method: "GET",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -50,7 +50,7 @@ export default function Shortlist() {
   }, [token, navigate]);
 
   const handleRemove = (profileId) => {
-    fetch(`${API_URL}/registrations/${profileId}/shortlist/remove/`, {
+    fetchWithTokenRefresh(`${API_URL}/registrations/${profileId}/shortlist/remove/`, {
       method: "DELETE",
       headers: {
         Authorization: `Bearer ${token}`,

@@ -715,46 +715,6 @@ export default function RegistrationReview() {
 
       </Section>
 
-      {/* ======================================
-          ABOUT
-      ======================================= */}
-      <Section title="About">
-
-        <Info
-          label="About"
-          value={data.about}
-          full
-        />
-
-        <Info
-          label="Registration Source"
-          value={data.source}
-        />
-
-      </Section>
-
-      {/* ======================================
-          DOCUMENTS
-      ======================================= */}
-      <Section title="Documents">
-
-        <Document
-          label="Profile Photo"
-          url={data.profile_photo}
-        />
-
-        <Document
-          label="Identity Document"
-          url={data.identity_document}
-        />
-
-        <Document
-          label="Additional Document"
-          url={data.additional_document}
-        />
-
-      </Section>
-
       {data.profile_photo?.includes("/pending-files/profile-photo/") && (
         <Section title="Profile Photo Awaiting Approval">
           <ProtectedImage src={data.profile_photo} alt="Pending profile photo" style={{ maxWidth: 260, borderRadius: 8 }} />
@@ -947,39 +907,6 @@ function Info({ label, value, full = false }) {
           ? String(value)
           : "Not provided"}
       </span>
-    </div>
-  );
-}
-
-/* ==========================================
-   DOCUMENT COMPONENT
-========================================== */
-
-function Document({ label, url }) {
-  return (
-    <div style={styles.documentBox}>
-
-      <span style={styles.infoLabel}>
-        {label}
-      </span>
-
-      {url?.includes("/pending-files/") ? (
-        <ProtectedFileLink href={url}>View Document</ProtectedFileLink>
-      ) : url ? (
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={styles.documentLink}
-        >
-          View Document
-        </a>
-      ) : (
-        <span style={styles.noDocument}>
-          Not uploaded
-        </span>
-      )}
-
     </div>
   );
 }
@@ -1285,25 +1212,6 @@ const styles = {
     color: "#1f2933",
     fontSize: "14px",
     lineHeight: "1.5",
-  },
-
-  documentBox: {
-    background: "#f8fafc",
-    borderRadius: "8px",
-    padding: "15px",
-  },
-
-  documentLink: {
-    display: "inline-block",
-    marginTop: "5px",
-    color: "#075985",
-    fontWeight: "600",
-    textDecoration: "none",
-  },
-
-  noDocument: {
-    color: "#999",
-    fontSize: "14px",
   },
 
   actionCard: {

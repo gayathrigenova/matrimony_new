@@ -1,4 +1,4 @@
-import { API_URL } from "../../api.js";
+import { API_URL, fetchWithTokenRefresh } from "../../api.js";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
@@ -32,13 +32,13 @@ export default function Interests() {
 
     try {
       const [receivedResponse, sentResponse] = await Promise.all([
-        fetch(`${API_URL}/registrations/interests/received/`, {
+        fetchWithTokenRefresh(`${API_URL}/registrations/interests/received/`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
         }),
 
-        fetch(`${API_URL}/registrations/interests/sent/`, {
+        fetchWithTokenRefresh(`${API_URL}/registrations/interests/sent/`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -86,7 +86,7 @@ export default function Interests() {
 
   const handleInterestUpdate = async (interestId, action) => {
     try {
-      const response = await fetch(
+      const response = await fetchWithTokenRefresh(
         `${API_URL}/registrations/interest/${interestId}/update/`,
         {
           method: "POST",
@@ -121,7 +121,7 @@ export default function Interests() {
     setConversationError(null);
 
     try {
-      const response = await fetch(
+      const response = await fetchWithTokenRefresh(
         `${API_URL}/registrations/conversations/start/`,
         {
           method: "POST",

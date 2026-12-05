@@ -1,4 +1,4 @@
-import { API_URL } from "../../api.js";
+import { API_URL, fetchWithTokenRefresh } from "../../api.js";
 import React, { useEffect, useState, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
@@ -23,7 +23,7 @@ export default function Messages() {
 
   // Load conversations list
   const fetchConversations = () => {
-    fetch(`${API_URL}/registrations/conversations/`, {
+    fetchWithTokenRefresh(`${API_URL}/registrations/conversations/`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((res) => (res.ok ? res.json() : []))
@@ -59,7 +59,7 @@ export default function Messages() {
   useEffect(() => {
     if (!selectedConvId) return;
 
-    fetch(`${API_URL}/registrations/conversations/${selectedConvId}/`, {
+    fetchWithTokenRefresh(`${API_URL}/registrations/conversations/${selectedConvId}/`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((res) => (res.ok ? res.json() : null))
@@ -83,7 +83,7 @@ export default function Messages() {
     const content = inputContent.trim();
     setInputContent("");
 
-    fetch(`${API_URL}/registrations/conversations/${selectedConvId}/send/`, {
+    fetchWithTokenRefresh(`${API_URL}/registrations/conversations/${selectedConvId}/send/`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

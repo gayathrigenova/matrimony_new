@@ -16,6 +16,7 @@ export function hasAuthenticatedSession() {
     if (parts.length === 3) {
       const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
       if (payload.exp && payload.exp * 1000 < Date.now()) {
+        if (localStorage.getItem("refresh_token")) return true;
         clearAuthentication("/login");
         return false;
       }
@@ -65,9 +66,14 @@ export async function fetchWithTokenRefresh(url, options = {}) {
     });
     const refreshed = await readApiResponse(refreshResponse);
     if (!refreshResponse.ok || !refreshed?.access) {
-      // A transient server failure does not make the stored refresh token
-      // invalid. Preserve the session so the admin can retry.
-      if (refreshResponse.status >= 500) return response;
+      // Temporary failures do not make the stored refresh token invalid.
+      if (
+        refreshResponse.status === 408
+        || refreshResponse.status === 429
+        || refreshResponse.status >= 500
+      ) {
+        return refreshResponse;
+      }
       clearAuthentication(authRedirect);
       return response;
     }

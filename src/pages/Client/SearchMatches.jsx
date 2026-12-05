@@ -1,4 +1,4 @@
-import { API_URL } from "../../api.js";
+import { API_URL, fetchWithTokenRefresh } from "../../api.js";
 import { BIRTH_STAR_OPTIONS, CASTE_OPTIONS, EDUCATION_LEVEL_OPTIONS } from "../../constants.js";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -39,7 +39,7 @@ export default function SearchMatches() {
 
     const endpoint = `${API_URL}/registrations/published/?${queryParams.toString()}`;
 
-    fetch(endpoint, {
+    fetchWithTokenRefresh(endpoint, {
       method: "GET",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -91,7 +91,7 @@ export default function SearchMatches() {
   };
 
   const handleSendInterest = (profileId) => {
-    fetch(`${API_URL}/registrations/${profileId}/interest/`, {
+    fetchWithTokenRefresh(`${API_URL}/registrations/${profileId}/interest/`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -111,7 +111,7 @@ export default function SearchMatches() {
   };
 
   const handleShortlist = (profileId) => {
-    fetch(`${API_URL}/registrations/${profileId}/shortlist/`, {
+    fetchWithTokenRefresh(`${API_URL}/registrations/${profileId}/shortlist/`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

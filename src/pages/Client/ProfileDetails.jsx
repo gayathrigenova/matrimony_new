@@ -1,4 +1,4 @@
-import { API_URL } from "../../api.js";
+import { API_URL, fetchWithTokenRefresh } from "../../api.js";
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
@@ -25,7 +25,7 @@ export default function ProfileDetails() {
     if (!id) return;
 
     // Fetch published profile details
-    fetch(`${API_URL}/registrations/published/${id}/`, {
+    fetchWithTokenRefresh(`${API_URL}/registrations/published/${id}/`, {
       method: "GET",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -43,7 +43,7 @@ export default function ProfileDetails() {
 
         // Record profile view
         if (token) {
-          fetch(`${API_URL}/registrations/${id}/view/`, {
+          fetchWithTokenRefresh(`${API_URL}/registrations/${id}/view/`, {
             method: "POST",
             headers: {
               Authorization: `Bearer ${token}`,
@@ -61,7 +61,7 @@ export default function ProfileDetails() {
 
   const handleSendInterest = () => {
     setActionFeedback({ type: "", text: "" });
-    fetch(`${API_URL}/registrations/${id}/interest/`, {
+    fetchWithTokenRefresh(`${API_URL}/registrations/${id}/interest/`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -82,7 +82,7 @@ export default function ProfileDetails() {
 
   const handleShortlist = () => {
     setActionFeedback({ type: "", text: "" });
-    fetch(`${API_URL}/registrations/${id}/shortlist/`, {
+    fetchWithTokenRefresh(`${API_URL}/registrations/${id}/shortlist/`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

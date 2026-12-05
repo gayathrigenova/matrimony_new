@@ -51,7 +51,7 @@ export default function Settings() {
     e.preventDefault();
     setMsgAccount({ type: "", text: "" });
 
-    fetch(`${API_URL}/accounts/update-account/`, {
+    fetchWithTokenRefresh(`${API_URL}/accounts/update-account/`, {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
@@ -80,7 +80,7 @@ export default function Settings() {
       return;
     }
 
-    fetch(`${API_URL}/accounts/change-password/`, {
+    fetchWithTokenRefresh(`${API_URL}/accounts/change-password/`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

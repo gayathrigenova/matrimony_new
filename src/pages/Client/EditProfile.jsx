@@ -325,14 +325,21 @@ export default function EditProfile() {
             </div>
             <div className="form-grid">
               <FileField label="Profile photo" name="profile_photo" accept="image/*" uploads={uploads} setUploads={setUploads} onChange={handleUploadSelected} />
-              <FileField label="Identity document" name="identity_document" accept=".pdf,image/*" uploads={uploads} setUploads={setUploads} />
-              <FileField label="Additional document" name="additional_document" accept=".pdf,image/*" uploads={uploads} setUploads={setUploads} />
             </div>
             <div className="details-grid">
               {review.identityDocument && <p>Identity document saved: <ProtectedFileLink href={review.identityDocument}>View document</ProtectedFileLink></p>}
               {review.additionalDocument && <p>Additional document saved: <ProtectedFileLink href={review.additionalDocument}>View document</ProtectedFileLink></p>}
             </div>
-            <p>Manage multiple profile photos from <button type="button" className="btn-cancel" onClick={() => navigate("/photos")}>My Photos</button>.</p>
+            <div className="my-photos-notice" role="note">
+              <p>Manage multiple profile photos in the My Photos gallery.</p>
+              <button
+                type="button"
+                className="my-photos-link"
+                onClick={() => navigate("/photos")}
+              >
+                Open My Photos <span aria-hidden="true">→</span>
+              </button>
+            </div>
           </div>
           {/* PERSONAL INFORMATION */}
           <div className="edit-form-card">

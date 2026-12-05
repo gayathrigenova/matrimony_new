@@ -160,7 +160,7 @@ def registration_payload(registration, request, change=None):
             data["horoscope_file"] = request.build_absolute_uri(
                 f"/api/registrations/pending-files/horoscope-file/{change.pk}/"
             )
-        data["status"] = "UNDER_REVIEW"
+        data["profile_change_status"] = change.status
         data["pending_change_id"] = change.pk
     return data
 
@@ -243,12 +243,18 @@ class AdminRegistrationListView(APIView):
                     )
                 },
             )
-            if change:
-                desired_status = ProfileVerification.Status.UNDER_REVIEW
-            elif latest_change and latest_change.status in (ProfileChange.Status.CORRECTION_REQUIRED, ProfileChange.Status.REJECTED):
-                desired_status = latest_change.status
-            elif registration.status in (Registration.Status.APPROVED, Registration.Status.PUBLISHED):
+            if registration.status in (
+                Registration.Status.APPROVED,
+                Registration.Status.PUBLISHED,
+            ):
                 desired_status = ProfileVerification.Status.APPROVED
+            elif change:
+                desired_status = ProfileVerification.Status.UNDER_REVIEW
+            elif latest_change and latest_change.status in (
+                ProfileChange.Status.CORRECTION_REQUIRED,
+                ProfileChange.Status.REJECTED,
+            ):
+                desired_status = latest_change.status
             else:
                 desired_status = registration.status
             if verification.status != desired_status:
@@ -263,6 +269,9 @@ class AdminRegistrationListView(APIView):
                     "account_active": registration.user.is_active,
                 },
                 "has_pending_changes": bool(change),
+                "pending_change_submitted_at": (
+                    change.updated_at if change else None
+                ),
             })
 
         return Response(data)
@@ -286,7 +295,13 @@ class AdminRegistrationDetailView(APIView):
             client=registration.user
         )
         change = pending_change(registration)
-        if change:
+        if registration.status in (
+            Registration.Status.APPROVED,
+            Registration.Status.PUBLISHED,
+        ):
+            verification.status = ProfileVerification.Status.APPROVED
+            verification.save(update_fields=["status", "updated_at"])
+        elif change and verification.status != ProfileVerification.Status.UNDER_REVIEW:
             verification.status = ProfileVerification.Status.UNDER_REVIEW
             verification.save(update_fields=["status", "updated_at"])
 
@@ -309,8 +324,35 @@ class AdminRegistrationDetailView(APIView):
                 "pending_data": change.pending_data,
                 "status": change.status,
                 "rejection_reason": change.rejection_reason,
+                "correction_message": change.correction_message,
                 "created_at": change.created_at,
+                "updated_at": change.updated_at,
+                "submission_history": change.submission_history,
+                "review_history": change.review_history,
             } if change else None),
+            "profile_change_history": [
+                {
+                    "id": item.pk,
+                    "status": item.status,
+                    "changed_fields": profile_change_payload(
+                        item, registration, request
+                    ),
+                    "submission_history": item.submission_history,
+                    "review_history": item.review_history,
+                    "rejection_reason": item.rejection_reason,
+                    "correction_message": item.correction_message,
+                    "created_at": item.created_at,
+                    "updated_at": item.updated_at,
+                    "reviewed_at": item.reviewed_at,
+                    "reviewed_by": (
+                        item.reviewed_by.full_name or item.reviewed_by.email
+                        if item.reviewed_by else None
+                    ),
+                }
+                for item in registration.profile_changes.select_related(
+                    "reviewed_by"
+                ).all()
+            ],
             "pending_photos": pending_photos,
             "lifecycle_events": [
                 {
@@ -506,6 +548,9 @@ class AdminApproveRegistrationView(APIView):
                         registration.user.email = value
                         registration.user.save(update_fields=["email", "updated_at"])
                         continue
+                    if field == "phone":
+                        registration.user.phone = value or ""
+                        registration.user.save(update_fields=["phone", "updated_at"])
                     if hasattr(registration, field):
                         if field == "date_of_birth" and isinstance(value, str):
                             value = date.fromisoformat(value)
@@ -602,11 +647,13 @@ class AdminApproveRegistrationView(APIView):
                 change.status = ProfileChange.Status.APPROVED
                 change.reviewed_by = request.user
                 change.reviewed_at = timezone.now()
+                change.record_review("APPROVED", request.user)
                 change.save(update_fields=[
                     "status",
                     "reviewed_by",
                     "reviewed_at",
                     "updated_at",
+                    "review_history",
                     "pending_profile_photo",
                     "pending_identity_document",
                     "pending_additional_document",
@@ -663,31 +710,51 @@ class AdminCorrectionRegistrationView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        change = pending_change(registration)
+        approved_profile_change = bool(
+            change
+            and change.previous_status in (
+                Registration.Status.APPROVED,
+                Registration.Status.PUBLISHED,
+            )
+        )
         verification, created = ProfileVerification.objects.get_or_create(
             client=registration.user
         )
 
-        if verification.status == ProfileVerification.Status.CORRECTION_REQUIRED and not pending_change(registration):
+        if verification.status == ProfileVerification.Status.CORRECTION_REQUIRED and not change:
             return Response({"message": "Correction has already been requested.", "status": verification.status})
 
         verification.status = (
-            ProfileVerification.Status.CORRECTION_REQUIRED
+            ProfileVerification.Status.APPROVED
+            if approved_profile_change
+            else ProfileVerification.Status.CORRECTION_REQUIRED
         )
         verification.assigned_admin = request.user
-        verification.correction_message = message
+        verification.correction_message = "" if approved_profile_change else message
+        if approved_profile_change:
+            verification.rejection_reason = ""
         verification.reviewed_at = timezone.now()
         verification.save()
-        change = pending_change(registration)
         if change:
             change.status = ProfileChange.Status.CORRECTION_REQUIRED
             change.correction_message = message
             change.reviewed_by = request.user
             change.reviewed_at = timezone.now()
-            change.save(update_fields=["status", "correction_message", "reviewed_by", "reviewed_at", "updated_at"])
+            change.record_review(
+                "CORRECTION_REQUIRED", request.user, message
+            )
+            change.save(update_fields=[
+                "status",
+                "correction_message",
+                "reviewed_by",
+                "reviewed_at",
+                "updated_at",
+                "review_history",
+            ])
             clear_pending_gallery(registration)
 
-        keep_published = bool(change and change.previous_status == Registration.Status.PUBLISHED)
-        if not keep_published:
+        if not approved_profile_change:
             registration.status = Registration.Status.CORRECTION_REQUIRED
 
         registration.save(
@@ -724,33 +791,58 @@ class AdminRejectRegistrationView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        change = pending_change(registration)
+        approved_profile_change = bool(
+            change
+            and change.previous_status in (
+                Registration.Status.APPROVED,
+                Registration.Status.PUBLISHED,
+            )
+        )
         verification, created = ProfileVerification.objects.get_or_create(
             client=registration.user
         )
 
-        if verification.status == ProfileVerification.Status.REJECTED and not pending_change(registration):
+        if verification.status == ProfileVerification.Status.REJECTED and not change:
             return Response({"message": "Registration is already rejected.", "status": verification.status})
 
-        verification.status = ProfileVerification.Status.REJECTED
+        verification.status = (
+            ProfileVerification.Status.APPROVED
+            if approved_profile_change
+            else ProfileVerification.Status.REJECTED
+        )
         verification.assigned_admin = request.user
-        verification.rejection_reason = reason
+        if approved_profile_change:
+            verification.correction_message = ""
+            verification.rejection_reason = ""
+        else:
+            verification.rejection_reason = reason
         verification.reviewed_at = timezone.now()
         verification.save()
-        change = pending_change(registration)
         if change:
             change.status = ProfileChange.Status.REJECTED
             change.rejection_reason = reason
             change.reviewed_by = request.user
             change.reviewed_at = timezone.now()
-            change.save(update_fields=["status", "rejection_reason", "reviewed_by", "reviewed_at", "updated_at"])
+            change.record_review("REJECTED", request.user, reason)
+            change.save(update_fields=[
+                "status",
+                "rejection_reason",
+                "reviewed_by",
+                "reviewed_at",
+                "updated_at",
+                "review_history",
+            ])
             clear_pending_gallery(registration, rejection_reason=reason)
 
-        keep_published = bool(change and change.previous_status == Registration.Status.PUBLISHED)
-        if not keep_published:
+        if not approved_profile_change:
             registration.status = Registration.Status.REJECTED
-        registration.rejection_reason = reason
 
-        registration.save(update_fields=["status", "rejection_reason", "updated_at"])
+        registration_fields = ["status", "updated_at"]
+        if not approved_profile_change:
+            registration.rejection_reason = reason
+            registration_fields.append("rejection_reason")
+        registration.save(update_fields=registration_fields)
         transaction.on_commit(lambda: notify_client_decision(registration, "REJECTED", reason))
 
         return Response({

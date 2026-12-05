@@ -130,6 +130,65 @@ class LoginIdentifierTests(TestCase):
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data["user"]["id"], self.user.id)
 
+    def test_pending_profile_edit_does_not_block_login_for_approved_account(self):
+        self.registration.status = Registration.Status.PUBLISHED
+        self.registration.save(update_fields=["status"])
+        ProfileVerification.objects.filter(client=self.user).update(
+            status=ProfileVerification.Status.UNDER_REVIEW,
+        )
+        ProfileChange.objects.create(
+            registration=self.registration,
+            user=self.user,
+            previous_status=Registration.Status.PUBLISHED,
+            pending_data={"full_name": "Pending Name"},
+            changed_fields=[{
+                "field_name": "full_name",
+                "old_value": "Login Client",
+                "new_value": "Pending Name",
+            }],
+        )
+
+        response = self.login(self.registration.matrimony_id)
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertTrue(response.data["access"])
+        self.assertTrue(response.data["refresh"])
+
+    def test_pending_edit_recovers_approved_account_from_legacy_under_review_status(self):
+        self.registration.status = Registration.Status.UNDER_REVIEW
+        self.registration.save(update_fields=["status"])
+        ProfileVerification.objects.filter(client=self.user).update(
+            status=ProfileVerification.Status.UNDER_REVIEW,
+        )
+        ProfileChange.objects.create(
+            registration=self.registration,
+            user=self.user,
+            previous_status=Registration.Status.PUBLISHED,
+            pending_data={"full_name": "Pending Name"},
+            changed_fields=[{
+                "field_name": "full_name",
+                "old_value": "Login Client",
+                "new_value": "Pending Name",
+            }],
+        )
+
+        response = self.login(self.registration.matrimony_id)
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertTrue(response.data["access"])
+
+    def test_account_under_review_without_pending_edit_stays_blocked(self):
+        self.registration.status = Registration.Status.UNDER_REVIEW
+        self.registration.save(update_fields=["status"])
+        ProfileVerification.objects.filter(client=self.user).update(
+            status=ProfileVerification.Status.UNDER_REVIEW,
+        )
+
+        response = self.login(self.registration.matrimony_id)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("currently under review", str(response.data["detail"]))
+
     def test_invalid_identifier_and_incorrect_password_are_rejected(self):
         for identifier in ("missing@example.com", "KM125899999"):
             response = self.login(identifier)
@@ -664,8 +723,5 @@ class AccountContactNotificationTests(TestCase):
             status=ProfileChange.Status.PENDING_REVIEW,
         )
         self.assertEqual(change.pending_data["phone"], "9222222222")
-        self.assertEqual(
-            ProfileVerification.objects.get(client=user).status,
-            ProfileVerification.Status.UNDER_REVIEW,
-        )
+        self.assertFalse(ProfileVerification.objects.filter(client=user).exists())
         self.assertEqual(len(mail.outbox), 2)

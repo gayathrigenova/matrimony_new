@@ -27,8 +27,6 @@ export default function ClientDashboard() {
     }),
   ));
   const [photosLoading, setPhotosLoading] = useState(true);
-  const [photoMessage, setPhotoMessage] = useState({ type: "", text: "" });
-  const [workingPhotoSlot, setWorkingPhotoSlot] = useState(null);
 
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [horoscopeBusy, setHoroscopeBusy] = useState(false);
@@ -97,17 +95,6 @@ export default function ClientDashboard() {
     return data;
   }, [navigate]);
 
-  const refreshPhotos = useCallback(async () => {
-    try {
-      const data = await fetchPhotoSlots();
-      if (data) setPhotos(data);
-      return Boolean(data);
-    } catch (error) {
-      setPhotoMessage({ type: "error", text: error.message || "Unable to load your saved photos." });
-      return false;
-    }
-  }, [fetchPhotoSlots]);
-
   useEffect(() => {
     if (!token) {
       navigate("/login");
@@ -117,111 +104,9 @@ export default function ClientDashboard() {
       .then((data) => {
         if (data) setPhotos(data);
       })
-      .catch((error) => {
-        setPhotoMessage({ type: "error", text: error.message || "Unable to load your saved photos." });
-      })
+      .catch((error) => console.error("Photo gallery error:", error.message))
       .finally(() => setPhotosLoading(false));
   }, [token, navigate, fetchPhotoSlots]);
-
-  /* =========================================================
-     PHOTO SELECT
-  ========================================================= */
-
-  const handlePhotoSelect = async (event, slotIndex) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-
-    if (!file) return;
-
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setPhotoMessage({ type: "error", text: "Choose a JPG, PNG, or WebP image." });
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      setPhotoMessage({ type: "error", text: "Image size must be less than 5 MB." });
-      return;
-    }
-
-    const formData = new FormData();
-    formData.append("slot_index", String(slotIndex));
-    formData.append("photo", file);
-    setWorkingPhotoSlot(slotIndex);
-    setPhotoMessage({ type: "", text: "" });
-    try {
-      const response = await fetchWithTokenRefresh(`${API_URL}/registrations/photos/upload/`, {
-        method: "POST",
-        body: formData,
-      });
-      const data = await readApiResponse(response);
-      if (!response.ok) {
-        throw new Error(data.detail || `Photo upload failed (HTTP ${response.status}).`);
-      }
-      if (!data.photo || data.photo.slot_index !== slotIndex) {
-        throw new Error("The uploaded photo response was invalid.");
-      }
-      setPhotos((current) => current.map((slot) => (
-        slot.slot_index === slotIndex ? data.photo : slot
-      )));
-      setPhotoMessage({
-        type: "success",
-        text: data.message || "Photo uploaded successfully.",
-      });
-    } catch (error) {
-      setPhotoMessage({ type: "error", text: error.message || "Photo upload failed." });
-    } finally {
-      setWorkingPhotoSlot(null);
-    }
-  };
-
-  /* =========================================================
-     REMOVE PHOTO
-  ========================================================= */
-
-  const handleRemovePhoto = async (slotIndex) => {
-    if (!window.confirm("Are you sure you want to delete this photo?")) return;
-    const slot = photos.find((photo) => photo.slot_index === slotIndex);
-    if (!slot) return;
-
-    setWorkingPhotoSlot(slotIndex);
-    setPhotoMessage({ type: "", text: "" });
-    try {
-      const response = await fetchWithTokenRefresh(
-        `${API_URL}/registrations/photos/${slotIndex}/delete/`,
-        { method: "DELETE" },
-      );
-      const data = await readApiResponse(response);
-      if (!response.ok) {
-        throw new Error(data.detail || `Unable to delete photo (HTTP ${response.status}).`);
-      }
-
-      setPhotos((current) => current.map((currentSlot) => (
-        currentSlot.slot_index === slotIndex
-          ? {
-            ...currentSlot,
-            photo_url: null,
-            pending_photo_url: null,
-            pending_delete: Boolean(slot.photo_url),
-            status: slot.photo_url ? "PENDING" : "EMPTY",
-          }
-          : currentSlot
-      )));
-      if (selectedPhoto === slot.photo_url || selectedPhoto === slot.pending_photo_url) {
-        setSelectedPhoto(null);
-      }
-
-      if (await refreshPhotos()) {
-        setPhotoMessage({
-          type: "success",
-          text: data.message || "Photo deleted successfully.",
-        });
-      }
-    } catch (error) {
-      setPhotoMessage({ type: "error", text: error.message || "Unable to delete photo." });
-    } finally {
-      setWorkingPhotoSlot(null);
-    }
-  };
 
   /* =========================================================
      OPEN PHOTO
@@ -629,7 +514,7 @@ export default function ClientDashboard() {
                 <div>
 
                   <h3>
-                    My Photos
+                    Profile Photos
                   </h3>
 
                   <p>
@@ -641,11 +526,9 @@ export default function ClientDashboard() {
                 <button
                   type="button"
                   className="panel-action"
-                  onClick={() =>
-                    navigate("/photos")
-                  }
+                  onClick={() => navigate("/profile/edit")}
                 >
-                  Manage
+                  Manage Photos
                 </button>
 
               </div>
@@ -657,9 +540,6 @@ export default function ClientDashboard() {
                   <PhotoBox
                     key={slot.slot_index}
                     slot={slot}
-                    isBusy={photosLoading || workingPhotoSlot === slot.slot_index}
-                    onSelect={handlePhotoSelect}
-                    onRemove={handleRemovePhoto}
                     onImageClick={handleOpenPhoto}
                   />
 
@@ -667,18 +547,8 @@ export default function ClientDashboard() {
 
               </div>
 
-              {photoMessage.text && (
-                <div
-                  className={`photo-feedback ${photoMessage.type}`}
-                  role={photoMessage.type === "error" ? "alert" : "status"}
-                >
-                  {photoMessage.text}
-                </div>
-              )}
-
               <p className="photo-note">
-                Upload up to 4 profile photos. Clear,
-                recent photos help you get better responses.
+                View all verification statuses and manage your four photos in Edit Profile.
               </p>
 
             </section>
@@ -861,13 +731,7 @@ export default function ClientDashboard() {
    PHOTO BOX
 ========================================================= */
 
-function PhotoBox({
-  slot,
-  isBusy,
-  onSelect,
-  onRemove,
-  onImageClick,
-}) {
+function PhotoBox({ slot, onImageClick }) {
   const [failedPhotoUrl, setFailedPhotoUrl] = useState("");
   const isMain = slot.is_main;
   const photo = slot.pending_delete
@@ -876,86 +740,39 @@ function PhotoBox({
   const photoFailed = photo && failedPhotoUrl === photo;
 
   return (
-    <div
-      className={`photo-box ${
-        isMain ? "main-photo" : ""
-      }`}
-    >
-
+    <div className={`photo-box ${isMain ? "main-photo" : ""}`}>
       {photo ? (
-
         <>
-
           {photoFailed ? (
-            <div className="photo-box-fallback">
-              <DefaultAvatar size={56} />
-            </div>
+            <div className="photo-box-fallback"><DefaultAvatar size={56} /></div>
+          ) : slot.pending_photo_url ? (
+            <ProtectedImage
+              src={photo}
+              alt={isMain ? "Main profile" : `Profile ${slot.slot_index}`}
+              className="photo-box-image"
+              fallback={<DefaultAvatar size={56} />}
+              watermark
+            />
           ) : (
-            slot.pending_photo_url ? (
-              <ProtectedImage
+            <WatermarkedProfilePhoto>
+              <img
                 src={photo}
                 alt={isMain ? "Main profile" : `Profile ${slot.slot_index}`}
+                onError={() => setFailedPhotoUrl(photo)}
+                onClick={() => onImageClick(photo)}
                 className="photo-box-image"
-                fallback={<DefaultAvatar size={56} />}
-                watermark
               />
-            ) : (
-              <WatermarkedProfilePhoto>
-                <img
-                  src={photo}
-                  alt={isMain ? "Main profile" : `Profile ${slot.slot_index}`}
-                  onError={() => setFailedPhotoUrl(photo)}
-                  onClick={() => onImageClick(photo)}
-                  className="photo-box-image"
-                />
-              </WatermarkedProfilePhoto>
-            )
+            </WatermarkedProfilePhoto>
           )}
-
-          <button
-            type="button"
-            className="remove-photo-btn"
-            disabled={isBusy}
-            onClick={(event) => {
-              event.stopPropagation();
-              onRemove(slot.slot_index);
-            }}
-          >
-            ×
-          </button>
-
-          {isMain && (
-            <span className="main-photo-label">
-              Main
-            </span>
-          )}
-
+          {isMain && <span className="main-photo-label">Main</span>}
         </>
-
       ) : (
-
-        <label className="photo-placeholder">
-
+        <div className="photo-placeholder">
           <DefaultAvatar size={48} />
-
-          <p>
-            {isMain
-              ? "Add Main Photo"
-              : "Add Photo"}
-          </p>
-
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            hidden
-            disabled={isBusy}
-            onChange={(event) => onSelect(event, slot.slot_index)}
-          />
-
-        </label>
-
+          <p>{isMain ? "Main Photo" : `Photo ${slot.slot_index}`}</p>
+          <small>Manage in Edit Profile</small>
+        </div>
       )}
-
     </div>
   );
 }

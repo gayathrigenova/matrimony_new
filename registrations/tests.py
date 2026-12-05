@@ -1950,7 +1950,7 @@ class AuthenticatedProfileApiTests(TestCase):
         self.registration.refresh_from_db()
         self.assertEqual(self.registration.about, "Before partial update")
         self.assertEqual(self.registration.full_name, "API Test User")
-        self.assertEqual(partial_update.data["status"], "UNDER_REVIEW")
+        self.assertEqual(partial_update.data["status"], Registration.Status.PENDING)
         self.assertEqual(
             partial_update.data["pending_data"]["about"],
             "Updated without replacing other fields",

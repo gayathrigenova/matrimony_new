@@ -8,7 +8,43 @@
 
 .profiles-header {
   text-align: center;
+  margin-bottom: 20px;
+}
+
+.profiles-gender-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
   margin-bottom: 28px;
+}
+
+.gender-tab {
+  padding: 8px 28px;
+  border-radius: 24px;
+  border: 1.5px solid #b8e3ca;
+  background: #fff;
+  color: #075c35;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.gender-tab:hover {
+  background: #e5f5ec;
+}
+
+.gender-tab.active {
+  background: #00ab5b;
+  color: #fff;
+  border-color: #00ab5b;
+}
+
+@media (max-width: 420px) {
+  .gender-tab {
+    padding: 7px 18px;
+    font-size: 13px;
+  }
 }
 
 .profiles-header h1 {

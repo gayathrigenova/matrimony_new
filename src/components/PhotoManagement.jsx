@@ -1,10 +1,9 @@
-import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../../api.js";
+import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../api.js";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import ClientLayout from "../../components/ClientLayout";
-import ProtectedImage from "../../components/ProtectedImage";
-import WatermarkedProfilePhoto from "../../components/WatermarkedProfilePhoto";
-import "./MyPhotos.css";
+import ProtectedImage from "./ProtectedImage";
+import WatermarkedProfilePhoto from "./WatermarkedProfilePhoto";
+import "./PhotoManagement.css";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
@@ -12,7 +11,7 @@ function errorMessage(data, statusCode) {
   return data?.detail || data?.message || `Request failed (HTTP ${statusCode}).`;
 }
 
-export default function MyPhotos() {
+export default function PhotoManagement() {
   const navigate = useNavigate();
   const [photoSlots, setPhotoSlots] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -157,10 +156,8 @@ export default function MyPhotos() {
   ).length;
 
   return (
-    <ClientLayout>
-      <div className="my-photos-container">
+    <div className="profile-photo-management">
         <div className="photos-header">
-          <h1>My Photos</h1>
           <p>Upload up to 4 photos to increase interest in your profile.</p>
         </div>
 
@@ -316,6 +313,7 @@ export default function MyPhotos() {
                       <div className="photo-secondary-actions">
                         {!slot.is_main && slot.photo_url && (
                           <button
+                            type="button"
                             className="btn-slot-action"
                             onClick={() => handlePhotoAction(slot.slot_index, "set-main")}
                             disabled={busy}
@@ -324,6 +322,7 @@ export default function MyPhotos() {
                           </button>
                         )}
                         <button
+                          type="button"
                           className="btn-slot-action delete"
                           onClick={() => handlePhotoAction(slot.slot_index, "delete")}
                           disabled={busy || slot.pending_delete}
@@ -338,7 +337,6 @@ export default function MyPhotos() {
             })}
           </div>
         )}
-      </div>
-    </ClientLayout>
+    </div>
   );
 }

@@ -301,22 +301,16 @@ def _submit_profile_change(registration, user, change):
         change.changed_fields = []
         return False
     should_notify = not was_pending_review or previous_details != changed_fields
+    if should_notify:
+        change.record_submission(changed_fields)
     change.changed_fields = changed_fields
     change.status = ProfileChange.Status.PENDING_REVIEW
     change.correction_message = ""
     change.rejection_reason = ""
     change.save()
 
-    verification, _ = ProfileVerification.objects.get_or_create(client=user)
-    verification.status = ProfileVerification.Status.UNDER_REVIEW
-    verification.correction_message = ""
-    verification.rejection_reason = ""
-    verification.save(update_fields=[
-        "status",
-        "correction_message",
-        "rejection_reason",
-        "updated_at",
-    ])
+    # Profile edits have their own ProfileChange status. Keep the registration
+    # approval record untouched so an edit cannot affect account eligibility.
     if should_notify:
         details = list(change.changed_fields)
         transaction.on_commit(
@@ -332,16 +326,7 @@ def _cancel_empty_profile_change(change, user):
         return
     change.status = ProfileChange.Status.CANCELLED
     change.save(update_fields=["status", "updated_at"])
-    verification, _ = ProfileVerification.objects.get_or_create(client=user)
-    verification.status = (
-        ProfileVerification.Status.APPROVED
-        if change.previous_status in (
-            Registration.Status.APPROVED,
-            Registration.Status.PUBLISHED,
-        )
-        else change.previous_status
-    )
-    verification.save(update_fields=["status", "updated_at"])
+    # Cancelling an empty edit also leaves account approval unchanged.
 
 
 # =========================================================
@@ -2631,24 +2616,35 @@ class ClientPhotoUploadView(APIView):
             )
 
         change = _active_profile_change(registration, request.user)
-        change.changed_fields = _profile_change_deltas(registration, change)
+        changed_fields = _profile_change_deltas(registration, change)
+        was_pending_review = (
+            bool(change.pk)
+            and change.status == ProfileChange.Status.PENDING_REVIEW
+        )
+        if not was_pending_review or change.changed_fields != changed_fields:
+            change.record_submission(changed_fields)
+        change.changed_fields = changed_fields
         change.status = ProfileChange.Status.PENDING_REVIEW
         change.correction_message = ""
         change.rejection_reason = ""
         change.save()
 
-        verification, _ = ProfileVerification.objects.get_or_create(
-            client=request.user
-        )
-        verification.status = ProfileVerification.Status.UNDER_REVIEW
-        verification.correction_message = ""
-        verification.rejection_reason = ""
-        verification.save(update_fields=[
-            "status",
-            "correction_message",
-            "rejection_reason",
-            "updated_at",
-        ])
+        if change.previous_status not in (
+            Registration.Status.APPROVED,
+            Registration.Status.PUBLISHED,
+        ):
+            verification, _ = ProfileVerification.objects.get_or_create(
+                client=request.user
+            )
+            verification.status = ProfileVerification.Status.UNDER_REVIEW
+            verification.correction_message = ""
+            verification.rejection_reason = ""
+            verification.save(update_fields=[
+                "status",
+                "correction_message",
+                "rejection_reason",
+                "updated_at",
+            ])
         message = (
             "Photo uploaded and sent for admin review. "
             "Existing photos remain visible until approval."

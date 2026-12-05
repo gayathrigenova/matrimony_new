@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 
 
 class ProfileVerification(models.Model):
@@ -109,6 +110,9 @@ class ProfileChange(models.Model):
         blank=True
     )
 
+    submission_history = models.JSONField(default=list, blank=True)
+    review_history = models.JSONField(default=list, blank=True)
+
     pending_profile_photo = models.ImageField(
         upload_to="profiles/pending_changes/", blank=True, null=True
     )
@@ -166,6 +170,26 @@ class ProfileChange(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+    def record_submission(self, changed_fields):
+        self.submission_history = [
+            *(self.submission_history or []),
+            {
+                "submitted_at": timezone.now().isoformat(),
+                "changed_fields": changed_fields,
+            },
+        ]
+
+    def record_review(self, action, actor, reason=""):
+        self.review_history = [
+            *(self.review_history or []),
+            {
+                "action": action,
+                "reviewed_at": timezone.now().isoformat(),
+                "reviewed_by_id": actor.pk,
+                "reason": reason,
+            },
+        ]
 
     def __str__(self):
         return f"Change Request #{self.id} for {self.registration.matrimony_id} ({self.status})"

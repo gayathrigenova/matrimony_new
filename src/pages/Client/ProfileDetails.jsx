@@ -249,6 +249,12 @@ export default function ProfileDetails() {
             <DetailItem label="Sisters" value={profile.sisters !== undefined ? `${profile.sisters} (Married: ${profile.married_sisters || 0})` : null} />
             <DetailItem label="Financial Level" value={profile.financial_level} />
           </div>
+          {profile.about_family && (
+            <div className="about-family-block">
+              <h4 className="about-family-title">About Family</h4>
+              <p className="about-text">{profile.about_family}</p>
+            </div>
+          )}
         </div>
       </div>
     </ClientLayout>

@@ -4,14 +4,21 @@ import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../api.js";
 import WatermarkedProfilePhoto from "../components/WatermarkedProfilePhoto";
 import "./Profile.css";
 
+const GENDER_FILTERS = ["All", "Men", "Women"];
+const GENDER_MAP = { Men: "Male", Women: "Female" };
+
 export default function Profiles() {
   const [searchParams] = useSearchParams();
   const birthStar = searchParams.get("birth_star") || "";
   const matrimonyId = (searchParams.get("matrimony_id") || "").replace(/\s+/g, "");
   const searchKey = new URLSearchParams({ birthStar, matrimonyId }).toString();
   const [result, setResult] = useState(null);
+  const [genderFilter, setGenderFilter] = useState("All");
   const loading = !result || result.key !== searchKey;
-  const profiles = result?.key === searchKey ? result.profiles : [];
+  const allProfiles = result?.key === searchKey ? result.profiles : [];
+  const profiles = genderFilter === "All"
+    ? allProfiles
+    : allProfiles.filter((p) => p.gender?.toLowerCase() === GENDER_MAP[genderFilter].toLowerCase());
   const error = result?.key === searchKey ? result.error : "";
   const [pendingAction, setPendingAction] = useState(null);
   const [sentInterestIds, setSentInterestIds] = useState(() => new Set());
@@ -113,10 +120,25 @@ export default function Profiles() {
         <p>{matrimonyId ? `Search result for ${matrimonyId}` : "Browse profiles approved and published by our team."}</p>
       </div>
 
+      {!matrimonyId && (
+        <div className="profiles-gender-tabs">
+          {GENDER_FILTERS.map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              className={`gender-tab${genderFilter === tab ? " active" : ""}`}
+              onClick={() => setGenderFilter(tab)}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+      )}
+
       {loading ? <p role="status">Loading published profiles…</p> : null}
       {error ? <p role="alert">{error}</p> : null}
       {!loading && !error && profiles.length === 0 ? (
-        <p>{matrimonyId ? "No profile found for this Matrimony ID." : "No published profiles are available yet."}</p>
+        <p>{matrimonyId ? "No profile found for this Matrimony ID." : genderFilter === "All" ? "No published profiles are available yet." : `No ${genderFilter.toLowerCase()} profiles are available yet.`}</p>
       ) : null}
 
       <div className="profiles-grid">

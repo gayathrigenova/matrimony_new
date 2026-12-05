@@ -141,6 +141,7 @@ export default function AdminDashboard() {
 
           verification,
           has_pending_changes: Boolean(item.has_pending_changes),
+          pending_change_submitted_at: item.pending_change_submitted_at,
 
           verification_status: normalizedStatus,
 
@@ -194,6 +195,10 @@ export default function AdminDashboard() {
     (item) => item.dashboard_status === "REJECTED"
   ).length;
 
+  const pendingProfileChangesCount = registrations.filter(
+    (item) => item.has_pending_changes
+  ).length;
+
   // =====================================================
   // FILTER
   // =====================================================
@@ -202,6 +207,7 @@ export default function AdminDashboard() {
     const matchesFilter = filter === "ALL"
       || (filter === "INACTIVE" && !registration.account_active)
       || (filter === "ARCHIVED" && registration.status === "ARCHIVED")
+      || (filter === "PENDING_PROFILE_CHANGES" && registration.has_pending_changes)
       || registration.dashboard_status === filter;
     const query = searchTerm.trim().toLowerCase();
     const matchesSearch = !query || [
@@ -255,7 +261,7 @@ export default function AdminDashboard() {
         return;
       }
       await fetchRegistrations();
-    } catch (e) {
+    } catch {
       alert("Unable to connect.");
     }
   };
@@ -363,6 +369,9 @@ export default function AdminDashboard() {
 
       case "INACTIVE":
         return "INACTIVE";
+
+      case "PENDING_PROFILE_CHANGES":
+        return "PENDING PROFILE CHANGES";
 
       default:
         return status || "-";
@@ -529,6 +538,14 @@ export default function AdminDashboard() {
 
           <button
             type="button"
+            className={filter === "PENDING_PROFILE_CHANGES" ? "active" : ""}
+            onClick={() => setFilter("PENDING_PROFILE_CHANGES")}
+          >
+            Pending Profile Changes ({pendingProfileChangesCount})
+          </button>
+
+          <button
+            type="button"
             className={
               filter === "APPROVED"
                 ? "active"
@@ -663,6 +680,7 @@ export default function AdminDashboard() {
                     <th>Gender</th>
                     <th>DOB</th>
                     <th>Caste</th>
+                    <th>Change Submitted</th>
                     <th>Status</th>
                     <th>Action</th>
                   </tr>
@@ -713,6 +731,12 @@ export default function AdminDashboard() {
 
                         <td>
                           {registration.caste || "-"}
+                        </td>
+
+                        <td>
+                          {registration.pending_change_submitted_at
+                            ? new Date(registration.pending_change_submitted_at).toLocaleString()
+                            : "-"}
                         </td>
 
                         {/* STATUS */}

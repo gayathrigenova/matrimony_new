@@ -3,9 +3,8 @@ import { BIRTH_STAR_OPTIONS, CASTE_OPTIONS, EDUCATION_LEVEL_OPTIONS } from "../.
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
-import ProtectedImage from "../../components/ProtectedImage";
 import ProtectedFileLink from "../../components/ProtectedFileLink";
-import WatermarkedProfilePhoto from "../../components/WatermarkedProfilePhoto";
+import PhotoManagement from "../../components/PhotoManagement";
 import "./EditProfile.css";
 
 
@@ -13,12 +12,8 @@ export default function EditProfile() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [processingPhoto, setProcessingPhoto] = useState(false);
   const [message, setMessage] = useState({ type: "", text: "" });
-  const [profilePhotoFailed, setProfilePhotoFailed] = useState(false);
-  const [profilePhotoPreview, setProfilePhotoPreview] = useState("");
-  const [review, setReview] = useState({ status: "PENDING", correction: "", rejection: "", profilePhoto: "", profilePhotoMissing: false, identityDocument: "", additionalDocument: "" });
-  const [uploads, setUploads] = useState({ profile_photo: null, identity_document: null, additional_document: null });
+  const [review, setReview] = useState({ status: "PENDING", correction: "", rejection: "", profilePhotoMissing: false, identityDocument: "", additionalDocument: "" });
 
   const [formData, setFormData] = useState({
     email: "",
@@ -72,10 +67,6 @@ export default function EditProfile() {
 
   const token = localStorage.getItem("access_token");
 
-  useEffect(() => () => {
-    if (profilePhotoPreview.startsWith("blob:")) URL.revokeObjectURL(profilePhotoPreview);
-  }, [profilePhotoPreview]);
-
   useEffect(() => {
     if (!token) {
       navigate("/login");
@@ -113,7 +104,6 @@ export default function EditProfile() {
           status: data.status || "PENDING",
           correction: data.correction_reason || "",
           rejection: data.rejection_reason || "",
-          profilePhoto: data.pending_profile_photo_url || data.profile_photo_url || "",
           profilePhotoMissing: Boolean(data.profile_photo_missing),
           identityDocument: data.pending_identity_document_url || data.identity_document_url || "",
           additionalDocument: data.pending_additional_document_url || data.additional_document_url || "",
@@ -183,38 +173,6 @@ export default function EditProfile() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleUploadSelected = async (event) => {
-    const { name, files } = event.target;
-    const selectedFile = files?.[0] || null;
-    event.target.value = "";
-    if (!selectedFile) return;
-
-    setMessage({ type: "", text: "" });
-    if (name === "profile_photo") setProcessingPhoto(true);
-    try {
-      const file = name === "profile_photo"
-        ? await prepareProfilePhoto(selectedFile)
-        : selectedFile;
-      setUploads((current) => ({ ...current, [name]: file }));
-      if (name === "profile_photo") {
-        setProfilePhotoPreview(URL.createObjectURL(file));
-        setProfilePhotoFailed(false);
-        setMessage({
-          type: "success",
-          text: file !== selectedFile
-            ? "Large profile photo optimized and ready to upload."
-            : "Profile photo ready to upload.",
-        });
-      }
-    } catch (error) {
-      setUploads((current) => ({ ...current, [name]: null }));
-      if (name === "profile_photo") setProfilePhotoPreview("");
-      setMessage({ type: "error", text: error.message || "Unable to prepare this image for upload." });
-    } finally {
-      if (name === "profile_photo") setProcessingPhoto(false);
-    }
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
@@ -222,7 +180,6 @@ export default function EditProfile() {
 
     const payload = new FormData();
     Object.entries(formData).forEach(([key, value]) => payload.append(key, value));
-    Object.entries(uploads).forEach(([key, file]) => { if (file) payload.append(key, file); });
     try {
       const response = await fetchWithTokenRefresh(`${API_URL}/registrations/my-profile/`, {
         method: "PATCH",
@@ -241,7 +198,7 @@ export default function EditProfile() {
       }
       navigate("/profile?view=1", {
         state: {
-          success: result?.status === "UNDER_REVIEW"
+          success: result?.profile_change_status === "PENDING_REVIEW"
             ? "Your profile changes were submitted for admin review. Previously approved information remains active until approval."
             : "No profile changes were detected.",
         },
@@ -289,7 +246,7 @@ export default function EditProfile() {
 
         {review.profilePhotoMissing && (
           <div className="alert-message error" role="alert">
-            Your saved profile photo is missing from storage. Please upload it again below and click Save Changes. Admin review cannot continue until the replacement photo is available.
+            Your saved profile photo is missing from storage. Upload it again in Photo 1. Admin review cannot continue until the replacement photo is available.
           </div>
         )}
 
@@ -302,44 +259,11 @@ export default function EditProfile() {
         <form onSubmit={handleSubmit}>
           <div className="edit-form-card">
             <h3 className="edit-form-title">Profile photo and documents</h3>
-            <div className="profile-upload-preview">
-              {profilePhotoPreview ? (
-                <WatermarkedProfilePhoto>
-                  <img
-                    src={profilePhotoPreview}
-                    alt="Selected profile photo preview"
-                    onError={() => setProfilePhotoFailed(true)}
-                  />
-                </WatermarkedProfilePhoto>
-              ) : !review.profilePhotoMissing && review.profilePhoto?.includes("/pending-files/profile-photo/") ? (
-                <ProtectedImage src={review.profilePhoto} alt="Pending profile photo" watermark />
-              ) : !review.profilePhotoMissing && review.profilePhoto && !profilePhotoFailed ? (
-                <WatermarkedProfilePhoto>
-                  <img src={review.profilePhoto} alt="Current profile photo" onError={() => setProfilePhotoFailed(true)} />
-                </WatermarkedProfilePhoto>
-              ) : (
-                <div className="edit-profile-photo-placeholder" aria-label="No profile photo">
-                  {formData.full_name?.charAt(0)?.toUpperCase() || "U"}
-                </div>
-              )}
-            </div>
-            <div className="form-grid">
-              <FileField label="Profile photo" name="profile_photo" accept="image/*" uploads={uploads} setUploads={setUploads} onChange={handleUploadSelected} />
-            </div>
             <div className="details-grid">
               {review.identityDocument && <p>Identity document saved: <ProtectedFileLink href={review.identityDocument}>View document</ProtectedFileLink></p>}
               {review.additionalDocument && <p>Additional document saved: <ProtectedFileLink href={review.additionalDocument}>View document</ProtectedFileLink></p>}
             </div>
-            <div className="my-photos-notice" role="note">
-              <p>Manage multiple profile photos in the My Photos gallery.</p>
-              <button
-                type="button"
-                className="my-photos-link"
-                onClick={() => navigate("/photos")}
-              >
-                Open My Photos <span aria-hidden="true">→</span>
-              </button>
-            </div>
+            <PhotoManagement />
           </div>
           {/* PERSONAL INFORMATION */}
           <div className="edit-form-card">
@@ -639,8 +563,8 @@ export default function EditProfile() {
               >
                 Cancel
               </button>
-              <button type="submit" className="btn-save" disabled={saving || processingPhoto} aria-busy={saving || processingPhoto}>
-                {processingPhoto ? "Optimizing photo..." : saving ? (uploads.profile_photo ? "Uploading image and saving..." : "Saving Changes...") : "Save Changes"}
+              <button type="submit" className="btn-save" disabled={saving} aria-busy={saving}>
+                {saving ? "Saving Changes..." : "Save Changes"}
               </button>
             </div>
           </div>
@@ -686,69 +610,4 @@ function getApiErrorMessage(result, status) {
     return `The server returned an unexpected response (HTTP ${status}). Your changes may not have been saved; please try again.`;
   }
   return "Failed to update profile.";
-}
-
-function FileField({ label, name, accept, uploads, setUploads, onChange }) {
-  return (
-    <div className="form-group">
-      <label htmlFor={name}>{label}</label>
-      <input id={name} name={name} type="file" accept={accept} onChange={onChange || ((event) => setUploads((current) => ({ ...current, [name]: event.target.files?.[0] || null })))} />
-      {uploads[name] && <small>{uploads[name].name}</small>}
-    </div>
-  );
-}
-
-const MAX_PROFILE_PHOTO_BYTES = 5 * 1024 * 1024;
-const TARGET_PROFILE_PHOTO_BYTES = 4.5 * 1024 * 1024;
-const MAX_PROFILE_PHOTO_DIMENSION = 2048;
-
-async function prepareProfilePhoto(file) {
-  if (!file.type.startsWith("image/")) {
-    throw new Error("Choose a valid image for the profile photo.");
-  }
-  if (file.size <= MAX_PROFILE_PHOTO_BYTES) return file;
-
-  let bitmap;
-  try {
-    bitmap = await createImageBitmap(file);
-  } catch {
-    throw new Error("This image could not be opened. Try saving it as JPG, PNG, or WebP and selecting it again.");
-  }
-
-  try {
-    let scale = Math.min(
-      1,
-      MAX_PROFILE_PHOTO_DIMENSION / Math.max(bitmap.width, bitmap.height),
-    );
-    for (let attempt = 0; attempt < 8; attempt += 1) {
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error("Your browser cannot optimize this image.");
-      context.fillStyle = "#ffffff";
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-
-      const compressed = await new Promise((resolve, reject) => {
-        canvas.toBlob(
-          (blob) => blob ? resolve(blob) : reject(new Error("The image could not be compressed.")),
-          "image/jpeg",
-          Math.max(0.5, 0.86 - attempt * 0.06),
-        );
-      });
-      if (compressed.size <= TARGET_PROFILE_PHOTO_BYTES) {
-        const filename = file.name.replace(/\.[^.]+$/, "") || "profile-photo";
-        return new File([compressed], `${filename}.jpg`, {
-          type: "image/jpeg",
-          lastModified: file.lastModified,
-        });
-      }
-      scale *= 0.8;
-    }
-  } finally {
-    bitmap.close();
-  }
-
-  throw new Error("This photo could not be reduced enough to upload. Please choose a smaller image.");
 }

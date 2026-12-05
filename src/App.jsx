@@ -36,7 +36,6 @@ import ClientProfileDetails from "./pages/Client/ProfileDetails";
 import Interests from "./pages/Client/Interests";
 import Shortlist from "./pages/Client/Shortlist";
 import Messages from "./pages/Client/Messages";
-import MyPhotos from "./pages/Client/MyPhotos";
 import Settings from "./pages/Client/Settings";
 
 import "./App.css";
@@ -52,7 +51,6 @@ function AppLayout() {
     "/interests",
     "/shortlist",
     "/messages",
-    "/photos",
     "/settings"
   ];
 
@@ -118,7 +116,7 @@ function AppLayout() {
           <Route path="/interests" element={<ClientOnlyRoute><Interests /></ClientOnlyRoute>} />
           <Route path="/shortlist" element={<ClientOnlyRoute><Shortlist /></ClientOnlyRoute>} />
           <Route path="/messages" element={<ClientOnlyRoute><Messages /></ClientOnlyRoute>} />
-          <Route path="/photos" element={<ClientOnlyRoute><MyPhotos /></ClientOnlyRoute>} />
+          <Route path="/photos" element={<Navigate to="/profile/edit" replace />} />
           <Route path="/settings" element={<ClientOnlyRoute><Settings /></ClientOnlyRoute>} />
 
           {/* =========================

@@ -90,6 +90,20 @@ export default function MyProfile() {
     }
   };
 
+  const formatProfileChangeStatus = (status) => {
+    switch (status) {
+      case "PENDING_REVIEW": return "Pending Verification";
+      case "APPROVED": return "Verified";
+      case "CORRECTION_REQUIRED": return "Correction Required";
+      case "REJECTED": return "Rejected";
+      default: return "";
+    }
+  };
+
+  const getProfileChangeStatusClass = (status) => (
+    status === "PENDING_REVIEW" ? "under_review" : status?.toLowerCase()
+  );
+
   const fieldLabels = {
     full_name: "Full Name",
     gender: "Gender",
@@ -145,6 +159,10 @@ export default function MyProfile() {
     gallery_photo: "Gallery Photo",
   };
   const changedFields = profile.changed_fields || [];
+  const profileChangeStatus = profile.profile_change_status;
+  const isChangePending = profileChangeStatus === "PENDING_REVIEW";
+  const isChangeCorrectionRequired = profileChangeStatus === "CORRECTION_REQUIRED";
+  const isChangeRejected = profileChangeStatus === "REJECTED";
 
   return (
     <ClientLayout>
@@ -176,6 +194,14 @@ export default function MyProfile() {
                 <span className={`badge-status ${getStatusClass(profile.status)}`}>
                   {formatStatus(profile.status)}
                 </span>
+                {profileChangeStatus && (
+                  <span
+                    className={`badge-status ${getProfileChangeStatusClass(profileChangeStatus)}`}
+                    title="Status of your most recent profile changes"
+                  >
+                    Profile edits: {formatProfileChangeStatus(profileChangeStatus)}
+                  </span>
+                )}
                 <span className="contact-credit-balance" role="status">
                   <strong>{profile.contacts_remaining ?? 0}</strong> Contacts Remaining
                 </span>
@@ -191,51 +217,59 @@ export default function MyProfile() {
         </div>
 
         {/* CORRECTION REQUIRED ALERT BOX */}
-        {profile.status === "CORRECTION_REQUIRED" && (
+        {isChangeCorrectionRequired && (
           <div className="correction-alert-box">
             <div className="correction-alert-title">
               <span>⚠️</span> Action Required: Admin Correction Message
             </div>
             <div className="correction-alert-message">
-              {profile.correction_reason || "The admin team requested corrections to your profile information before approval."}
+              {profile.profile_change_correction_message || "The admin team requested corrections to your profile information before approval."}
             </div>
           </div>
         )}
 
         {changedFields.length > 0 && (
-          <section className={`profile-change-summary ${profile.status === "REJECTED" ? "rejected" : ""}`}>
+          <section className={`profile-change-summary ${isChangeRejected ? "rejected" : ""}`}>
             <h2>
-              {profile.status === "REJECTED"
+              {isChangeRejected
                 ? "Last profile changes were rejected"
-                : profile.status === "CORRECTION_REQUIRED"
+                : isChangeCorrectionRequired
                   ? "Changes requiring correction"
                   : "Profile changes awaiting admin approval"}
             </h2>
             <p>
-              {profile.status === "UNDER_REVIEW"
+              {isChangePending
                 ? "Your approved profile remains unchanged until the admin approves these updates."
-                : profile.status === "REJECTED"
-                  ? `The previous approved information is still active. ${profile.rejection_reason || ""}`
+                : isChangeRejected
+                  ? `The previous approved information is still active. ${profile.profile_change_rejection_reason || ""}`
                   : "Review the previous and proposed values below."}
             </p>
             <div className="profile-change-list">
-              {changedFields.map((change, index) => (
-                <div
-                  className="profile-change-item"
-                  key={`${change.field_name}-${change.slot_index ?? index}`}
-                >
-                  <strong className="profile-change-label">
-                    {change.field_name === "gallery_photo"
-                      ? `${fieldLabels.gallery_photo} ${change.slot_index}`
-                      : fieldLabels[change.field_name] || change.field_name}
-                  </strong>
-                  <div className="profile-change-values">
-                    <ChangeValue change={change} side="old" />
-                    <span className="profile-change-arrow" aria-hidden="true">→</span>
-                    <ChangeValue change={change} side="new" />
-                  </div>
+              {changedFields.some(c => c.field_name === "gallery_photo") && (
+                <div className="pc-gallery-change-grid">
+                  {changedFields.filter(c => c.field_name === "gallery_photo").map((change, index) => (
+                    <GalleryPhotoChangeCard key={`gallery_photo-${change.slot_index ?? index}`} change={change} />
+                  ))}
                 </div>
-              ))}
+              )}
+              {changedFields.map((change, index) => {
+                if (change.field_name === "gallery_photo") return null;
+                return (
+                  <div
+                    className="profile-change-item"
+                    key={`${change.field_name}-${change.slot_index ?? index}`}
+                  >
+                    <strong className="profile-change-label">
+                      {fieldLabels[change.field_name] || change.field_name}
+                    </strong>
+                    <div className="profile-change-values">
+                      <ChangeValue change={change} side="old" />
+                      <span className="profile-change-arrow" aria-hidden="true">→</span>
+                      <ChangeValue change={change} side="new" />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </section>
         )}
@@ -327,6 +361,39 @@ export default function MyProfile() {
         </div>
       </div>
     </ClientLayout>
+  );
+}
+
+function GalleryPhotoChangeCard({ change }) {
+  const slotIndex = change.slot_index;
+  const photoUrl = change.new_value_url;
+  return (
+    <div className="pc-photo-slot-card">
+      <div className="pc-photo-slot-header">
+        <span className="pc-slot-title">Photo {slotIndex}</span>
+      </div>
+      <div className="pc-photo-display-area">
+        {photoUrl ? (
+          <ProtectedImage
+            src={photoUrl}
+            alt={`Proposed photo for slot ${slotIndex}`}
+            watermark
+          />
+        ) : (
+          <div className="pc-empty-slot-placeholder">
+            <div className="pc-empty-slot-icon">📷</div>
+            <span>No preview available</span>
+          </div>
+        )}
+        <div className="pc-pending-photo-overlay">Proposed photo pending admin review</div>
+      </div>
+      <div className="pc-photo-verification-status">
+        <span className="pc-photo-status-badge pending">⏳ Pending Verification</span>
+        <p className="pc-photo-verification-message">
+          Your photo has been uploaded successfully and is waiting for admin verification.
+        </p>
+      </div>
+    </div>
   );
 }
 

@@ -79,7 +79,7 @@ class ProfileReviewWorkflowTests(TestCase):
                 )
 
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data["status"], "UNDER_REVIEW")
+        self.assertEqual(response.data["status"], Registration.Status.PUBLISHED)
         self.assertEqual(len(mail.outbox), 2)
         self.assertEqual(mail.outbox[0].subject, "Your Matrimony profile has been updated")
         self.assertEqual(mail.outbox[1].subject, "Matrimony profile update requires review")
@@ -92,9 +92,8 @@ class ProfileReviewWorkflowTests(TestCase):
         self.assertIn("re-approval", mail.outbox[0].body)
         self.registration.refresh_from_db()
         self.assertEqual(self.registration.status, Registration.Status.PUBLISHED)
-        self.assertEqual(
-            ProfileVerification.objects.get(client=self.client_user).status,
-            ProfileVerification.Status.UNDER_REVIEW,
+        self.assertFalse(
+            ProfileVerification.objects.filter(client=self.client_user).exists()
         )
 
     def test_repeating_the_same_pending_update_does_not_send_duplicate_emails(self):
@@ -134,7 +133,7 @@ class ProfileReviewWorkflowTests(TestCase):
         self.assertEqual(self.registration.full_name, "Client User")
         self.assertEqual(self.registration.status, Registration.Status.PUBLISHED)
         self.assertFalse(self.registration.profile_photo)
-        self.assertEqual(response.data["status"], "UNDER_REVIEW")
+        self.assertEqual(response.data["status"], Registration.Status.PUBLISHED)
         self.assertEqual(response.data["pending_data"]["full_name"], "Updated Client")
         name_change = next(
             item
@@ -143,18 +142,47 @@ class ProfileReviewWorkflowTests(TestCase):
         )
         self.assertEqual(name_change["old_value"], "Client User")
         self.assertEqual(name_change["new_value"], "Updated Client")
-        self.assertEqual(ProfileVerification.objects.get(client=self.client_user).status, "UNDER_REVIEW")
+        self.assertFalse(ProfileVerification.objects.filter(client=self.client_user).exists())
         self.assertTrue(ProfileChange.objects.filter(registration=self.registration, status="PENDING_REVIEW").exists())
 
         detail = self.admin_api.get(f"/api/adminpanel/registrations/{self.registration.pk}/")
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(detail.data["registration"]["full_name"], "Updated Client")
+        self.assertEqual(detail.data["registration"]["profile_change_status"], "PENDING_REVIEW")
+        self.assertEqual(detail.data["pending_change"]["changed_fields"][0]["old_value"], "Client User")
+
+        public_reader = APIClient()
+        public_reader.force_authenticate(User.objects.create_user(
+            email="reader@example.com", password="reader-password"
+        ))
+        public_before_approval = public_reader.get(
+            f"/api/registrations/published/{self.registration.pk}/"
+        )
+        self.assertEqual(public_before_approval.status_code, 200)
+        self.assertEqual(public_before_approval.data["full_name"], "Client User")
+
+        login_client = APIClient()
+        login = login_client.post(
+            "/api/accounts/login/",
+            {"username": self.client_user.email, "password": "good-password"},
+            format="json",
+        )
+        self.assertEqual(login.status_code, 200, login.data)
+        login_client.credentials(HTTP_AUTHORIZATION=f"Bearer {login.data['access']}")
+        dashboard = login_client.get("/api/registrations/my-profile/")
+        self.assertEqual(dashboard.status_code, 200, dashboard.data)
+        self.assertEqual(dashboard.data["full_name"], "Client User")
+        self.assertEqual(dashboard.data["profile_change_status"], "PENDING_REVIEW")
 
         approve = self.admin_api.post(f"/api/adminpanel/registrations/{self.registration.pk}/approve/")
         self.assertEqual(approve.status_code, 200)
         self.registration.refresh_from_db()
         self.assertEqual(self.registration.full_name, "Updated Client")
         self.assertEqual(self.registration.status, Registration.Status.PUBLISHED)
+        public_after_approval = public_reader.get(
+            f"/api/registrations/published/{self.registration.pk}/"
+        )
+        self.assertEqual(public_after_approval.data["full_name"], "Updated Client")
         self.assertTrue(self.registration.profile_photo)
         self.assertNotIn("pending_changes", self.registration.profile_photo.name)
         main_photo = ClientPhoto.objects.get(registration=self.registration, slot_index=1)
@@ -168,7 +196,7 @@ class ProfileReviewWorkflowTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data["status"], "UNDER_REVIEW")
+        self.assertEqual(response.data["status"], Registration.Status.PUBLISHED)
         self.assertEqual(self.client_user.email, "client@example.com")
         email_change = next(
             item
@@ -693,9 +721,8 @@ class ProfileReviewWorkflowTests(TestCase):
 
         self.registration.refresh_from_db()
         self.assertEqual(self.registration.status, Registration.Status.PUBLISHED)
-        self.assertEqual(
-            ProfileVerification.objects.get(client=self.client_user).status,
-            ProfileVerification.Status.UNDER_REVIEW,
+        self.assertFalse(
+            ProfileVerification.objects.filter(client=self.client_user).exists()
         )
         self.assertEqual(ClientPhoto.objects.filter(registration=self.registration).count(), 2)
 
@@ -1290,5 +1317,26 @@ class ProfileReviewWorkflowTests(TestCase):
         self.registration.refresh_from_db()
         self.assertEqual(self.registration.full_name, "Client User")
         self.assertEqual(self.registration.status, Registration.Status.PUBLISHED)
+        change = ProfileChange.objects.get(registration=self.registration)
+        self.assertEqual(change.status, ProfileChange.Status.REJECTED)
+        self.assertEqual(
+            change.rejection_reason,
+            "Please correct the profile details.",
+        )
+        login_client = APIClient()
+        login = login_client.post(
+            "/api/accounts/login/",
+            {"username": self.client_user.email, "password": "good-password"},
+            format="json",
+        )
+        self.assertEqual(login.status_code, 200, login.data)
+        login_client.credentials(HTTP_AUTHORIZATION=f"Bearer {login.data['access']}")
+        dashboard = login_client.get("/api/registrations/my-profile/")
+        self.assertEqual(dashboard.status_code, 200, dashboard.data)
+        self.assertEqual(dashboard.data["profile_change_status"], "REJECTED")
+        self.assertEqual(
+            dashboard.data["profile_change_rejection_reason"],
+            "Please correct the profile details.",
+        )
         self.assertEqual(mail.outbox[-1].subject, "Update about your Matrimony profile")
         self.assertIn("Please correct the profile details.", mail.outbox[-1].body)

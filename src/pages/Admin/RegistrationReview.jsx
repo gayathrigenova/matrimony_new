@@ -244,7 +244,7 @@ export default function RegistrationReview() {
       setHoldModalOpen(false);
       setHoldReason("");
       await fetchRegistration();
-    } catch (e) {
+    } catch {
       alert("Unable to connect.");
     } finally {
       setActionLoading(false);
@@ -272,7 +272,7 @@ export default function RegistrationReview() {
         return;
       }
       await fetchRegistration();
-    } catch (e) {
+    } catch {
       alert("Unable to connect.");
     } finally {
       setActionLoading(false);
@@ -395,6 +395,14 @@ export default function RegistrationReview() {
   const canApproveProfile = !requiresRecovery
     && ["PENDING", "UNDER_REVIEW", "CORRECTION_REQUIRED", "ON_HOLD"].includes(data.status);
   const changedFields = registration.pending_change?.changed_fields || [];
+  const canReviewProfileChanges = !requiresRecovery
+    && Boolean(registration.pending_change);
+  const profileChangeHistory = registration.profile_change_history || [];
+  const hasProfileChangeAudit = profileChangeHistory.some((change) => (
+    (change.submission_history || []).length > 1
+    || (change.review_history || []).length > 0
+    || change.status !== "PENDING_REVIEW"
+  ));
 
   return (
     <div style={styles.page}>
@@ -481,11 +489,50 @@ export default function RegistrationReview() {
           <div style={styles.changeNotice}>
             The client's approved information remains unchanged until these proposed updates are approved.
           </div>
+          <p>
+            Submitted: {new Date(
+              registration.pending_change.updated_at
+                || registration.pending_change.created_at
+            ).toLocaleString()}
+          </p>
           {changedFields.map((change, index) => (
             <ChangeComparison
               key={`${change.field_name}-${change.slot_index ?? index}`}
               change={change}
             />
+          ))}
+        </Section>
+      )}
+
+      {hasProfileChangeAudit && (
+        <Section title="Profile Change History">
+          {profileChangeHistory.map((change) => (
+            <details key={change.id} style={styles.profileChangeHistory}>
+              <summary>
+                {formatStatus(change.status)} · {new Date(change.created_at).toLocaleString()}
+              </summary>
+              {(change.submission_history || []).map((submission, index) => (
+                <div key={`${change.id}-submission-${index}`}>
+                  <strong>
+                    Submitted {new Date(submission.submitted_at).toLocaleString()}
+                  </strong>
+                  <ul>
+                    {(submission.changed_fields || []).map((field, fieldIndex) => (
+                      <li key={`${field.field_name}-${fieldIndex}`}>
+                        {(CHANGE_FIELD_LABELS[field.field_name] || field.field_name)}:{" "}
+                        {field.old_value ?? "Not provided"} → {field.new_value ?? "Removed"}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              {(change.review_history || []).map((review, index) => (
+                <p key={`${change.id}-review-${index}`}>
+                  {formatStatus(review.action)} · {new Date(review.reviewed_at).toLocaleString()}
+                  {review.reason ? ` · ${review.reason}` : ""}
+                </p>
+              ))}
+            </details>
           ))}
         </Section>
       )}
@@ -782,7 +829,8 @@ export default function RegistrationReview() {
                     ✎ Request Correction
                   </button>
 
-                  {status !== "APPROVED" && status !== "PUBLISHED" && (
+                  {(canReviewProfileChanges
+                    || (status !== "APPROVED" && status !== "PUBLISHED")) && (
                     <button
                       style={styles.rejectButton}
                       disabled={actionLoading}
@@ -816,13 +864,17 @@ export default function RegistrationReview() {
             </button>
           )}
 
-          {canApproveProfile && (
+          {(canApproveProfile || canReviewProfileChanges) && (
             <button
               style={styles.approveButton}
               disabled={actionLoading}
               onClick={() => handleAction("approve")}
             >
-              Approve Profile
+              {canReviewProfileChanges && !canApproveProfile
+                ? "Approve Changes"
+                : canReviewProfileChanges
+                  ? "Approve Profile Changes"
+                  : "Approve Profile"}
             </button>
           )}
 

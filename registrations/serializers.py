@@ -452,6 +452,9 @@ class ClientProfileSerializer(serializers.ModelSerializer):
     pending_horoscope_file_url = serializers.SerializerMethodField()
     changed_fields = serializers.SerializerMethodField()
     status = serializers.SerializerMethodField()
+    profile_change_status = serializers.SerializerMethodField()
+    profile_change_rejection_reason = serializers.SerializerMethodField()
+    profile_change_correction_message = serializers.SerializerMethodField()
 
     def validate_profile_photo(self, value):
         return validate_upload(value, image=True, max_bytes=5 * 1024 * 1024)
@@ -509,6 +512,9 @@ class ClientProfileSerializer(serializers.ModelSerializer):
             "pending_additional_document_url",
             "pending_horoscope_file_url",
             "changed_fields",
+            "profile_change_status",
+            "profile_change_rejection_reason",
+            "profile_change_correction_message",
             "father_name",
             "father_occupation",
             "mother_name",
@@ -640,7 +646,7 @@ class ClientProfileSerializer(serializers.ModelSerializer):
 
     def _latest_change(self, obj):
         return obj.profile_changes.exclude(
-            status__in=("APPROVED", "CANCELLED")
+            status="CANCELLED"
         ).first()
 
     def get_pending_data(self, obj):
@@ -735,12 +741,19 @@ class ClientProfileSerializer(serializers.ModelSerializer):
         return result
 
     def get_status(self, obj):
-        change = self._latest_change(obj)
-        if change and change.status == "PENDING_REVIEW":
-            return "UNDER_REVIEW"
-        if change and change.status in ("CORRECTION_REQUIRED", "REJECTED"):
-            return change.status
         return obj.status
+
+    def get_profile_change_status(self, obj):
+        change = self._latest_change(obj)
+        return change.status if change else None
+
+    def get_profile_change_rejection_reason(self, obj):
+        change = self._latest_change(obj)
+        return change.rejection_reason if change else None
+
+    def get_profile_change_correction_message(self, obj):
+        change = self._latest_change(obj)
+        return change.correction_message if change else None
 
 
 # =========================================================

@@ -29,7 +29,7 @@ from .serializers import (
     PasswordResetRequestSerializer,
 )
 from notifications.emailing import notify_profile_update, safe_email_error
-from adminpanel.models import ProfileChange, ProfileVerification
+from adminpanel.models import ProfileChange
 from registrations.models import Registration
 from registrations.services import deactivate_client_account
 
@@ -291,6 +291,7 @@ class UpdateAccountView(APIView):
         email = request.data.get("email")
         phone = request.data.get("phone")
         changed_fields = []
+        requested_email = None
 
         if email:
             email = email.strip().lower()
@@ -302,7 +303,7 @@ class UpdateAccountView(APIView):
                         {"detail": DUPLICATE_EMAIL_MESSAGE},
                         status=status.HTTP_400_BAD_REQUEST
                     )
-                user.email = email
+                requested_email = email
                 changed_fields.append({
                     "field_name": "email",
                     "old_value": previous_email,
@@ -324,28 +325,43 @@ class UpdateAccountView(APIView):
                     "old_value": user.phone,
                     "new_value": phone,
                 })
-            user.phone = phone
 
         with transaction.atomic():
-            user.save()
             registration = user.registrations.order_by("-created_at").first()
+            is_approved_registration = bool(
+                registration
+                and registration.status in (
+                    Registration.Status.APPROVED,
+                    Registration.Status.PUBLISHED,
+                )
+            )
+            if not is_approved_registration and phone is not None:
+                user.phone = phone
+            if requested_email and not is_approved_registration:
+                user.email = requested_email
+            user.save()
             if registration:
                 if changed_fields:
-                    if registration.status in (
-                        Registration.Status.APPROVED,
-                        Registration.Status.PUBLISHED,
-                    ):
+                    if is_approved_registration:
                         pending_data = {}
-                        if phone is not None and registration.phone != phone:
+                        if requested_email:
+                            pending_data["email"] = requested_email
+                        if phone is not None and any(
+                            item["field_name"] == "phone" for item in changed_fields
+                        ):
                             pending_data["phone"] = phone or None
-                        change, _ = ProfileChange.objects.get_or_create(
-                            registration=registration,
-                            status=ProfileChange.Status.PENDING_REVIEW,
-                            defaults={
-                                "user": user,
-                                "previous_status": registration.status,
-                            },
-                        )
+                        change = registration.profile_changes.filter(
+                            status__in=(
+                                ProfileChange.Status.PENDING_REVIEW,
+                                ProfileChange.Status.CORRECTION_REQUIRED,
+                            )
+                        ).order_by("-created_at").first()
+                        if change is None:
+                            change = ProfileChange(
+                                registration=registration,
+                                user=user,
+                                previous_status=registration.status,
+                            )
                         change.user = user
                         change.pending_data = {**change.pending_data, **pending_data}
                         changed_by_field = {
@@ -355,12 +371,8 @@ class UpdateAccountView(APIView):
                         for item in changed_fields:
                             changed_by_field[item["field_name"]] = item
                         change.changed_fields = list(changed_by_field.values())
+                        change.record_submission(change.changed_fields)
                         change.save()
-                        verification, _ = ProfileVerification.objects.get_or_create(
-                            client=user
-                        )
-                        verification.status = ProfileVerification.Status.UNDER_REVIEW
-                        verification.save(update_fields=["status", "updated_at"])
                     else:
                         if phone is not None:
                             registration.phone = phone or None

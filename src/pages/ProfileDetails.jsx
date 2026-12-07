@@ -180,22 +180,6 @@ export default function ProfileDetails() {
                     {currentPhotoIndex + 1} / {approvedPhotos.length}
                   </span>
                 </div>
-                <div className="public-profile-photo-list" role="group" aria-label="Approved profile photos">
-                  {approvedPhotos.map((photo, index) => (
-                    <button
-                      className={`public-profile-photo-choice${photo === primaryPhoto ? " is-selected" : ""}`}
-                      type="button"
-                      key={photo}
-                      onClick={() => selectPhoto(index)}
-                      aria-label={`Show profile photo ${index + 1}`}
-                      aria-pressed={photo === primaryPhoto}
-                    >
-                      <WatermarkedProfilePhoto>
-                        <img src={photo} alt="" loading="lazy" />
-                      </WatermarkedProfilePhoto>
-                    </button>
-                  ))}
-                </div>
               </>
             ) : (
               <button
@@ -313,22 +297,6 @@ export default function ProfileDetails() {
                 <span className="public-profile-lightbox-count" aria-live="polite">
                   {currentPhotoIndex + 1} / {approvedPhotos.length}
                 </span>
-                <div className="public-profile-photo-list public-profile-lightbox-thumbnails" role="group" aria-label="Approved profile photos">
-                  {approvedPhotos.map((photo, index) => (
-                    <button
-                      className={`public-profile-photo-choice${photo === primaryPhoto ? " is-selected" : ""}`}
-                      type="button"
-                      key={photo}
-                      onClick={() => selectPhoto(index)}
-                      aria-label={`Show profile photo ${index + 1}`}
-                      aria-pressed={photo === primaryPhoto}
-                    >
-                      <WatermarkedProfilePhoto>
-                        <img src={photo} alt="" />
-                      </WatermarkedProfilePhoto>
-                    </button>
-                  ))}
-                </div>
               </div>
             ) : null}
           </div>

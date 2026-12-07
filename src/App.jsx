@@ -101,11 +101,11 @@ function AppLayout() {
               ADMIN
           ========================= */}
 
-          <Route path="/admin/login" element={<AdminLogin />} />
-          <Route path="/admin/dashboard" element={<AdminOnlyRoute><AdminDashboard /></AdminOnlyRoute>} />
-          <Route path="/admin/faqs" element={<AdminOnlyRoute><FAQManagement /></AdminOnlyRoute>} />
-          <Route path="/admin/reports" element={<AdminOnlyRoute><AdminReports /></AdminOnlyRoute>} />
-          <Route path="/admin/view/:id" element={<AdminOnlyRoute><RegistrationReview /></AdminOnlyRoute>} />
+          <Route path="/admin0005/login" element={<AdminLogin />} />
+          <Route path="/admin0005/dashboard" element={<AdminOnlyRoute><AdminDashboard /></AdminOnlyRoute>} />
+          <Route path="/admin0005/faqs" element={<AdminOnlyRoute><FAQManagement /></AdminOnlyRoute>} />
+          <Route path="/admin0005/reports" element={<AdminOnlyRoute><AdminReports /></AdminOnlyRoute>} />
+          <Route path="/admin0005/view/:id" element={<AdminOnlyRoute><RegistrationReview /></AdminOnlyRoute>} />
 
           {/* =========================
               CLIENT

@@ -224,7 +224,7 @@ export default function RegistrationReview() {
     try {
       setActionLoading(true);
       const response = await fetchWithTokenRefresh(
-        `${API_URL}/adminpanel/registrations/${id}/hold/`,
+        `${API_URL}/registrations/${id}/hold/`,
         {
           method: "POST",
           headers: {
@@ -256,7 +256,7 @@ export default function RegistrationReview() {
     try {
       setActionLoading(true);
       const response = await fetchWithTokenRefresh(
-        `${API_URL}/adminpanel/registrations/${id}/release-hold/`,
+        `${API_URL}/registrations/${id}/release-hold/`,
         {
           method: "POST",
           headers: {
@@ -462,6 +462,13 @@ export default function RegistrationReview() {
             {formatStatus(status)}
           </span>
         </div>
+
+        {status === "ON_HOLD" && data.hold_reason ? (
+          <div>
+            <span style={styles.statusLabel}>Hold Reason</span>
+            <p style={{ margin: "6px 0 0", whiteSpace: "pre-wrap" }}>{data.hold_reason}</p>
+          </div>
+        ) : null}
 
       </div>
 

@@ -1,14 +1,34 @@
 .profiles-page {
-  margin-top: 120px !important;
+  position: relative;
   width: 90%;
-
   max-width: 1300px;
-  margin: 60px auto;
+  margin: 0 auto;
+  padding-top: 120px;
+  padding-bottom: 60px;
+}
+
+.profiles-page::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 150px;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.75) 0%,
+    rgba(0, 0, 0, 0.35) 45%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  z-index: 1;
+  pointer-events: none;
 }
 
 .profiles-header {
   text-align: center;
   margin-bottom: 20px;
+  position: relative;
+  z-index: 2;
 }
 
 .profiles-gender-tabs {

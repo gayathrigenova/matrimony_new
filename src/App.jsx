@@ -59,6 +59,9 @@ function AppLayout() {
     route => location.pathname === route || location.pathname.startsWith(route + "/")
   );
 
+  // Public profile view page (/profiles/:id)
+  const isProfileViewPage = /^\/profiles\/[^/]+/.test(location.pathname);
+
   // Admin pages have their own layout
   const isAdminPage = location.pathname.startsWith("/admin");
 
@@ -66,7 +69,7 @@ function AppLayout() {
   const hideFooter = isClientDashboard || isAdminPage;
 
   return (
-    <div className={`App${isClientDashboard ? " client-dashboard-page" : ""}`}>
+    <div className={`App${isClientDashboard ? " client-dashboard-page" : ""}${isProfileViewPage ? " profile-view-page" : ""}`}>
 
       {/* Normal website Navbar */}
       {!hideMainNavbar && <Navbar />}

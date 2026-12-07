@@ -20,6 +20,7 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 
 from accounts.models import DUPLICATE_EMAIL_MESSAGE
+from accounts.permissions import IsAdmin
 from rest_framework import generics, status
 from rest_framework.permissions import (
     AllowAny,
@@ -3263,7 +3264,7 @@ class StartConversationView(APIView):
 # =========================================================
 
 class RegistrationHoldView(APIView):
-    permission_classes = [IsAdminUser]
+    permission_classes = [IsAuthenticated, IsAdmin]
 
     def post(self, request, pk):
         try:
@@ -3284,7 +3285,7 @@ class RegistrationHoldView(APIView):
 
 
 class RegistrationUpdateHoldReasonView(APIView):
-    permission_classes = [IsAdminUser]
+    permission_classes = [IsAuthenticated, IsAdmin]
 
     def patch(self, request, pk):
         try:
@@ -3304,7 +3305,7 @@ class RegistrationUpdateHoldReasonView(APIView):
 
 
 class RegistrationReleaseHoldView(APIView):
-    permission_classes = [IsAdminUser]
+    permission_classes = [IsAuthenticated, IsAdmin]
 
     def post(self, request, pk):
         try:

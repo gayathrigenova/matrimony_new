@@ -294,6 +294,7 @@ class PublicProfileSerializer(serializers.ModelSerializer):
 
     age = serializers.SerializerMethodField()
     profile_photo_url = serializers.SerializerMethodField()
+    approved_photo_urls = serializers.SerializerMethodField()
 
     class Meta:
         model = Registration
@@ -325,6 +326,7 @@ class PublicProfileSerializer(serializers.ModelSerializer):
             "state",
             "about",
             "profile_photo_url",
+            "approved_photo_urls",
             "father_name",
             "father_occupation",
             "mother_name",
@@ -353,12 +355,29 @@ class PublicProfileSerializer(serializers.ModelSerializer):
 
     def get_profile_photo_url(self, obj):
         request = self.context.get("request")
-        if obj.profile_photo:
-            url = obj.profile_photo.url
+        photo = obj.get_featured_profile_photo()
+        if photo:
+            url = photo.url
             if request:
                 return request.build_absolute_uri(url)
             return url
         return None
+
+    def get_approved_photo_urls(self, obj):
+        request = self.context.get("request")
+        approved = list(
+            obj.photos.filter(
+                status=ClientPhoto.Status.APPROVED,
+                photo__isnull=False,
+            ).exclude(photo="").order_by("-is_main", "slot_index")[:4]
+        )
+        urls = [photo.photo.url for photo in approved]
+        if not urls and obj.profile_photo:
+            # Retain the legacy main photo for profiles without gallery slots.
+            urls.append(obj.profile_photo.url)
+        if request:
+            return [request.build_absolute_uri(url) for url in urls]
+        return urls
 
 
 class FeaturedProfileSerializer(PublicProfileSerializer):

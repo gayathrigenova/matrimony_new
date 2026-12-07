@@ -53,6 +53,54 @@ class ProfileReviewWorkflowTests(TestCase):
         self.media_override.disable()
         self.media_dir.cleanup()
 
+    def test_admin_can_hold_profile_and_release_while_preserving_reason(self):
+        reason = "Waiting for identity document review."
+        hold_response = self.admin_api.post(
+            f"/api/registrations/{self.registration.pk}/hold/",
+            {"hold_reason": reason},
+            format="json",
+        )
+
+        self.assertEqual(hold_response.status_code, 200, hold_response.data)
+        self.registration.refresh_from_db()
+        self.assertEqual(self.registration.status, Registration.Status.ON_HOLD)
+        self.assertEqual(self.registration.hold_reason, reason)
+        self.assertEqual(self.registration.held_by, self.admin_user)
+        self.assertIsNotNone(self.registration.held_at)
+
+        detail = self.admin_api.get(
+            f"/api/adminpanel/registrations/{self.registration.pk}/"
+        )
+        self.assertEqual(detail.status_code, 200, detail.data)
+        self.assertEqual(
+            detail.data["registration"]["status"], Registration.Status.ON_HOLD
+        )
+        self.assertEqual(detail.data["registration"]["hold_reason"], reason)
+
+        release_response = self.admin_api.post(
+            f"/api/registrations/{self.registration.pk}/release-hold/"
+        )
+        self.assertEqual(release_response.status_code, 200, release_response.data)
+        self.registration.refresh_from_db()
+        self.assertEqual(self.registration.status, Registration.Status.UNDER_REVIEW)
+        self.assertEqual(self.registration.hold_reason, reason)
+
+    def test_non_admin_cannot_hold_or_release_profile(self):
+        hold_response = self.client_api.post(
+            f"/api/registrations/{self.registration.pk}/hold/",
+            {"hold_reason": "Unauthorized attempt."},
+            format="json",
+        )
+        release_response = self.client_api.post(
+            f"/api/registrations/{self.registration.pk}/release-hold/"
+        )
+
+        self.assertEqual(hold_response.status_code, 403)
+        self.assertEqual(release_response.status_code, 403)
+        self.registration.refresh_from_db()
+        self.assertEqual(self.registration.status, Registration.Status.PUBLISHED)
+        self.assertFalse(self.registration.hold_reason)
+
     def test_published_profile_update_notifies_client_and_admin_and_stays_pending(self):
         image_bytes = BytesIO()
         Image.new("RGB", (2, 2), "blue").save(image_bytes, format="PNG")

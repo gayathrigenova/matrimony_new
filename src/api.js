@@ -33,10 +33,72 @@ export async function readApiResponse(response) {
   } catch {
     return {
       detail: response.status === 404
-        ? "The API route was not found (404). Deploy the latest backend version and try again."
+        ? "The requested API endpoint or resource was not found (404)."
         : `The API returned a non-JSON response (HTTP ${response.status}). Please try again later.`,
     };
   }
+}
+
+let inFlightTokenRefresh = null;
+
+function accessTokenNeedsRefresh(token) {
+  if (!token) return true;
+  const payloadSegment = token.split(".")[1];
+  if (!payloadSegment) return false;
+
+  try {
+    const base64 = payloadSegment.replace(/-/g, "+").replace(/_/g, "/");
+    const paddedBase64 = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const payload = JSON.parse(atob(paddedBase64));
+    return Number.isFinite(payload.exp) && payload.exp * 1000 <= Date.now() + 30_000;
+  } catch {
+    return false;
+  }
+}
+
+function refreshAccessToken(refreshToken) {
+  if (inFlightTokenRefresh?.refreshToken === refreshToken) {
+    return inFlightTokenRefresh.promise;
+  }
+
+  const promise = (async () => {
+    const response = await fetch(`${API_URL}/accounts/token/refresh/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh: refreshToken }),
+    });
+    const data = await readApiResponse(response);
+
+    if (!response.ok || !data?.access) {
+      return { response, accessToken: null };
+    }
+
+    // Don't let a late response from a previous session replace a newer login.
+    if (localStorage.getItem("refresh_token") !== refreshToken) {
+      return {
+        response,
+        accessToken: localStorage.getItem("access_token"),
+      };
+    }
+
+    localStorage.setItem("access_token", data.access);
+    if (data.refresh) localStorage.setItem("refresh_token", data.refresh);
+    return { response, accessToken: data.access };
+  })();
+
+  const refreshRequest = { refreshToken, promise };
+  inFlightTokenRefresh = refreshRequest;
+  const clearRefreshRequest = () => {
+    if (inFlightTokenRefresh === refreshRequest) inFlightTokenRefresh = null;
+  };
+  promise.then(clearRefreshRequest, clearRefreshRequest);
+  return promise;
+}
+
+function isTemporaryRefreshFailure(response) {
+  return response.status === 408
+    || response.status === 429
+    || response.status >= 500;
 }
 
 export async function fetchWithTokenRefresh(url, options = {}) {
@@ -49,7 +111,22 @@ export async function fetchWithTokenRefresh(url, options = {}) {
     },
   });
 
-  const response = await sendRequest(localStorage.getItem("access_token"));
+  let accessToken = localStorage.getItem("access_token");
+  const savedRefreshToken = localStorage.getItem("refresh_token");
+
+  if (savedRefreshToken && accessTokenNeedsRefresh(accessToken)) {
+    const refreshed = await refreshAccessToken(savedRefreshToken);
+    if (refreshed.accessToken) {
+      accessToken = refreshed.accessToken;
+    } else if (isTemporaryRefreshFailure(refreshed.response)) {
+      return refreshed.response;
+    } else {
+      clearAuthentication(authRedirect);
+      return refreshed.response;
+    }
+  }
+
+  const response = await sendRequest(accessToken);
   if (response.status !== 401) return response;
 
   const refreshToken = localStorage.getItem("refresh_token");
@@ -58,37 +135,18 @@ export async function fetchWithTokenRefresh(url, options = {}) {
     return response;
   }
 
-  try {
-    const refreshResponse = await fetch(`${API_URL}/accounts/token/refresh/`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh: refreshToken }),
-    });
-    const refreshed = await readApiResponse(refreshResponse);
-    if (!refreshResponse.ok || !refreshed?.access) {
-      // Temporary failures do not make the stored refresh token invalid.
-      if (
-        refreshResponse.status === 408
-        || refreshResponse.status === 429
-        || refreshResponse.status >= 500
-      ) {
-        return refreshResponse;
-      }
-      clearAuthentication(authRedirect);
-      return response;
+  const refreshed = await refreshAccessToken(refreshToken);
+  if (!refreshed.accessToken) {
+    if (isTemporaryRefreshFailure(refreshed.response)) {
+      return refreshed.response;
     }
-
-    localStorage.setItem("access_token", refreshed.access);
-    const retriedResponse = await sendRequest(refreshed.access);
-    if (retriedResponse.status === 401) {
-      clearAuthentication(authRedirect);
-    }
-    return retriedResponse;
-  } catch (error) {
-    // Preserve credentials during network failures; only a rejected refresh
-    // token should end the session.
-    throw error;
+    clearAuthentication(authRedirect);
+    return response;
   }
+
+  const retriedResponse = await sendRequest(refreshed.accessToken);
+  if (retriedResponse.status === 401) clearAuthentication(authRedirect);
+  return retriedResponse;
 }
 
 function clearAuthentication(redirectPath) {

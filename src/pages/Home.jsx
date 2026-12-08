@@ -23,6 +23,7 @@ import {
   hasAuthenticatedSession,
   readApiResponse,
 } from "../api.js";
+import { useContentProtection } from "../hooks/useContentProtection";
 
 export default function Home() {
   const [gender, setGender] = useState('male');
@@ -32,6 +33,8 @@ export default function Home() {
   const [profilesError, setProfilesError] = useState("");
   const [isAuthenticated, setIsAuthenticated] = useState(hasAuthenticatedSession);
   const navigate = useNavigate();
+
+  useContentProtection({ enabled: true });
 
   useEffect(() => {
     let active = true;
@@ -153,7 +156,7 @@ export default function Home() {
       <div className="home-hero">
         <img className="home-hero-image" src={homeBannerImage} alt="Keralakkara Matrimony home banner" />
         <div className="hero-overlay"></div>
-        <div className="hero-content-wrapper">
+        <div className="hero-content-wrapper" className={isAuthenticated ? "hero-content-wrapper authenticated" : "hero-content-wrapper"}>
           
           {!isAuthenticated && <div className="hero-form-card">
             <div className="hero-form-header">

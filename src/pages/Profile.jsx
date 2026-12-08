@@ -4,6 +4,7 @@ import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../api.js";
 import WatermarkedProfilePhoto from "../components/WatermarkedProfilePhoto";
 import DefaultAvatar from "../components/DefaultAvatar";
 import "./Profile.css";
+import { useContentProtection } from "../hooks/useContentProtection";
 
 const GENDER_FILTERS = ["All", "Men", "Women"];
 const GENDER_MAP = { Men: "Male", Women: "Female" };
@@ -25,6 +26,8 @@ export default function Profiles() {
   const [sentInterestIds, setSentInterestIds] = useState(() => new Set());
   const [shortlistedProfileIds, setShortlistedProfileIds] = useState(() => new Set());
   const [actionFeedback, setActionFeedback] = useState({ id: null, type: "", text: "" });
+
+  useContentProtection({ enabled: true });
 
   useEffect(() => {
     let active = true;

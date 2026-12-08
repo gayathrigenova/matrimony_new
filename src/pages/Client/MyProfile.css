@@ -14,12 +14,15 @@
   align-items: center;
   gap: 20px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  flex-wrap: wrap;
 }
 
 .profile-header-left {
   display: flex;
   align-items: center;
   gap: 20px;
+  flex: 1;
+  min-width: 0;
 }
 
 .profile-header-avatar {
@@ -65,7 +68,8 @@
 .profile-badges {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .badge-status {
@@ -95,7 +99,7 @@
   color: #075c35;
   font-size: 12px;
   font-weight: 600;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .contact-credit-balance strong {
@@ -115,6 +119,7 @@
   align-items: center;
   gap: 8px;
   transition: background 0.2s;
+  flex-shrink: 0;
 }
 
 .edit-profile-btn:hover {
@@ -395,6 +400,20 @@
   .profile-header-card {
     flex-direction: column;
     align-items: flex-start;
+    gap: 16px;
+  }
+  .profile-header-left {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .profile-header-info {
+    flex: 1;
+    min-width: 150px;
+  }
+  .profile-badges {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 6px;
   }
   .edit-profile-btn {
     width: 100%;
@@ -406,5 +425,62 @@
   .profile-change-arrow {
     transform: rotate(90deg);
     justify-self: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .profile-header-card {
+    padding: 18px;
+  }
+  .profile-header-avatar {
+    width: 72px;
+    height: 72px;
+    font-size: 26px;
+  }
+  .profile-header-info h1 {
+    font-size: 18px;
+  }
+  .profile-matrimony-id {
+    font-size: 12px;
+  }
+  .badge-status {
+    padding: 4px 10px;
+    font-size: 10px;
+  }
+  .contact-credit-balance {
+    padding: 4px 10px;
+    font-size: 11px;
+  }
+  .contact-credit-balance strong {
+    font-size: 13px;
+  }
+  .edit-profile-btn {
+    padding: 12px;
+    font-size: 13px;
+  }
+  .details-grid {
+    grid-template-columns: 1fr;
+  }
+  .pc-gallery-change-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 360px) {
+  .profile-header-avatar {
+    width: 64px;
+    height: 64px;
+    font-size: 22px;
+  }
+  .profile-header-info h1 {
+    font-size: 16px;
+  }
+  .badge-status {
+    padding: 3px 8px;
+    font-size: 9px;
+  }
+  .contact-credit-balance {
+    padding: 3px 8px;
+    font-size: 10px;
   }
 }

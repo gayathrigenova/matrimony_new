@@ -5,6 +5,7 @@ import PremiumProfileInfo from "../components/PremiumProfileInfo";
 import WatermarkedProfilePhoto from "../components/WatermarkedProfilePhoto";
 import DefaultAvatar from "../components/DefaultAvatar";
 import "./ProfileDetails.css";
+import { useContentProtection } from "../hooks/useContentProtection";
 
 export default function ProfileDetails() {
   const { id } = useParams();
@@ -17,6 +18,8 @@ export default function ProfileDetails() {
   const touchStartX = useRef(null);
   const loading = loadedId !== id;
   const photoFailed = photoFailureFor === id;
+
+  useContentProtection({ enabled: true });
 
   const approvedPhotos = useMemo(() => {
     if (!profile) return [];

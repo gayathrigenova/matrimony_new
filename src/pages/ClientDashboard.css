@@ -355,6 +355,8 @@
   align-items: center;
 
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 
@@ -1393,5 +1395,14 @@
 
   .dashboard-mobile-menu {
     left: 12px;
+  }
+
+  .overview-card-top {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .small-status {
+    align-self: flex-start;
   }
 }

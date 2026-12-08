@@ -325,6 +325,12 @@ class ProfileViewSerializer(serializers.ModelSerializer):
         read_only=True
     )
 
+    gender = serializers.CharField(
+        source="viewed_profile.gender",
+        read_only=True,
+        allow_null=True
+    )
+
     matrimony_id = serializers.CharField(
         source="viewed_profile.matrimony_id",
         read_only=True
@@ -348,6 +354,7 @@ class ProfileViewSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "profile_name",
+            "gender",
             "matrimony_id",
             "city",
             "district",
@@ -377,6 +384,7 @@ class InterestSerializer(serializers.ModelSerializer):
     age = serializers.SerializerMethodField()
     city = serializers.SerializerMethodField()
     profile_photo_url = serializers.SerializerMethodField()
+    gender = serializers.SerializerMethodField()
 
     class Meta:
         model = Interest
@@ -389,6 +397,7 @@ class InterestSerializer(serializers.ModelSerializer):
             "age",
             "city",
             "profile_photo_url",
+            "gender",
             "status",
             "created_at",
         ]
@@ -438,6 +447,10 @@ class InterestSerializer(serializers.ModelSerializer):
             return url
         return None
 
+    def get_gender(self, obj):
+        registration = self.get_target_registration(obj)
+        return registration.gender if registration else None
+
 
 # =========================================================
 # SHORTLIST SERIALIZER
@@ -453,6 +466,12 @@ class ShortlistSerializer(serializers.ModelSerializer):
     profile_name = serializers.CharField(
         source="profile.full_name",
         read_only=True
+    )
+
+    gender = serializers.CharField(
+        source="profile.gender",
+        read_only=True,
+        allow_null=True
     )
 
     matrimony_id = serializers.CharField(
@@ -491,6 +510,7 @@ class ShortlistSerializer(serializers.ModelSerializer):
             "id",
             "profile_id",
             "profile_name",
+            "gender",
             "matrimony_id",
             "age",
             "city",
@@ -621,6 +641,7 @@ class ConversationSerializer(serializers.ModelSerializer):
         return {
             "id": other_user.id,
             "full_name": registration.full_name if registration else other_user.full_name,
+            "gender": registration.gender if registration else None,
             "matrimony_id": registration.matrimony_id if registration else None,
             "profile_id": registration.id if registration else None,
             "photo_url": photo_url,

@@ -178,11 +178,11 @@ export default function MyProfile() {
                 <ProtectedImage
                   src={profile.profile_photo_url}
                   alt={profile.full_name}
-                  fallback={<DefaultAvatar size={64} />}
+                  fallback={<DefaultAvatar size={64} gender={profile.gender} />}
                   watermark
                 />
               ) : (
-                <DefaultAvatar size={64} />
+                <DefaultAvatar size={64} gender={profile.gender} />
               )}
             </div>
             <div className="profile-header-info">

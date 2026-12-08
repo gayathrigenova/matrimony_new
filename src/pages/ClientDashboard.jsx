@@ -540,6 +540,7 @@ export default function ClientDashboard() {
                   <PhotoBox
                     key={slot.slot_index}
                     slot={slot}
+                    gender={profile?.gender}
                     onImageClick={handleOpenPhoto}
                   />
 
@@ -731,7 +732,7 @@ export default function ClientDashboard() {
    PHOTO BOX
 ========================================================= */
 
-function PhotoBox({ slot, onImageClick }) {
+function PhotoBox({ slot, gender, onImageClick }) {
   const [failedPhotoUrl, setFailedPhotoUrl] = useState("");
   const isMain = slot.is_main;
   const photo = slot.pending_delete
@@ -744,13 +745,13 @@ function PhotoBox({ slot, onImageClick }) {
       {photo ? (
         <>
           {photoFailed ? (
-            <div className="photo-box-fallback"><DefaultAvatar size={56} /></div>
+            <div className="photo-box-fallback"><DefaultAvatar size={56} gender={gender} /></div>
           ) : slot.pending_photo_url ? (
             <ProtectedImage
               src={photo}
               alt={isMain ? "Main profile" : `Profile ${slot.slot_index}`}
               className="photo-box-image"
-              fallback={<DefaultAvatar size={56} />}
+              fallback={<DefaultAvatar size={56} gender={gender} />}
               watermark
             />
           ) : (
@@ -768,7 +769,7 @@ function PhotoBox({ slot, onImageClick }) {
         </>
       ) : (
         <div className="photo-placeholder">
-          <DefaultAvatar size={48} />
+          <DefaultAvatar size={48} gender={gender} />
           <p>{isMain ? "Main Photo" : `Photo ${slot.slot_index}`}</p>
           <small>Manage in Edit Profile</small>
         </div>

@@ -262,6 +262,7 @@ export default function Home() {
                 <FeaturedProfilePhoto
                   url={profile.blurred_photo_url}
                   name={profile.full_name}
+                  gender={profile.gender}
                   isAuthenticated={isAuthenticated}
                 />
                 <div className="profile-info">
@@ -387,7 +388,7 @@ export default function Home() {
   );
 }
 
-function FeaturedProfilePhoto({ url, name, isAuthenticated }) {
+function FeaturedProfilePhoto({ url, name, gender, isAuthenticated }) {
   const [failedUrl, setFailedUrl] = useState("");
   const photoUrl = url && isAuthenticated
     ? `${url}${url.includes("?") ? "&" : "?"}unblurred=1`
@@ -398,6 +399,7 @@ function FeaturedProfilePhoto({ url, name, isAuthenticated }) {
       <DefaultAvatar
         className="profile-img profile-img-placeholder"
         size={96}
+        gender={gender}
       />
     );
   }
@@ -413,6 +415,7 @@ function FeaturedProfilePhoto({ url, name, isAuthenticated }) {
             <DefaultAvatar
               className="profile-img profile-img-placeholder"
               size={96}
+              gender={gender}
             />
           )}
           watermark

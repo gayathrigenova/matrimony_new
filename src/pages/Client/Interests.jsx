@@ -2,7 +2,7 @@ import { API_URL, fetchWithTokenRefresh } from "../../api.js";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
-import WatermarkedProfilePhoto from "../../components/WatermarkedProfilePhoto";
+import ProfileImage from "../../components/ProfileImage";
 import "./Interests.css";
 
 
@@ -331,18 +331,11 @@ export default function Interests() {
 
                   <div className="interest-avatar">
 
-                    {item.profile_photo_url ? (
-                      <WatermarkedProfilePhoto>
-                        <img
-                          src={item.profile_photo_url}
-                          alt={item.profile_name || "Member"}
-                        />
-                      </WatermarkedProfilePhoto>
-                    ) : (
-                      item.profile_name
-                        ?.charAt(0)
-                        ?.toUpperCase() || "U"
-                    )}
+                    <ProfileImage
+                      url={item.profile_photo_url}
+                      gender={item.gender}
+                      alt={item.profile_name || "Member"}
+                    />
 
                   </div>
 

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import ProtectedImage from "../../components/ProtectedImage";
 import ProtectedFileLink from "../../components/ProtectedFileLink";
+import DefaultAvatar from "../../components/DefaultAvatar";
 
 const CHANGE_FIELD_LABELS = {
   full_name: "Full Name",
@@ -771,7 +772,12 @@ export default function RegistrationReview() {
 
       {data.profile_photo?.includes("/pending-files/profile-photo/") && (
         <Section title="Profile Photo Awaiting Approval">
-          <ProtectedImage src={data.profile_photo} alt="Pending profile photo" style={{ maxWidth: 260, borderRadius: 8 }} />
+          <ProtectedImage
+            src={data.profile_photo}
+            alt="Pending profile photo"
+            fallback={<DefaultAvatar gender={data.gender} size={96} />}
+            style={{ maxWidth: 260, borderRadius: 8 }}
+          />
         </Section>
       )}
 
@@ -780,7 +786,12 @@ export default function RegistrationReview() {
           <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
             {registration.pending_photos.map((photo) => (
               <figure key={photo.slot_index} style={{ margin: 0, width: 180 }}>
-                <ProtectedImage src={photo.url} alt={`Pending photo ${photo.slot_index}`} style={{ width: "100%", borderRadius: 8 }} />
+                <ProtectedImage
+                  src={photo.url}
+                  alt={`Pending photo ${photo.slot_index}`}
+                  fallback={<DefaultAvatar gender={data.gender} size={96} />}
+                  style={{ width: "100%", borderRadius: 8 }}
+                />
                 <figcaption>Photo {photo.slot_index} · Pending review</figcaption>
               </figure>
             ))}

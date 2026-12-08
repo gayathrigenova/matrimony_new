@@ -98,7 +98,7 @@ function AppLayout() {
           <Route path="/reset-password/:uid/:token" element={<ResetPassword />} />
 
           {/* =========================
-              ADMIN
+              ADMIN 
           ========================= */}
 
           <Route path="/admin0005/login" element={<AdminLogin />} />

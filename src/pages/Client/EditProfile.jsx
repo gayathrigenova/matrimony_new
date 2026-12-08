@@ -263,7 +263,7 @@ export default function EditProfile() {
               {review.identityDocument && <p>Identity document saved: <ProtectedFileLink href={review.identityDocument}>View document</ProtectedFileLink></p>}
               {review.additionalDocument && <p>Additional document saved: <ProtectedFileLink href={review.additionalDocument}>View document</ProtectedFileLink></p>}
             </div>
-            <PhotoManagement />
+            <PhotoManagement gender={formData.gender} />
           </div>
           {/* PERSONAL INFORMATION */}
           <div className="edit-form-card">

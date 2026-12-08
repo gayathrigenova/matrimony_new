@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../api.js";
 import PremiumProfileInfo from "../components/PremiumProfileInfo";
 import WatermarkedProfilePhoto from "../components/WatermarkedProfilePhoto";
+import DefaultAvatar from "../components/DefaultAvatar";
 import "./ProfileDetails.css";
 
 export default function ProfileDetails() {
@@ -198,9 +199,7 @@ export default function ProfileDetails() {
               </button>
             )
           ) : (
-            <div className="public-profile-image-fallback" aria-label="No profile photo">
-              {profile.full_name?.charAt(0)?.toUpperCase() || "?"}
-            </div>
+            <DefaultAvatar className="public-profile-image-fallback" gender={profile.gender} size={140} />
           )}
         </div>
         <div className="public-profile-info">

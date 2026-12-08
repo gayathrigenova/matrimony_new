@@ -157,7 +157,7 @@ export default function ProfileDetails() {
                   />
                 </WatermarkedProfilePhoto>
               ) : (
-                <DefaultAvatar size={80} />
+                <DefaultAvatar size={80} gender={profile.gender} />
               )}
             </div>
             <div className="details-header-info">

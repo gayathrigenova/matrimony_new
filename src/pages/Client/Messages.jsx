@@ -2,7 +2,7 @@ import { API_URL, fetchWithTokenRefresh } from "../../api.js";
 import React, { useEffect, useState, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
-import WatermarkedProfilePhoto from "../../components/WatermarkedProfilePhoto";
+import ProfileImage from "../../components/ProfileImage";
 import "./Messages.css";
 
 
@@ -132,16 +132,12 @@ export default function Messages() {
                     onClick={() => setSelectedConvId(conv.id)}
                   >
                     <div className="conv-avatar">
-                      {conv.other_participant?.photo_url ? (
-                        <WatermarkedProfilePhoto>
-                          <img
-                            src={conv.other_participant.photo_url}
-                            alt={conv.other_participant.full_name}
-                          />
-                        </WatermarkedProfilePhoto>
-                      ) : (
-                        conv.other_participant?.full_name?.charAt(0)?.toUpperCase() || "U"
-                      )}
+                      <ProfileImage
+                        url={conv.other_participant?.photo_url}
+                        gender={conv.other_participant?.gender}
+                        alt={conv.other_participant?.full_name || "Member"}
+                        size={48}
+                      />
                     </div>
                     <div className="conv-info">
                       <div className="conv-top-line">
@@ -175,16 +171,12 @@ export default function Messages() {
             <div className="chat-window">
               <div className="chat-header">
                 <div className="conv-avatar">
-                  {activeConv.other_participant?.photo_url ? (
-                    <WatermarkedProfilePhoto>
-                      <img
-                        src={activeConv.other_participant.photo_url}
-                        alt={activeConv.other_participant.full_name}
-                      />
-                    </WatermarkedProfilePhoto>
-                  ) : (
-                    activeConv.other_participant?.full_name?.charAt(0)?.toUpperCase() || "U"
-                  )}
+                  <ProfileImage
+                    url={activeConv.other_participant?.photo_url}
+                    gender={activeConv.other_participant?.gender}
+                    alt={activeConv.other_participant?.full_name || "Member"}
+                    size={48}
+                  />
                 </div>
                 <div>
                   <h3>{activeConv.other_participant?.full_name}</h3>

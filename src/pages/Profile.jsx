@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../api.js";
 import WatermarkedProfilePhoto from "../components/WatermarkedProfilePhoto";
+import DefaultAvatar from "../components/DefaultAvatar";
 import "./Profile.css";
 
 const GENDER_FILTERS = ["All", "Men", "Women"];
@@ -144,7 +145,7 @@ export default function Profiles() {
       <div className="profiles-grid">
         {profiles.map((profile) => (
           <article className="profile-card" key={profile.id}>
-            <ProfilePhoto url={profile.profile_photo_url} name={profile.full_name} />
+            <ProfilePhoto url={profile.profile_photo_url} name={profile.full_name} gender={profile.gender} />
             <div className="profile-content">
               <h3>{profile.full_name || "Profile"}</h3>
               <span className="profile-id">{profile.matrimony_id || "Verified profile"}</span>
@@ -192,10 +193,10 @@ export default function Profiles() {
   );
 }
 
-function ProfilePhoto({ url, name }) {
+function ProfilePhoto({ url, name, gender }) {
   const [failed, setFailed] = useState(false);
   if (!url || failed) {
-    return <div className="profile-image profile-image-placeholder" aria-label="No profile photo">{name?.charAt(0)?.toUpperCase() || "?"}</div>;
+    return <DefaultAvatar className="profile-image profile-image-placeholder" gender={gender} size={120} />;
   }
   return (
     <WatermarkedProfilePhoto className="watermarked-profile-photo--profile-card">

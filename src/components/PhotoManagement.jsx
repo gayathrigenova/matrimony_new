@@ -2,7 +2,8 @@ import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../api.js";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ProtectedImage from "./ProtectedImage";
-import WatermarkedProfilePhoto from "./WatermarkedProfilePhoto";
+import DefaultAvatar from "./DefaultAvatar";
+import ProfileImage from "./ProfileImage";
 import "./PhotoManagement.css";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
@@ -11,7 +12,7 @@ function errorMessage(data, statusCode) {
   return data?.detail || data?.message || `Request failed (HTTP ${statusCode}).`;
 }
 
-export default function PhotoManagement() {
+export default function PhotoManagement({ gender }) {
   const navigate = useNavigate();
   const [photoSlots, setPhotoSlots] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -224,26 +225,36 @@ export default function PhotoManagement() {
                         {slot.pending_photo_url && slot.photo_url ? (
                           <div className="photo-change-preview">
                             <div className="photo-preview-side">
-                              <WatermarkedProfilePhoto>
-                                <img src={slot.photo_url} alt={`Current photo in slot ${slot.slot_index}`} />
-                              </WatermarkedProfilePhoto>
+                              <ProfileImage
+                                url={slot.photo_url}
+                                gender={gender}
+                                alt={`Current photo in slot ${slot.slot_index}`}
+                              />
                               <span>Current</span>
                             </div>
                             <div className="photo-preview-side proposed">
                               <ProtectedImage
                                 src={slot.pending_photo_url}
                                 alt={`Proposed photo for slot ${slot.slot_index}`}
+                                fallback={<DefaultAvatar size={64} gender={gender} />}
                                 watermark
                               />
                               <span>{slot.status === "REJECTED" ? "Rejected" : "Proposed"}</span>
                             </div>
                           </div>
                         ) : slot.pending_photo_url ? (
-                          <ProtectedImage src={slot.pending_photo_url} alt={`Slot ${slot.slot_index}`} watermark />
+                          <ProtectedImage
+                            src={slot.pending_photo_url}
+                            alt={`Slot ${slot.slot_index}`}
+                            fallback={<DefaultAvatar size={64} gender={gender} />}
+                            watermark
+                          />
                         ) : (
-                          <WatermarkedProfilePhoto>
-                            <img src={displayPhoto} alt={`Slot ${slot.slot_index}`} />
-                          </WatermarkedProfilePhoto>
+                          <ProfileImage
+                            url={displayPhoto}
+                            gender={gender}
+                            alt={`Slot ${slot.slot_index}`}
+                          />
                         )}
                         {(slot.pending_delete || (
                           slot.status === "PENDING" && slot.pending_photo_url

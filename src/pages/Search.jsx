@@ -6,6 +6,7 @@ import indianLocationData from '../../registrations/data/indian_locations.json';
 import { API_URL, fetchWithTokenRefresh, hasAuthenticatedSession, readApiResponse } from '../api.js';
 import commonPageBanner from '../assets/commonpage.png';
 import WatermarkedProfilePhoto from '../components/WatermarkedProfilePhoto';
+import DefaultAvatar from '../components/DefaultAvatar';
 import './Search.css';
 
 export default function Search() {
@@ -273,9 +274,7 @@ function GuestPhoto({ profile }) {
   const [failed, setFailed] = useState(false);
   if (!profile.blurred_photo_url || failed) {
     return (
-      <div className="search-result-photo-placeholder guest-photo-placeholder" aria-label="Profile photo">
-        {profile.full_name?.charAt(0)?.toUpperCase() || '?'}
-      </div>
+      <DefaultAvatar className="search-result-photo-placeholder guest-photo-placeholder" gender={profile.gender} size={80} />
     );
   }
   return (
@@ -294,9 +293,7 @@ function SearchResultPhoto({ profile }) {
   const [failed, setFailed] = useState(false);
   if (!profile.profile_photo_url || failed) {
     return (
-      <div className="search-result-photo-placeholder" aria-label="No profile photo">
-        {profile.full_name?.charAt(0)?.toUpperCase() || '?'}
-      </div>
+      <DefaultAvatar className="search-result-photo-placeholder" gender={profile.gender} size={80} />
     );
   }
   return (

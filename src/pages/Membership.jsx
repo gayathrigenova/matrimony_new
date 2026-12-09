@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../api.js";
 import './Membership.css';
@@ -29,8 +29,36 @@ export default function Membership() {
   const [purchaseState, setPurchaseState] = useState({ type: "", message: "" });
   const [purchasing, setPurchasing] = useState(false);
   const [purchasingPlan, setPurchasingPlan] = useState("");
+  const [contactsRemaining, setContactsRemaining] = useState(null);
 
-  const handlePlanPurchase = async (planKey, description, contacts) => {
+  useEffect(() => {
+    const token = localStorage.getItem("access_token");
+    if (!token) return undefined;
+    let role;
+    try {
+      role = JSON.parse(localStorage.getItem("user") || "null")?.role;
+    } catch {
+      return undefined;
+    }
+    if (role !== "CLIENT") return undefined;
+
+    let active = true;
+    fetchWithTokenRefresh(`${API_URL}/memberships/contact-credits/`)
+      .then(async (response) => {
+        if (!response.ok) return;
+        const data = await readApiResponse(response);
+        if (active && typeof data?.contacts_remaining === "number") {
+          setContactsRemaining(data.contacts_remaining);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handlePlanPurchase = async (planKey, description) => {
     if (!localStorage.getItem("access_token")) {
       navigate("/login", { state: { returnTo: "/membership" } });
       return;
@@ -59,9 +87,11 @@ export default function Membership() {
         key: order.key_id,
         amount: order.amount,
         currency: order.currency,
-        name: "Matrimony",
+        name: "Keralakkara Matrimony",
         description,
         order_id: order.order_id,
+        prefill: order.prefill || undefined,
+        theme: { color: "#00ab5b" },
         handler: async (payment) => {
           try {
             const verifyResponse = await fetchWithTokenRefresh(
@@ -75,6 +105,9 @@ export default function Membership() {
             const result = await readApiResponse(verifyResponse);
             if (!verifyResponse.ok) {
               throw new Error(result.detail || "Payment could not be confirmed.");
+            }
+            if (typeof result.contacts_remaining === "number") {
+              setContactsRemaining(result.contacts_remaining);
             }
             setPurchaseState({
               type: "success",
@@ -114,8 +147,8 @@ export default function Membership() {
     }
   };
 
-  const handleGoldPurchase = () => handlePlanPurchase("gold", "Gold Plan — 20 contact credits", 20);
-  const handleDiamondPurchase = () => handlePlanPurchase("diamond", "Diamond Plan — 50 contact credits", 50);
+  const handleGoldPurchase = () => handlePlanPurchase("gold", "Gold Plan — 20 contact credits");
+  const handleDiamondPurchase = () => handlePlanPurchase("diamond", "Diamond Plan — 50 contact credits");
 
   return (
     <>
@@ -132,6 +165,11 @@ export default function Membership() {
       <div className="mem-plans-section">
         <h2>Upgrade Your Membership Plan</h2>
         <p className="mem-sub">Unlock direct contact numbers, unlimited messaging, and priority listing.</p>
+        {contactsRemaining !== null ? (
+          <p className="mem-credits-pill" role="status">
+            Current Balance: <strong>{contactsRemaining}</strong> Contact{contactsRemaining === 1 ? "" : "s"} Remaining
+          </p>
+        ) : null}
         {purchaseState.message ? (
           <p className={`mem-purchase-message ${purchaseState.type}`} role={purchaseState.type === "error" ? "alert" : "status"}>
             {purchaseState.message}
@@ -156,7 +194,7 @@ export default function Membership() {
                   : plan.name === "Diamond Plan" ? handleDiamondPurchase
                   : undefined
                 }
-                disabled={plan.name === "Free Plan" || (purchasing && purchasingPlan !== (plan.name === "Gold Plan" ? "gold" : "diamond"))}
+                disabled={plan.name === "Free Plan" || purchasing}
               >
                 {purchasing && purchasingPlan === "gold" && plan.name === "Gold Plan" ? "Starting checkout…"
                   : purchasing && purchasingPlan === "diamond" && plan.name === "Diamond Plan" ? "Starting checkout…"

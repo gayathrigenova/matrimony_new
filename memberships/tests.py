@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import json
 import os
 from datetime import date
 from unittest.mock import patch
@@ -128,3 +129,105 @@ class MembershipContactCreditTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_402_PAYMENT_REQUIRED)
         self.assertEqual(ContactUnlock.objects.count(), 0)
+
+    def test_order_creation_returns_razorpay_order_and_prefill(self):
+        with patch.dict(os.environ, {
+            "RAZORPAY_KEY_ID": "rzp_test_unit_key",
+            "RAZORPAY_KEY_SECRET": "unit-secret",
+        }), patch(
+            "memberships.views._razorpay_request",
+            return_value={
+                "id": "order_unit_diamond",
+                "amount": 299900,
+                "currency": "INR",
+            },
+        ) as mock_request:
+            response = self.client.post(
+                reverse("razorpay-order-create"),
+                {"plan": "diamond"},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["key_id"], "rzp_test_unit_key")
+        self.assertEqual(response.data["order_id"], "order_unit_diamond")
+        self.assertEqual(response.data["amount"], 299900)
+        self.assertEqual(response.data["contacts"], 50)
+        self.assertEqual(response.data["prefill"]["email"], "member@example.com")
+        self.assertEqual(response.data["prefill"]["name"], "Contact Credit Member")
+        mock_request.assert_called_once()
+        self.assertTrue(
+            RazorpayOrder.objects.filter(
+                user=self.member,
+                provider_order_id="order_unit_diamond",
+                amount=299900,
+            ).exists()
+        )
+
+    def test_order_creation_returns_503_when_credentials_missing(self):
+        with patch.dict(os.environ, {
+            "RAZORPAY_KEY_ID": "",
+            "RAZORPAY_KEY_SECRET": "",
+        }):
+            response = self.client.post(
+                reverse("razorpay-order-create"),
+                {"plan": "gold"},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    def test_webhook_records_captured_payment_and_rejects_invalid_signature(self):
+        order = RazorpayOrder.objects.create(
+            user=self.member,
+            provider_order_id="order_webhook_test",
+            amount=149900,
+        )
+        webhook_secret = "webhook-test-secret"
+        payload = json.dumps({
+            "event": "payment.captured",
+            "payload": {
+                "payment": {
+                    "entity": {
+                        "id": "pay_webhook_test",
+                        "order_id": order.provider_order_id,
+                        "amount": 149900,
+                        "currency": "INR",
+                        "status": "captured",
+                    }
+                }
+            },
+        }).encode()
+        signature = hmac.new(
+            webhook_secret.encode(),
+            payload,
+            hashlib.sha256,
+        ).hexdigest()
+
+        self.client.force_authenticate(user=None)
+        with patch.dict(os.environ, {"RAZORPAY_WEBHOOK_SECRET": webhook_secret}):
+            bad_response = self.client.post(
+                reverse("razorpay-webhook"),
+                data=payload,
+                content_type="application/json",
+                HTTP_X_RAZORPAY_SIGNATURE="0" * 64,
+            )
+            good_response = self.client.post(
+                reverse("razorpay-webhook"),
+                data=payload,
+                content_type="application/json",
+                HTTP_X_RAZORPAY_SIGNATURE=signature,
+            )
+            duplicate_response = self.client.post(
+                reverse("razorpay-webhook"),
+                data=payload,
+                content_type="application/json",
+                HTTP_X_RAZORPAY_SIGNATURE=signature,
+            )
+
+        self.assertEqual(bad_response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(good_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(duplicate_response.status_code, status.HTTP_200_OK)
+        balance = ContactCreditBalance.objects.get(user=self.member)
+        self.assertEqual(balance.remaining_contacts, 20)
+        self.assertEqual(balance.total_contacts_purchased, 20)

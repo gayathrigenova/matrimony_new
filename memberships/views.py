@@ -8,6 +8,7 @@ import uuid
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from django.conf import settings as django_settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
@@ -57,8 +58,8 @@ class RazorpayVerificationSerializer(serializers.Serializer):
 
 
 def _razorpay_credentials():
-    key_id = os.getenv("RAZORPAY_KEY_ID", "").strip()
-    key_secret = os.getenv("RAZORPAY_KEY_SECRET", "").strip()
+    key_id = (os.getenv("RAZORPAY_KEY_ID") or getattr(django_settings, "RAZORPAY_KEY_ID", "")).strip()
+    key_secret = (os.getenv("RAZORPAY_KEY_SECRET") or getattr(django_settings, "RAZORPAY_KEY_SECRET", "")).strip()
     if not key_id or not key_secret:
         raise PaymentServiceUnavailable()
     return key_id, key_secret
@@ -206,6 +207,19 @@ class RazorpayOrderCreateView(ClientMembershipView):
             amount=plan["amount"],
             currency="INR",
         )
+        registration = (
+            Registration.objects.filter(user=request.user)
+            .order_by("-created_at")
+            .first()
+        )
+        prefill = {"email": request.user.email or ""}
+        if registration:
+            prefill["name"] = registration.full_name or ""
+            raw_phone = (registration.phone or "").strip()
+            if raw_phone:
+                country_code = (registration.country_code or "+91").strip()
+                prefill["contact"] = raw_phone if raw_phone.startswith("+") else f"{country_code}{raw_phone}"
+
         return Response({
             "key_id": key_id,
             "order_id": provider_order_id,
@@ -213,6 +227,7 @@ class RazorpayOrderCreateView(ClientMembershipView):
             "currency": "INR",
             "plan": plan_key,
             "contacts": plan["contacts"],
+            "prefill": prefill,
         }, status=status.HTTP_201_CREATED)
 
 
@@ -274,7 +289,10 @@ class RazorpayWebhookView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
-        webhook_secret = os.getenv("RAZORPAY_WEBHOOK_SECRET", "").strip()
+        webhook_secret = (
+            os.getenv("RAZORPAY_WEBHOOK_SECRET")
+            or getattr(django_settings, "RAZORPAY_WEBHOOK_SECRET", "")
+        ).strip()
         if not webhook_secret:
             raise PaymentServiceUnavailable()
 

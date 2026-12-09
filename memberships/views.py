@@ -61,8 +61,27 @@ def _razorpay_credentials():
     key_id = (os.getenv("RAZORPAY_KEY_ID") or getattr(django_settings, "RAZORPAY_KEY_ID", "")).strip()
     key_secret = (os.getenv("RAZORPAY_KEY_SECRET") or getattr(django_settings, "RAZORPAY_KEY_SECRET", "")).strip()
     if not key_id or not key_secret:
+        logger.error(
+            "Razorpay credentials missing: key_id=%s, key_secret=%s.",
+            "set" if key_id else "missing",
+            "set" if key_secret else "missing",
+        )
         raise PaymentServiceUnavailable()
     return key_id, key_secret
+
+
+def _razorpay_error_summary(error):
+    try:
+        raw_body = error.read().decode("utf-8", errors="replace")
+        parsed = json.loads(raw_body)
+        err = parsed.get("error") if isinstance(parsed, dict) else None
+        if isinstance(err, dict):
+            code = err.get("code") or "unknown"
+            desc = err.get("description") or "no description"
+            return f"{code}: {desc}"
+    except Exception:
+        pass
+    return "no details"
 
 
 def _razorpay_request(method, path, payload=None):
@@ -75,6 +94,8 @@ def _razorpay_request(method, path, payload=None):
         headers={
             "Authorization": f"Basic {credentials}",
             "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "KeralakkaraMatrimony/1.0",
         },
         method=method,
     )
@@ -82,10 +103,16 @@ def _razorpay_request(method, path, payload=None):
         with urlopen(request, timeout=15) as response:
             data = json.loads(response.read())
     except HTTPError as error:
-        logger.warning("Razorpay request failed with HTTP %s.", error.code)
+        logger.error(
+            "Razorpay %s %s failed with HTTP %s (%s).",
+            method,
+            path,
+            error.code,
+            _razorpay_error_summary(error),
+        )
         raise PaymentServiceUnavailable() from None
     except (URLError, TimeoutError, OSError, json.JSONDecodeError) as error:
-        logger.warning("Razorpay request failed: %s.", type(error).__name__)
+        logger.error("Razorpay %s %s failed: %s.", method, path, type(error).__name__)
         raise PaymentServiceUnavailable() from None
 
     if not isinstance(data, dict):

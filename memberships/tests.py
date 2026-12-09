@@ -1,9 +1,11 @@
 import hashlib
 import hmac
+import io
 import json
 import os
 from datetime import date
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -176,6 +178,32 @@ class MembershipContactCreditTests(APITestCase):
             )
 
         self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    def test_order_creation_logs_razorpay_error_and_returns_503_on_http_error(self):
+        http_error = HTTPError(
+            url="https://api.razorpay.com/v1/orders",
+            code=401,
+            msg="Unauthorized",
+            hdrs=None,
+            fp=io.BytesIO(
+                b'{"error":{"code":"BAD_REQUEST_ERROR","description":"Authentication failed"}}'
+            ),
+        )
+        with patch.dict(os.environ, {
+            "RAZORPAY_KEY_ID": "rzp_test_unit_key",
+            "RAZORPAY_KEY_SECRET": "expired-secret",
+        }), patch(
+            "memberships.views.urlopen",
+            side_effect=http_error,
+        ), self.assertLogs("memberships.views", level="ERROR") as logs:
+            response = self.client.post(
+                reverse("razorpay-order-create"),
+                {"plan": "gold"},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.assertTrue(any("Authentication failed" in msg for msg in logs.output))
 
     def test_webhook_records_captured_payment_and_rejects_invalid_signature(self):
         order = RazorpayOrder.objects.create(

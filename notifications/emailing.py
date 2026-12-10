@@ -139,7 +139,7 @@ def notify_registration_completed(registration):
 def notify_admin_new_registration(registration):
     recipient = os.getenv("ADMIN_NOTIFICATION_EMAIL", "").strip()
     dashboard_url = settings.FRONTEND_URL
-    link = f"{dashboard_url}/admin/view/{registration.pk}" if dashboard_url else ""
+    link = f"{dashboard_url}/admin0005/view/{registration.pk}" if dashboard_url else ""
     body = (
         f"New registration ready for admin review.\n"
         f"Name: {registration.full_name}\n"
@@ -155,7 +155,7 @@ def notify_admin_new_registration(registration):
 def notify_admin_profile_change(registration, changed_fields=None):
     recipient = os.getenv("ADMIN_NOTIFICATION_EMAIL", "").strip()
     dashboard_url = settings.FRONTEND_URL
-    link = f"{dashboard_url}/admin/view/{registration.pk}" if dashboard_url else ""
+    link = f"{dashboard_url}/admin0005/view/{registration.pk}" if dashboard_url else ""
     if changed_fields is None:
         change = registration.profile_changes.filter(
             status="PENDING_REVIEW"

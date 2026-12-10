@@ -15,7 +15,8 @@ from django.contrib.auth.hashers import check_password, make_password
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.db.models import Prefetch, Q
+from django.db.models import Case, IntegerField, Max, Prefetch, Q, Value, When
+from django.db.models.functions import Coalesce
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
@@ -1272,11 +1273,33 @@ class PublishedRegistrationListView(generics.ListAPIView):
     permission_classes = [IsClientUser]
 
     def get_queryset(self):
-
+        now = timezone.now()
         queryset = Registration.objects.filter(
             status=Registration.Status.PUBLISHED,
             user__is_active=True,
-        ).order_by("-published_at")
+        ).annotate(
+            membership_priority=Coalesce(
+                Max(
+                    Case(
+                        When(
+                            user__memberships__status="ACTIVE",
+                            user__memberships__expires_at__gt=now,
+                            user__memberships__top_priority_placement=True,
+                            then=Value(2),
+                        ),
+                        When(
+                            user__memberships__status="ACTIVE",
+                            user__memberships__expires_at__gt=now,
+                            user__memberships__priority_search=True,
+                            then=Value(1),
+                        ),
+                        default=Value(0),
+                        output_field=IntegerField(),
+                    )
+                ),
+                Value(0),
+            )
+        ).order_by("-membership_priority", "-published_at")
 
         params = self.request.query_params
 
@@ -3059,6 +3082,19 @@ class SendMessageView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, pk):
+        from memberships.services import user_has_feature
+
+        if (
+            getattr(request.user, "role", None) == "CLIENT"
+            and not user_has_feature(request.user, "unlimited_messaging")
+        ):
+            return Response(
+                {
+                    "detail": "An active Gold or Diamond membership is required for unlimited messaging.",
+                    "membership_url": "/membership",
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         content = request.data.get(
             "content",
@@ -3139,6 +3175,19 @@ class StartConversationView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        from memberships.services import user_has_feature
+
+        if (
+            getattr(request.user, "role", None) == "CLIENT"
+            and not user_has_feature(request.user, "unlimited_messaging")
+        ):
+            return Response(
+                {
+                    "detail": "An active Gold or Diamond membership is required for unlimited messaging.",
+                    "membership_url": "/membership",
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         target_profile_id = request.data.get(
             "profile_id"

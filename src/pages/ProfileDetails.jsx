@@ -209,12 +209,19 @@ export default function ProfileDetails() {
           {profile.matrimony_id ? (
             <span className="public-profile-id">{profile.matrimony_id}</span>
           ) : null}
-          <h1>{profile.full_name || "Profile"}</h1>
+          <h1>
+            {profile.full_name || "Profile"}
+            {profile.has_premium_badge ? (
+              <span className="public-profile-id" style={{ marginLeft: "10px", background: "#fef3c7", color: "#92400e" }}>
+                ★ Premium Member
+              </span>
+            ) : null}
+          </h1>
           <ProfileDetailGrid details={summaryDetails} />
         </div>
       </div>
       <div className="public-profile-sections">
-        <PremiumProfileInfo profileId={profile.id} />
+        <PremiumProfileInfo profileId={profile.id} profile={profile} />
         {educationDetails.some(([, value]) => hasProfileValue(value)) ? (
           <ProfileSection title="Education & Career" details={educationDetails} />
         ) : null}

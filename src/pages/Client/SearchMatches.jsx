@@ -276,7 +276,10 @@ export default function SearchMatches() {
         ) : hasSearched ? (
           <div className="matches-grid">
             {profiles.map((profile) => (
-              <div key={profile.id} className="profile-card">
+              <div
+                key={profile.id}
+                className={`profile-card${profile.is_highlighted ? " profile-card--highlighted" : ""}`}
+              >
                 <div className="profile-card-top">
                   <div className="profile-card-image">
                     <ProfileImage
@@ -286,7 +289,12 @@ export default function SearchMatches() {
                     />
                   </div>
                   <div className="profile-card-main-info">
-                    <h3 className="profile-card-name">{profile.full_name}</h3>
+                    <h3 className="profile-card-name">
+                      {profile.full_name}
+                      {profile.has_premium_badge ? (
+                        <span className="profile-premium-badge">★ Premium</span>
+                      ) : null}
+                    </h3>
                     <div className="profile-card-id">
                       ID: {profile.matrimony_id || "WN-N/A"}
                     </div>

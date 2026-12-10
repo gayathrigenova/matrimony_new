@@ -67,15 +67,15 @@ urlpatterns = [
     # Health check
     path("health/", health_check, name="health-check"),
 
-    # React admin routes must precede Django's /admin/ mount.
+    # React admin routes must precede Django's /admin0005/ mount.
     re_path(
-        r"^admin/(?:login|dashboard|faqs|reports|view/\d+)/?$",
+        r"^admin0005/(?:login|dashboard|faqs|reports|view/\d+)/?$",
         frontend,
         name="admin-frontend",
     ),
 
     # Django admin
-    path("admin/", admin.site.urls),
+    path("admin0005/", admin.site.urls),
 
     # Registration API
     path("api/registrations/", include("registrations.urls")),

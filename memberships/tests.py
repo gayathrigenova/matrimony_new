@@ -3,18 +3,25 @@ import hmac
 import io
 import json
 import os
-from datetime import date
+import shutil
+import tempfile
+from datetime import date, timedelta
 from unittest.mock import patch
 from urllib.error import HTTPError
 
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
+from PIL import Image
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from registrations.models import Registration
 
-from .models import ContactCreditBalance, ContactUnlock, RazorpayOrder
+from .models import ContactCreditBalance, ContactUnlock, Membership, RazorpayOrder
+from .services import add_months
 
 
 User = get_user_model()
@@ -204,6 +211,378 @@ class MembershipContactCreditTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
         self.assertTrue(any("Authentication failed" in msg for msg in logs.output))
+
+
+class MembershipActivationAndBenefitsTests(APITestCase):
+    def setUp(self):
+        self.media_dir = tempfile.mkdtemp()
+        self.media_override = override_settings(MEDIA_ROOT=self.media_dir)
+        self.media_override.enable()
+        self.addCleanup(self.media_override.disable)
+        self.addCleanup(shutil.rmtree, self.media_dir, True)
+
+        self.member = User.objects.create_user(
+            email="goldmember@example.com",
+            password="test-password",
+        )
+        self.member_reg = Registration.objects.create(
+            user=self.member,
+            full_name="Active Member",
+            gender="Male",
+            date_of_birth=date(1996, 5, 10),
+            status=Registration.Status.PUBLISHED,
+            published_at=timezone.now() - timedelta(days=2),
+        )
+
+        self.target_owner = User.objects.create_user(
+            email="target@example.com",
+            password="test-password",
+        )
+        self.target_profile = Registration.objects.create(
+            user=self.target_owner,
+            full_name="Target Profile",
+            gender="Female",
+            date_of_birth=date(1998, 4, 20),
+            status=Registration.Status.PUBLISHED,
+            phone="9876543211",
+            horoscope_file=self._make_jpeg_upload("horoscope.jpg"),
+            published_at=timezone.now() - timedelta(days=1),
+        )
+        self.client.force_authenticate(self.member)
+
+    def _make_jpeg_upload(self, filename):
+        buf = io.BytesIO()
+        Image.new("RGB", (20, 20), color=(255, 0, 0)).save(buf, format="JPEG")
+        return SimpleUploadedFile(filename, buf.getvalue(), content_type="image/jpeg")
+
+    def _verify_payment(self, user, plan, amount, order_id, payment_id, secret="test-secret"):
+        order = RazorpayOrder.objects.create(
+            user=user,
+            provider_order_id=order_id,
+            plan=plan,
+            amount=amount,
+        )
+        signature = hmac.new(
+            secret.encode(),
+            f"{order.provider_order_id}|{payment_id}".encode(),
+            hashlib.sha256,
+        ).hexdigest()
+        captured_payment = {
+            "id": payment_id,
+            "order_id": order.provider_order_id,
+            "amount": amount,
+            "currency": "INR",
+            "status": "captured",
+        }
+        with patch.dict(os.environ, {
+            "RAZORPAY_KEY_ID": "rzp_test_key",
+            "RAZORPAY_KEY_SECRET": secret,
+        }), patch(
+            "memberships.views._razorpay_request",
+            return_value=captured_payment,
+        ):
+            response = self.client.post(
+                reverse("razorpay-payment-verify"),
+                {
+                    "razorpay_order_id": order.provider_order_id,
+                    "razorpay_payment_id": payment_id,
+                    "razorpay_signature": signature,
+                },
+                format="json",
+            )
+        return order, response
+
+    def test_gold_plan_activates_all_gold_benefits_and_3_month_expiry(self):
+        order, response = self._verify_payment(
+            self.member,
+            "gold",
+            149900,
+            "order_gold_1",
+            "pay_gold_1",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        membership = Membership.objects.get(user=self.member, order=order)
+        self.assertEqual(membership.plan, Membership.Plan.GOLD)
+        self.assertEqual(membership.status, Membership.Status.ACTIVE)
+        self.assertEqual(membership.payment_id, "pay_gold_1")
+        self.assertEqual(membership.contact_limit, 20)
+        self.assertEqual(membership.contacts_used, 0)
+        self.assertTrue(membership.unlimited_messaging)
+        self.assertTrue(membership.highlight_profile)
+        self.assertTrue(membership.priority_search)
+        self.assertTrue(membership.dedicated_manager)
+        self.assertFalse(membership.top_priority_placement)
+        self.assertFalse(membership.premium_badge)
+        self.assertTrue(membership.horoscope_access)
+        self.assertEqual(membership.expires_at, add_months(membership.activated_at, 3))
+
+        status_res = self.client.get(reverse("membership-status"))
+        self.assertEqual(status_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(status_res.data["has_active_membership"])
+        self.assertEqual(status_res.data["plan"], "gold")
+        self.assertEqual(status_res.data["contact_limit"], 20)
+        self.assertTrue(status_res.data["horoscope_access"])
+
+    def test_diamond_plan_activates_all_diamond_benefits_and_6_month_expiry(self):
+        order, response = self._verify_payment(
+            self.member,
+            "diamond",
+            299900,
+            "order_diamond_1",
+            "pay_diamond_1",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        membership = Membership.objects.get(user=self.member, order=order)
+        self.assertEqual(membership.plan, Membership.Plan.DIAMOND)
+        self.assertEqual(membership.status, Membership.Status.ACTIVE)
+        self.assertEqual(membership.contact_limit, 50)
+        self.assertTrue(membership.unlimited_messaging)
+        self.assertTrue(membership.highlight_profile)
+        self.assertTrue(membership.priority_search)
+        self.assertTrue(membership.dedicated_manager)
+        self.assertTrue(membership.top_priority_placement)
+        self.assertTrue(membership.premium_badge)
+        self.assertTrue(membership.horoscope_access)
+        self.assertEqual(membership.expires_at, add_months(membership.activated_at, 6))
+
+    def test_duplicate_webhook_after_verify_does_not_duplicate_membership_or_credits(self):
+        order, verify_res = self._verify_payment(
+            self.member,
+            "gold",
+            149900,
+            "order_dup_1",
+            "pay_dup_1",
+        )
+        self.assertEqual(verify_res.status_code, status.HTTP_200_OK)
+
+        webhook_secret = "whsec-dup-test"
+        payload = json.dumps({
+            "event": "payment.captured",
+            "payload": {
+                "payment": {
+                    "entity": {
+                        "id": "pay_dup_1",
+                        "order_id": order.provider_order_id,
+                        "amount": 149900,
+                        "currency": "INR",
+                        "status": "captured",
+                    }
+                }
+            },
+        }).encode()
+        sig = hmac.new(webhook_secret.encode(), payload, hashlib.sha256).hexdigest()
+
+        self.client.force_authenticate(user=None)
+        with patch.dict(os.environ, {"RAZORPAY_WEBHOOK_SECRET": webhook_secret}):
+            wh_res = self.client.post(
+                reverse("razorpay-webhook"),
+                data=payload,
+                content_type="application/json",
+                HTTP_X_RAZORPAY_SIGNATURE=sig,
+            )
+
+        self.assertEqual(wh_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(Membership.objects.filter(user=self.member).count(), 1)
+        balance = ContactCreditBalance.objects.get(user=self.member)
+        self.assertEqual(balance.remaining_contacts, 20)
+        self.assertEqual(balance.total_contacts_purchased, 20)
+
+    def test_invalid_payment_signature_does_not_activate_membership(self):
+        order = RazorpayOrder.objects.create(
+            user=self.member,
+            provider_order_id="order_bad_sig",
+            plan="gold",
+            amount=149900,
+        )
+        with patch.dict(os.environ, {
+            "RAZORPAY_KEY_ID": "rzp_test_key",
+            "RAZORPAY_KEY_SECRET": "real-secret",
+        }):
+            response = self.client.post(
+                reverse("razorpay-payment-verify"),
+                {
+                    "razorpay_order_id": order.provider_order_id,
+                    "razorpay_payment_id": "pay_bad_sig",
+                    "razorpay_signature": "f" * 64,
+                },
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Membership.objects.filter(user=self.member).exists())
+
+    def test_horoscope_access_requires_active_gold_or_diamond_membership(self):
+        detail_url = reverse("published-registration-detail", args=[self.target_profile.pk])
+        horoscope_url = reverse("profile-horoscope", args=[self.target_profile.pk])
+
+        # Free user cannot see private horoscope_url or fetch horoscope file
+        free_detail = self.client.get(detail_url)
+        self.assertEqual(free_detail.status_code, status.HTTP_200_OK)
+        self.assertTrue(free_detail.data["horoscope_available"])
+        self.assertIsNone(free_detail.data["horoscope_url"])
+
+        free_file = self.client.get(horoscope_url)
+        self.assertEqual(free_file.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Gold user can view horoscope
+        self._verify_payment(self.member, "gold", 149900, "order_h_gold", "pay_h_gold")
+        gold_detail = self.client.get(detail_url)
+        self.assertIsNotNone(gold_detail.data["horoscope_url"])
+        gold_file = self.client.get(horoscope_url)
+        self.assertEqual(gold_file.status_code, status.HTTP_200_OK)
+        gold_file.close()
+
+        # Expired membership loses horoscope access
+        Membership.objects.filter(user=self.member).update(
+            expires_at=timezone.now() - timedelta(minutes=1),
+        )
+        expired_detail = self.client.get(detail_url)
+        self.assertIsNone(expired_detail.data["horoscope_url"])
+        expired_file = self.client.get(horoscope_url)
+        self.assertEqual(expired_file.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Diamond user can view horoscope
+        self._verify_payment(self.member, "diamond", 299900, "order_h_diamond", "pay_h_diamond")
+        diamond_detail = self.client.get(detail_url)
+        self.assertIsNotNone(diamond_detail.data["horoscope_url"])
+        diamond_file = self.client.get(horoscope_url)
+        self.assertEqual(diamond_file.status_code, status.HTTP_200_OK)
+        diamond_file.close()
+
+    def test_contact_limits_enforce_gold_20_and_diamond_50_and_persist(self):
+        self._verify_payment(self.member, "gold", 149900, "order_lim_gold", "pay_lim_gold")
+        membership = Membership.objects.get(user=self.member, status=Membership.Status.ACTIVE)
+
+        # Create 21 published profiles
+        profiles = [self.target_profile]
+        for idx in range(20):
+            u = User.objects.create_user(email=f"p{idx}@example.com", password="pw")
+            p = Registration.objects.create(
+                user=u,
+                full_name=f"Profile {idx}",
+                gender="Female",
+                date_of_birth=date(1999, 1, 1),
+                status=Registration.Status.PUBLISHED,
+                phone=f"9000000{idx:03d}",
+            )
+            profiles.append(p)
+
+        for p in profiles[:20]:
+            res = self.client.post(reverse("contact-unlock", args=[p.pk]))
+            self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+        # Revisiting an already-unlocked profile stays allowed
+        revisit = self.client.post(reverse("contact-unlock", args=[profiles[0].pk]))
+        self.assertEqual(revisit.status_code, status.HTTP_200_OK)
+        self.assertTrue(revisit.data["already_unlocked"])
+        self.assertEqual(revisit.data["contacts_remaining"], 0)
+
+        # Exceeding 20 is blocked
+        over_limit = self.client.post(reverse("contact-unlock", args=[profiles[20].pk]))
+        self.assertEqual(over_limit.status_code, status.HTTP_402_PAYMENT_REQUIRED)
+
+        # Usage persists across fresh authenticated session
+        self.client.force_authenticate(user=None)
+        self.client.force_authenticate(self.member)
+        status_res = self.client.get(reverse("membership-status"))
+        self.assertEqual(status_res.data["contacts_used"], 20)
+        self.assertEqual(status_res.data["contacts_remaining"], 0)
+
+        # Upgrade to Diamond -> 50 contact limit; simulate 49 used then verify 50th works and 51st fails
+        self._verify_payment(self.member, "diamond", 299900, "order_lim_dia", "pay_lim_dia")
+        diamond = Membership.objects.get(user=self.member, status=Membership.Status.ACTIVE)
+        self.assertEqual(diamond.contact_limit, 50)
+        self.assertEqual(diamond.contacts_used, 0)
+        diamond.contacts_used = 49
+        diamond.save(update_fields=["contacts_used"])
+
+        u50 = User.objects.create_user(email="p50@example.com", password="pw")
+        p50 = Registration.objects.create(
+            user=u50, full_name="Profile 50", gender="Female",
+            date_of_birth=date(1999, 1, 1), status=Registration.Status.PUBLISHED, phone="9111111150",
+        )
+        u51 = User.objects.create_user(email="p51@example.com", password="pw")
+        p51 = Registration.objects.create(
+            user=u51, full_name="Profile 51", gender="Female",
+            date_of_birth=date(1999, 1, 1), status=Registration.Status.PUBLISHED, phone="9111111151",
+        )
+        res50 = self.client.post(reverse("contact-unlock", args=[p50.pk]))
+        self.assertEqual(res50.status_code, status.HTTP_200_OK)
+        self.assertEqual(res50.data["contacts_remaining"], 0)
+
+        res51 = self.client.post(reverse("contact-unlock", args=[p51.pk]))
+        self.assertEqual(res51.status_code, status.HTTP_402_PAYMENT_REQUIRED)
+
+    def test_expiry_deactivates_messaging_priority_and_credits(self):
+        # Free user cannot start conversation
+        blocked = self.client.post(
+            reverse("conversation-start"),
+            {"profile_id": self.target_profile.pk, "content": "Hello"},
+            format="json",
+        )
+        self.assertEqual(blocked.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Gold activation enables messaging & search priority
+        self._verify_payment(self.member, "gold", 149900, "order_exp_1", "pay_exp_1")
+        started = self.client.post(
+            reverse("conversation-start"),
+            {"profile_id": self.target_profile.pk, "content": "Hello"},
+            format="json",
+        )
+        self.assertEqual(started.status_code, status.HTTP_200_OK)
+
+        # Diamond user sorts ahead of Gold, and Gold sorts ahead of Free
+        diamond_user = User.objects.create_user(email="dia@example.com", password="pw")
+        diamond_reg = Registration.objects.create(
+            user=diamond_user,
+            full_name="Diamond Member",
+            gender="Male",
+            date_of_birth=date(1995, 1, 1),
+            status=Registration.Status.PUBLISHED,
+            published_at=timezone.now() - timedelta(days=10),
+        )
+        Membership.objects.create(
+            user=diamond_user,
+            plan=Membership.Plan.DIAMOND,
+            payment_id="pay_dia_sort",
+            activated_at=timezone.now(),
+            expires_at=timezone.now() + timedelta(days=180),
+            contact_limit=50,
+            top_priority_placement=True,
+            premium_badge=True,
+        )
+
+        list_res = self.client.get(reverse("published-registrations"))
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        ids = [item["id"] for item in list_res.data]
+        self.assertEqual(ids[0], diamond_reg.pk)
+        self.assertTrue(list_res.data[0]["has_premium_badge"])
+        self.assertTrue(list_res.data[0]["is_highlighted"])
+        self.assertEqual(ids[1], self.member_reg.pk)
+        self.assertEqual(ids[2], self.target_profile.pk)
+
+        # Expire Gold membership -> messaging & credits deactivate automatically
+        Membership.objects.filter(user=self.member).update(
+            expires_at=timezone.now() - timedelta(seconds=1),
+        )
+        conv_id = started.data["id"]
+        send_res = self.client.post(
+            reverse("conversation-send", args=[conv_id]),
+            {"content": "After expiry"},
+            format="json",
+        )
+        self.assertEqual(send_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        unlock_res = self.client.post(reverse("contact-unlock", args=[self.target_profile.pk]))
+        self.assertEqual(unlock_res.status_code, status.HTTP_402_PAYMENT_REQUIRED)
+
+        status_res = self.client.get(reverse("membership-status"))
+        self.assertEqual(status_res.data["status"], "EXPIRED")
+        self.assertFalse(status_res.data["has_active_membership"])
+        self.assertEqual(status_res.data["contacts_remaining"], 0)
+        self.assertFalse(status_res.data["horoscope_access"])
 
     def test_webhook_records_captured_payment_and_rejects_invalid_signature(self):
         order = RazorpayOrder.objects.create(

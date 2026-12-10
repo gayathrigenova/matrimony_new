@@ -147,10 +147,18 @@ export default function Profiles() {
 
       <div className="profiles-grid">
         {profiles.map((profile) => (
-          <article className="profile-card" key={profile.id}>
+          <article
+            className={`profile-card${profile.is_highlighted ? " profile-card--highlighted" : ""}`}
+            key={profile.id}
+          >
             <ProfilePhoto url={profile.profile_photo_url} name={profile.full_name} gender={profile.gender} />
             <div className="profile-content">
-              <h3>{profile.full_name || "Profile"}</h3>
+              <h3>
+                {profile.full_name || "Profile"}
+                {profile.has_premium_badge ? (
+                  <span className="profile-premium-badge">★ Premium</span>
+                ) : null}
+              </h3>
               <span className="profile-id">{profile.matrimony_id || "Verified profile"}</span>
               {profile.age ? <p><strong>Age:</strong> {profile.age} years</p> : null}
               {profile.occupation ? <p><strong>Job:</strong> {profile.occupation}</p> : null}

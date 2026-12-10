@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import json
 import logging
+import mimetypes
 import os
 import uuid
 from urllib.error import HTTPError, URLError
@@ -11,7 +12,7 @@ from urllib.request import Request, urlopen
 from django.conf import settings as django_settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.utils import timezone
+from django.http import FileResponse
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -20,29 +21,40 @@ from rest_framework.views import APIView
 
 from registrations.models import Registration
 
-from .models import ContactCreditBalance, ContactUnlock, RazorpayOrder
+from .models import ContactUnlock, Membership, RazorpayOrder
+from .services import (
+    DIAMOND_PLAN_AMOUNT,
+    DIAMOND_PLAN_CONTACTS,
+    GOLD_PLAN_AMOUNT,
+    GOLD_PLAN_CONTACTS,
+    PLAN_CONFIG,
+    expire_overdue_memberships,
+    get_active_membership,
+    get_membership_status_payload,
+    get_or_create_balance,
+    mark_order_paid,
+    resolve_plan,
+    user_has_feature,
+)
 
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
 
-GOLD_PLAN_AMOUNT = 149900
-GOLD_PLAN_CONTACTS = 20
-DIAMOND_PLAN_AMOUNT = 299900
-DIAMOND_PLAN_CONTACTS = 50
 RAZORPAY_API_URL = "https://api.razorpay.com/v1"
-
-PLAN_CONFIG = {
-    "gold": {"amount": GOLD_PLAN_AMOUNT, "contacts": GOLD_PLAN_CONTACTS, "label": "gold_contacts_20"},
-    "diamond": {"amount": DIAMOND_PLAN_AMOUNT, "contacts": DIAMOND_PLAN_CONTACTS, "label": "diamond_contacts_50"},
-}
 
 
 def _plan_for_amount(amount):
-    for key, plan in PLAN_CONFIG.items():
-        if plan["amount"] == amount:
-            return key, plan
-    return "gold", PLAN_CONFIG["gold"]
+    return resolve_plan(amount=amount)
+
+
+def _get_or_create_balance(user):
+    return get_or_create_balance(user)
+
+
+def _mark_order_paid(order, payment_id):
+    balance, _ = mark_order_paid(order, payment_id)
+    return balance
 
 
 class PaymentServiceUnavailable(APIException):
@@ -120,41 +132,6 @@ def _razorpay_request(method, path, payload=None):
     return data
 
 
-def _get_or_create_balance(user):
-    User.objects.select_for_update().get(pk=user.pk)
-    ContactCreditBalance.objects.get_or_create(user=user)
-    return ContactCreditBalance.objects.select_for_update().get(user=user)
-
-
-def _mark_order_paid(order, payment_id):
-    with transaction.atomic():
-        order = RazorpayOrder.objects.select_for_update().get(pk=order.pk)
-        if order.status == RazorpayOrder.Status.PAID:
-            if order.payment_id != payment_id:
-                raise serializers.ValidationError(
-                    {"detail": "This order has already been confirmed with another payment."}
-                )
-            balance = _get_or_create_balance(order.user)
-            return balance
-
-        order.status = RazorpayOrder.Status.PAID
-        order.payment_id = payment_id
-        order.paid_at = timezone.now()
-        order.save(update_fields=["status", "payment_id", "paid_at"])
-
-        _, plan = _plan_for_amount(order.amount)
-        contacts = plan["contacts"]
-        balance = _get_or_create_balance(order.user)
-        balance.remaining_contacts += contacts
-        balance.total_contacts_purchased += contacts
-        balance.save(update_fields=[
-            "remaining_contacts",
-            "total_contacts_purchased",
-            "updated_at",
-        ])
-        return balance
-
-
 def _payment_matches_order(payment, order, expected_payment_id=None):
     payment_id = payment.get("id")
     valid_amounts = {p["amount"] for p in PLAN_CONFIG.values()}
@@ -189,16 +166,17 @@ class ClientMembershipView(APIView):
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
         if request.user.role != "CLIENT":
-            raise PermissionDenied("Only members can manage contact credits.")
+            raise PermissionDenied("Only members can manage memberships and contact credits.")
+
+
+class MembershipStatusView(ClientMembershipView):
+    def get(self, request):
+        return Response(get_membership_status_payload(request.user))
 
 
 class ContactCreditBalanceView(ClientMembershipView):
     def get(self, request):
-        balance = ContactCreditBalance.objects.filter(user=request.user).first()
-        return Response({
-            "contacts_remaining": balance.remaining_contacts if balance else 0,
-            "contacts_purchased": balance.total_contacts_purchased if balance else 0,
-        })
+        return Response(get_membership_status_payload(request.user))
 
 
 class RazorpayOrderCreateView(ClientMembershipView):
@@ -231,6 +209,7 @@ class RazorpayOrderCreateView(ClientMembershipView):
         RazorpayOrder.objects.create(
             user=request.user,
             provider_order_id=provider_order_id,
+            plan=plan_key,
             amount=plan["amount"],
             currency="INR",
         )
@@ -301,13 +280,14 @@ class RazorpayPaymentVerifyView(ClientMembershipView):
                 {"detail": "The payment has not been captured for this membership order."}
             )
 
-        balance = _mark_order_paid(order, values["razorpay_payment_id"])
-        plan_key, plan = _plan_for_amount(order.amount)
-        plan_name = plan_key.capitalize()
+        balance, _ = mark_order_paid(order, values["razorpay_payment_id"])
+        _, plan = resolve_plan(order.plan, order.amount)
+        membership_payload = get_membership_status_payload(request.user)
         return Response({
-            "message": f"{plan_name} membership activated. {plan['contacts']} contact credits were added.",
-            "contacts_remaining": balance.remaining_contacts,
+            "message": f"{plan['name']} activated. {plan['contacts']} contact credits were added.",
+            "contacts_remaining": membership_payload["contacts_remaining"],
             "contacts_purchased": balance.total_contacts_purchased,
+            "membership": membership_payload,
         })
 
 
@@ -370,7 +350,7 @@ class RazorpayWebhookView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        _mark_order_paid(order, payment["id"])
+        mark_order_paid(order, payment["id"])
         return Response({"message": "Payment recorded."})
 
 
@@ -389,30 +369,116 @@ class ContactUnlockView(ClientMembershipView):
             )
 
         with transaction.atomic():
-            balance = _get_or_create_balance(request.user)
+            expire_overdue_memberships(user=request.user)
+            active_membership = get_active_membership(request.user, lock=True)
+            has_any_membership = Membership.objects.filter(user=request.user).exists()
+            balance = get_or_create_balance(request.user)
+
             unlock = ContactUnlock.objects.filter(
                 viewer=request.user,
                 profile=profile,
             ).first()
+
             if not unlock:
-                if balance.remaining_contacts < 1:
+                if active_membership is not None:
+                    if active_membership.contacts_used >= active_membership.contact_limit:
+                        return Response(
+                            {
+                                "detail": "You have reached your membership contact view limit.",
+                                "contacts_remaining": 0,
+                                "membership_url": "/membership",
+                            },
+                            status=status.HTTP_402_PAYMENT_REQUIRED,
+                        )
+                    active_membership.contacts_used += 1
+                    active_membership.save(update_fields=["contacts_used", "updated_at"])
+                    remaining = active_membership.remaining_contacts
+                    balance.remaining_contacts = remaining
+                    balance.save(update_fields=["remaining_contacts", "updated_at"])
+                    ContactUnlock.objects.create(
+                        viewer=request.user,
+                        profile=profile,
+                        membership=active_membership,
+                    )
+                elif has_any_membership:
                     return Response(
                         {
-                            "detail": "You have no contact credits remaining.",
+                            "detail": "Your membership has expired. Renew or upgrade to view contact details.",
                             "contacts_remaining": 0,
                             "membership_url": "/membership",
                         },
                         status=status.HTTP_402_PAYMENT_REQUIRED,
                     )
-                ContactUnlock.objects.create(
-                    viewer=request.user,
-                    profile=profile,
-                )
-                balance.remaining_contacts -= 1
-                balance.save(update_fields=["remaining_contacts", "updated_at"])
+                else:
+                    if balance.remaining_contacts < 1:
+                        return Response(
+                            {
+                                "detail": "You have no contact credits remaining.",
+                                "contacts_remaining": 0,
+                                "membership_url": "/membership",
+                            },
+                            status=status.HTTP_402_PAYMENT_REQUIRED,
+                        )
+                    ContactUnlock.objects.create(
+                        viewer=request.user,
+                        profile=profile,
+                    )
+                    balance.remaining_contacts -= 1
+                    balance.save(update_fields=["remaining_contacts", "updated_at"])
+
+            if active_membership is not None:
+                contacts_remaining = active_membership.remaining_contacts
+            elif has_any_membership:
+                contacts_remaining = 0
+            else:
+                contacts_remaining = balance.remaining_contacts
 
         return Response({
             "contact": _contact_data(profile),
-            "contacts_remaining": balance.remaining_contacts,
+            "contacts_remaining": contacts_remaining,
             "already_unlocked": unlock is not None,
         })
+
+
+class ProfileHoroscopeView(ClientMembershipView):
+    def get(self, request, profile_id):
+        profile = Registration.objects.select_related("user").filter(
+            pk=profile_id,
+            status=Registration.Status.PUBLISHED,
+            user__is_active=True,
+        ).first()
+        if not profile:
+            raise NotFound("Published profile not found.")
+
+        is_owner = profile.user_id == request.user.pk
+        if not is_owner and not user_has_feature(request.user, "horoscope_access"):
+            raise PermissionDenied(
+                "An active Gold or Diamond membership is required to view horoscopes."
+            )
+
+        if not profile.horoscope_file:
+            return Response(
+                {"detail": "No horoscope file has been uploaded for this profile."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        try:
+            horoscope_file = profile.horoscope_file.open("rb")
+        except OSError:
+            logger.exception(
+                "Unable to open horoscope file for registration %s.",
+                profile.pk,
+            )
+            return Response(
+                {"detail": "The stored horoscope file could not be opened."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        content_type = (
+            mimetypes.guess_type(profile.horoscope_file.name)[0]
+            or "image/jpeg"
+        )
+        response = FileResponse(horoscope_file, content_type=content_type)
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
+        return response

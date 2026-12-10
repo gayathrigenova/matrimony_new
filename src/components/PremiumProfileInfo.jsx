@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../api.js";
+import ProtectedImage from "./ProtectedImage";
 import "./PremiumProfileInfo.css";
 
 const contactLabels = {
@@ -14,9 +15,11 @@ const contactLabels = {
   extra_phone: "Additional phone",
 };
 
-export default function PremiumProfileInfo({ profileId }) {
+export default function PremiumProfileInfo({ profileId, profile = null }) {
   const token = localStorage.getItem("access_token");
   const [contactsRemaining, setContactsRemaining] = useState(null);
+  const [horoscopeAccess, setHoroscopeAccess] = useState(Boolean(profile?.horoscope_url));
+  const [showHoroscope, setShowHoroscope] = useState(false);
   const [contact, setContact] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -25,13 +28,16 @@ export default function PremiumProfileInfo({ profileId }) {
     if (!token || !profileId) return;
 
     let active = true;
-    fetchWithTokenRefresh(`${API_URL}/memberships/contact-credits/`)
+    fetchWithTokenRefresh(`${API_URL}/memberships/status/`)
       .then(async (response) => {
         const data = await readApiResponse(response);
         if (!response.ok) {
-          throw new Error(data.detail || "Unable to load contact credits.");
+          throw new Error(data.detail || "Unable to load membership details.");
         }
-        if (active) setContactsRemaining(data.contacts_remaining);
+        if (active) {
+          setContactsRemaining(data.contacts_remaining);
+          setHoroscopeAccess(Boolean(data.horoscope_access || profile?.horoscope_url));
+        }
       })
       .catch((requestError) => {
         if (active) setError(requestError.message || "Unable to load contact credits.");
@@ -40,7 +46,7 @@ export default function PremiumProfileInfo({ profileId }) {
     return () => {
       active = false;
     };
-  }, [profileId, token]);
+  }, [profileId, token, profile?.horoscope_url]);
 
   const handleViewContact = async () => {
     setLoading(true);
@@ -69,6 +75,10 @@ export default function PremiumProfileInfo({ profileId }) {
   const contactValues = contact
     ? Object.entries(contact).filter(([, value]) => value !== null && value !== undefined && String(value).trim())
     : [];
+
+  const canViewHoroscope = Boolean(token && (horoscopeAccess || profile?.horoscope_url));
+  const horoscopeAvailable = profile ? Boolean(profile.horoscope_available) : true;
+  const horoscopeSrc = profile?.horoscope_url || `${API_URL}/memberships/profiles/${profileId}/horoscope/`;
 
   return (
     <section className="premium-profile-info" aria-label="Premium profile information">
@@ -116,19 +126,58 @@ export default function PremiumProfileInfo({ profileId }) {
         {error ? <span className="premium-profile-info-error" role="alert">{error}</span> : null}
       </div>
 
-      <Link
-        className="premium-profile-info-card"
-        to="/membership"
-        aria-label="Upgrade membership to view this horoscope"
-      >
-        <span className="premium-profile-info-label">Horoscope</span>
-        <span className="premium-profile-info-preview" aria-hidden="true">
-          Horoscope details
-        </span>
-        <span className="premium-profile-info-cta premium-profile-info-cta--large">
-          🔒 Upgrade membership to view this horoscope
-        </span>
-      </Link>
+      {canViewHoroscope ? (
+        <div className="premium-profile-info-card">
+          <span className="premium-profile-info-label">Horoscope</span>
+          {!horoscopeAvailable ? (
+            <span className="premium-profile-info-muted">
+              Horoscope access active · Not uploaded by this member yet.
+            </span>
+          ) : showHoroscope ? (
+            <div className="premium-horoscope-viewer">
+              <ProtectedImage
+                src={horoscopeSrc}
+                alt="Member horoscope"
+                className="premium-horoscope-image"
+                watermark
+                fallback={<span className="premium-profile-info-error" role="status">Horoscope unavailable</span>}
+              />
+              <button
+                type="button"
+                className="premium-profile-info-cta premium-profile-info-action"
+                onClick={() => setShowHoroscope(false)}
+              >
+                Hide horoscope
+              </button>
+            </div>
+          ) : (
+            <>
+              <span className="premium-profile-info-unlocked">Horoscope viewing unlocked</span>
+              <button
+                type="button"
+                className="premium-profile-info-cta premium-profile-info-action"
+                onClick={() => setShowHoroscope(true)}
+              >
+                View horoscope
+              </button>
+            </>
+          )}
+        </div>
+      ) : (
+        <Link
+          className="premium-profile-info-card"
+          to="/membership"
+          aria-label="Upgrade membership to view this horoscope"
+        >
+          <span className="premium-profile-info-label">Horoscope</span>
+          <span className="premium-profile-info-preview" aria-hidden="true">
+            Horoscope details
+          </span>
+          <span className="premium-profile-info-cta premium-profile-info-cta--large">
+            🔒 Upgrade membership to view this horoscope
+          </span>
+        </Link>
+      )}
     </section>
   );
 }

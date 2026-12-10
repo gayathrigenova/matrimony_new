@@ -161,7 +161,14 @@ export default function ProfileDetails() {
               )}
             </div>
             <div className="details-header-info">
-              <h1>{profile.full_name}</h1>
+              <h1>
+                {profile.full_name}
+                {profile.has_premium_badge ? (
+                  <span className="profile-tag" style={{ marginLeft: "10px", background: "#fef3c7", color: "#92400e" }}>
+                    ★ Premium Member
+                  </span>
+                ) : null}
+              </h1>
               <div className="details-matrimony-id">
                 Matrimony ID: {profile.matrimony_id || "WN-Pending"}
               </div>
@@ -201,7 +208,7 @@ export default function ProfileDetails() {
           </div>
         </div>
 
-        <PremiumProfileInfo profileId={profile.id} />
+        <PremiumProfileInfo profileId={profile.id} profile={profile} />
 
         {/* ABOUT ME */}
         {profile.about && (

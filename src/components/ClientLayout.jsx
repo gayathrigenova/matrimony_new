@@ -27,7 +27,7 @@ export default function ClientLayout({ children }) {
       try {
         const userObj = JSON.parse(userString);
         if (userObj.role === "ADMIN") {
-          navigate("/admin/dashboard");
+          navigate("/admin0005/dashboard");
           return;
         } else if (userObj.role === "BROKER") {
           navigate("/broker/dashboard");

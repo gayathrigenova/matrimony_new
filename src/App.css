@@ -22,3 +22,20 @@ body {
   color: var(--text-dark);
   line-height: 1.6;
 }
+
+.profile-card--highlighted {
+  border: 2px solid #d4af37 !important;
+  box-shadow: 0 8px 24px rgba(212, 175, 55, 0.16) !important;
+}
+
+.profile-premium-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #b8860b, #daa520);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  vertical-align: middle;
+}

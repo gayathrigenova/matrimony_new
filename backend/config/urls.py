@@ -22,7 +22,7 @@ from django.views.static import serve
 
 
 urlpatterns = [
-    path("admin/", admin.site.urls),
+    path("admin0005/", admin.site.urls),
 
     # Registration API
     path(

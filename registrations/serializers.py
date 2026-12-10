@@ -295,6 +295,11 @@ class PublicProfileSerializer(serializers.ModelSerializer):
     age = serializers.SerializerMethodField()
     profile_photo_url = serializers.SerializerMethodField()
     approved_photo_urls = serializers.SerializerMethodField()
+    horoscope_available = serializers.SerializerMethodField()
+    horoscope_url = serializers.SerializerMethodField()
+    membership_tier = serializers.SerializerMethodField()
+    is_highlighted = serializers.SerializerMethodField()
+    has_premium_badge = serializers.SerializerMethodField()
 
     class Meta:
         model = Registration
@@ -327,6 +332,11 @@ class PublicProfileSerializer(serializers.ModelSerializer):
             "about",
             "profile_photo_url",
             "approved_photo_urls",
+            "horoscope_available",
+            "horoscope_url",
+            "membership_tier",
+            "is_highlighted",
+            "has_premium_badge",
             "father_name",
             "father_occupation",
             "mother_name",
@@ -378,6 +388,58 @@ class PublicProfileSerializer(serializers.ModelSerializer):
         if request:
             return [request.build_absolute_uri(url) for url in urls]
         return urls
+
+    def _viewer_has_horoscope_access(self):
+        if hasattr(self, "_cached_viewer_horoscope_access"):
+            return self._cached_viewer_horoscope_access
+        request = self.context.get("request")
+        allowed = False
+        if request and getattr(request, "user", None) and request.user.is_authenticated:
+            from memberships.services import user_has_feature
+
+            allowed = user_has_feature(request.user, "horoscope_access")
+        self._cached_viewer_horoscope_access = allowed
+        return allowed
+
+    def _owner_active_membership(self, obj):
+        cache = getattr(self, "_owner_membership_cache", None)
+        if cache is None:
+            cache = {}
+            self._owner_membership_cache = cache
+        if obj.user_id not in cache:
+            from memberships.services import get_active_membership
+
+            cache[obj.user_id] = get_active_membership(obj.user)
+        return cache[obj.user_id]
+
+    def get_horoscope_available(self, obj):
+        return bool(obj.horoscope_file)
+
+    def get_horoscope_url(self, obj):
+        if not obj.horoscope_file:
+            return None
+        request = self.context.get("request")
+        if not request or not getattr(request, "user", None) or not request.user.is_authenticated:
+            return None
+        if getattr(request.user, "role", None) != "CLIENT":
+            return None
+        is_owner = obj.user_id == request.user.pk
+        if not is_owner and not self._viewer_has_horoscope_access():
+            return None
+        path = f"/api/memberships/profiles/{obj.pk}/horoscope/"
+        return request.build_absolute_uri(path)
+
+    def get_membership_tier(self, obj):
+        membership = self._owner_active_membership(obj)
+        return membership.plan if membership else None
+
+    def get_is_highlighted(self, obj):
+        membership = self._owner_active_membership(obj)
+        return bool(membership and membership.highlight_profile)
+
+    def get_has_premium_badge(self, obj):
+        membership = self._owner_active_membership(obj)
+        return bool(membership and membership.premium_badge)
 
 
 class FeaturedProfileSerializer(PublicProfileSerializer):
@@ -458,6 +520,7 @@ class ClientProfileSerializer(serializers.ModelSerializer):
 
     email = serializers.EmailField(required=False, write_only=True)
     contacts_remaining = serializers.SerializerMethodField()
+    membership = serializers.SerializerMethodField()
     age = serializers.SerializerMethodField()
     profile_photo_url = serializers.SerializerMethodField()
     horoscope_file_url = serializers.SerializerMethodField()
@@ -557,6 +620,7 @@ class ClientProfileSerializer(serializers.ModelSerializer):
             "extra_phone",
             "email",
             "contacts_remaining",
+            "membership",
             "status",
             "correction_reason",
             "rejection_reason",
@@ -570,6 +634,7 @@ class ClientProfileSerializer(serializers.ModelSerializer):
             "matrimony_id",
             "age",
             "contacts_remaining",
+            "membership",
             "profile_photo_url",
             "horoscope_file_url",
             "identity_document_url",
@@ -601,10 +666,14 @@ class ClientProfileSerializer(serializers.ModelSerializer):
         )
 
     def get_contacts_remaining(self, obj):
-        from memberships.models import ContactCreditBalance
+        from memberships.services import get_remaining_contacts
 
-        balance = ContactCreditBalance.objects.filter(user=obj.user).first()
-        return balance.remaining_contacts if balance else 0
+        return get_remaining_contacts(obj.user)
+
+    def get_membership(self, obj):
+        from memberships.services import get_membership_status_payload
+
+        return get_membership_status_payload(obj.user)
 
     def get_profile_photo_url(self, obj):
         request = self.context.get("request")

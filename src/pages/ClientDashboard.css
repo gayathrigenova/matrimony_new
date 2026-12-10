@@ -1406,3 +1406,66 @@
     align-self: flex-start;
   }
 }
+
+.membership-status-panel {
+  margin-bottom: 24px;
+}
+
+.dashboard-premium-badge {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #b8860b, #daa520);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.membership-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+  padding: 16px 20px;
+}
+
+.membership-summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.membership-summary-item span {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.membership-summary-item strong {
+  font-size: 16px;
+  color: var(--text);
+}
+
+.membership-state-active {
+  color: #087442;
+}
+
+.membership-state-expired {
+  color: #b42318;
+}
+
+.membership-benefits-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 20px 18px;
+}
+
+.membership-benefit-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #eaf7f0;
+  color: #087442;
+  font-size: 13px;
+  font-weight: 600;
+}

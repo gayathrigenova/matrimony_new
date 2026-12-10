@@ -31,8 +31,17 @@ export default function ClientDashboard() {
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [horoscopeBusy, setHoroscopeBusy] = useState(false);
   const [horoscopeMessage, setHoroscopeMessage] = useState("");
+  const [membershipStatus, setMembershipStatus] = useState(null);
 
   const token = localStorage.getItem("access_token");
+
+  const fetchMembershipStatus = useCallback(async () => {
+    if (!token) return null;
+    const response = await fetchWithTokenRefresh(`${API_URL}/memberships/status/`);
+    if (!response.ok) return null;
+    const data = await readApiResponse(response);
+    return data && typeof data === "object" ? data : null;
+  }, [token]);
 
   /* =========================================================
      LOAD PROFILE
@@ -65,6 +74,9 @@ export default function ClientDashboard() {
 
         const data = await readApiResponse(response);
         setProfile(data);
+        if (data?.membership) {
+          setMembershipStatus(data.membership);
+        }
       })
       .catch((error) => {
         console.error("Profile error:", error.message);
@@ -74,6 +86,32 @@ export default function ClientDashboard() {
         setLoading(false);
       });
   }, [token, navigate]);
+
+  useEffect(() => {
+    let active = true;
+    fetchMembershipStatus()
+      .then((data) => {
+        if (active && data) setMembershipStatus(data);
+      })
+      .catch(() => {});
+
+    const handleMembershipChange = (event) => {
+      if (event?.detail) {
+        setMembershipStatus(event.detail);
+      } else {
+        fetchMembershipStatus()
+          .then((data) => {
+            if (active && data) setMembershipStatus(data);
+          })
+          .catch(() => {});
+      }
+    };
+    window.addEventListener("membership-change", handleMembershipChange);
+    return () => {
+      active = false;
+      window.removeEventListener("membership-change", handleMembershipChange);
+    };
+  }, [fetchMembershipStatus]);
 
   const fetchPhotoSlots = useCallback(async () => {
     const response = await fetchWithTokenRefresh(`${API_URL}/registrations/photos/`);
@@ -287,6 +325,7 @@ export default function ClientDashboard() {
   }
 
   const completion = calculateProfileCompletion();
+  const membership = membershipStatus || profile.membership || null;
 
   return (
     <ClientLayout>
@@ -497,6 +536,76 @@ export default function ClientDashboard() {
 
             </div>
 
+          </section>
+
+          {/* =================================================
+              MEMBERSHIP STATUS
+          ================================================= */}
+
+          <section className="dashboard-panel membership-status-panel" aria-label="Membership status">
+            <div className="panel-header">
+              <div>
+                <h3>
+                  Membership Status
+                  {membership?.features?.premium_badge ? (
+                    <span className="dashboard-premium-badge">★ Premium Member</span>
+                  ) : null}
+                </h3>
+                <p>
+                  {membership?.has_active_membership
+                    ? `${membership.plan_name} · Active until ${formatMembershipDate(membership.expires_at)}`
+                    : membership?.status === "EXPIRED"
+                      ? `Your ${membership.plan_name} expired on ${formatMembershipDate(membership.expires_at)}.`
+                      : "Free Plan · Upgrade to unlock contacts, horoscopes, and unlimited messaging."}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="panel-action"
+                onClick={() => navigate("/membership")}
+              >
+                {membership?.has_active_membership ? "View Membership" : "Upgrade Plan"}
+              </button>
+            </div>
+
+            <div className="membership-summary-grid">
+              <div className="membership-summary-item">
+                <span>Current Plan</span>
+                <strong>{membership?.plan_name || "Free Plan"}</strong>
+              </div>
+              <div className="membership-summary-item">
+                <span>Status</span>
+                <strong className={`membership-state-${(membership?.status || "FREE").toLowerCase()}`}>
+                  {membership?.status || "FREE"}
+                </strong>
+              </div>
+              <div className="membership-summary-item">
+                <span>Remaining Contact Views</span>
+                <strong>
+                  {membership?.has_active_membership
+                    ? `${membership.contacts_remaining} / ${membership.contact_limit}`
+                    : membership?.contacts_remaining ?? profile.contacts_remaining ?? 0}
+                </strong>
+              </div>
+              <div className="membership-summary-item">
+                <span>Horoscope Viewing</span>
+                <strong>{membership?.horoscope_access ? "Available" : "Upgrade Required"}</strong>
+              </div>
+              {membership?.expires_at ? (
+                <div className="membership-summary-item">
+                  <span>{membership?.has_active_membership ? "Valid Until" : "Expired On"}</span>
+                  <strong>{formatMembershipDate(membership.expires_at)}</strong>
+                </div>
+              ) : null}
+            </div>
+
+            {Array.isArray(membership?.benefits) && membership.benefits.length > 0 ? (
+              <div className="membership-benefits-tags">
+                {membership.benefits.map((benefit) => (
+                  <span key={benefit} className="membership-benefit-chip">✓ {benefit}</span>
+                ))}
+              </div>
+            ) : null}
           </section>
 
           {/* =================================================
@@ -731,6 +840,17 @@ export default function ClientDashboard() {
 /* =========================================================
    PHOTO BOX
 ========================================================= */
+
+function formatMembershipDate(isoString) {
+  if (!isoString) return "";
+  const parsed = new Date(isoString);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return parsed.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
 
 function PhotoBox({ slot, gender, onImageClick }) {
   const [failedPhotoUrl, setFailedPhotoUrl] = useState("");

@@ -1,6 +1,6 @@
-import { API_URL, fetchWithTokenRefresh } from "../../api.js";
-import React, { useEffect, useState, useRef } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../../api.js";
+import { useEffect, useState, useRef } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
 import ProfileImage from "../../components/ProfileImage";
 import "./Messages.css";
@@ -16,6 +16,7 @@ export default function Messages() {
   const [activeConv, setActiveConv] = useState(null);
   const [messages, setMessages] = useState([]);
   const [inputContent, setInputContent] = useState("");
+  const [sendError, setSendError] = useState("");
   const [loading, setLoading] = useState(true);
 
   const messagesEndRef = useRef(null);
@@ -81,7 +82,7 @@ export default function Messages() {
     if (!inputContent.trim() || !selectedConvId) return;
 
     const content = inputContent.trim();
-    setInputContent("");
+    setSendError("");
 
     fetchWithTokenRefresh(`${API_URL}/registrations/conversations/${selectedConvId}/send/`, {
       method: "POST",
@@ -91,14 +92,21 @@ export default function Messages() {
       },
       body: JSON.stringify({ content }),
     })
-      .then((res) => (res.ok ? res.json() : null))
+      .then(async (res) => {
+        const data = await readApiResponse(res);
+        if (!res.ok) {
+          throw new Error(data.detail || "Failed to send message.");
+        }
+        return data;
+      })
       .then((newMsg) => {
         if (newMsg) {
+          setInputContent("");
           setMessages((prev) => [...prev, newMsg]);
           fetchConversations();
         }
       })
-      .catch((err) => alert("Failed to send message."));
+      .catch((err) => setSendError(err.message || "Failed to send message."));
   };
 
   return (
@@ -207,6 +215,15 @@ export default function Messages() {
                 )}
                 <div ref={messagesEndRef} />
               </div>
+
+              {sendError ? (
+                <p className="messages-send-error" role="alert" style={{ color: "#b42318", padding: "8px 16px", margin: 0 }}>
+                  {sendError}{" "}
+                  <Link to="/membership" style={{ color: "#00ab5b", fontWeight: 600 }}>
+                    Upgrade membership
+                  </Link>
+                </p>
+              ) : null}
 
               <form className="chat-input-form" onSubmit={handleSendMessage}>
                 <input

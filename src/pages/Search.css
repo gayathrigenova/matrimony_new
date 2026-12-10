@@ -138,6 +138,146 @@
   cursor: not-allowed;
 }
 
+.filter-group {
+  min-width: 0;
+}
+
+.filter-multi-select {
+  position: relative;
+  min-width: 0;
+}
+
+.filter-multi-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  color: #333;
+  background: #fff;
+  font-size: 0.95rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.filter-multi-trigger:focus-visible {
+  outline: 2px solid #00ab5b;
+  outline-offset: 2px;
+}
+
+.filter-multi-trigger:disabled {
+  background: #f5f5f5;
+  color: #888;
+  cursor: not-allowed;
+}
+
+.filter-multi-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-multi-chevron {
+  flex: 0 0 auto;
+  color: #344054;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.filter-multi-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 18rem;
+  margin-top: 0.35rem;
+  overflow: hidden;
+  border: 1px solid #d5d9de;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+.filter-multi-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid #edf0f2;
+}
+
+.filter-multi-actions button {
+  padding: 0;
+  border: 0;
+  color: #087442;
+  background: transparent;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-multi-options {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.filter-multi-option {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.75rem;
+  color: #333;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.filter-multi-group .filter-multi-option {
+  display: flex;
+  margin: 0;
+  color: #333;
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.filter-multi-group .filter-multi-option.filter-multi-all-option {
+  font-weight: 600;
+}
+
+.filter-multi-option:hover {
+  background: #f5faf7;
+}
+
+.filter-multi-option input {
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: #00ab5b;
+}
+
+.filter-multi-option span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.filter-multi-all-option {
+  border-bottom: 1px solid #edf0f2;
+  font-weight: 600;
+}
+
+.filter-multi-empty {
+  margin: 0;
+  padding: 0.75rem;
+  color: #777;
+  font-size: 0.85rem;
+}
+
 .search-location-error {
   margin: 0 0 1rem;
   color: #b42318;

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../api.js";
 import WatermarkedProfilePhoto from "../components/WatermarkedProfilePhoto";
 import DefaultAvatar from "../components/DefaultAvatar";
+import PremiumBadge from "../components/PremiumBadge";
 import "./Profile.css";
 import { useContentProtection } from "../hooks/useContentProtection";
 
@@ -153,12 +154,8 @@ export default function Profiles() {
           >
             <ProfilePhoto url={profile.profile_photo_url} name={profile.full_name} gender={profile.gender} />
             <div className="profile-content">
-              <h3>
-                {profile.full_name || "Profile"}
-                {profile.has_premium_badge ? (
-                  <span className="profile-premium-badge">★ Premium</span>
-                ) : null}
-              </h3>
+            <h3>{profile.full_name || "Profile"}</h3>
+            {profile.has_premium_badge ? <PremiumBadge /> : null}
               <span className="profile-id">{profile.matrimony_id || "Verified profile"}</span>
               {profile.age ? <p><strong>Age:</strong> {profile.age} years</p> : null}
               {profile.occupation ? <p><strong>Job:</strong> {profile.occupation}</p> : null}

@@ -225,6 +225,63 @@ class SearchLocationFilteringTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self._names(response), {"Pune Profile"})
 
+    def test_guest_and_member_search_accept_multiple_states_districts_and_birth_stars(self):
+        matching_profiles = (
+            ("multi-kerala@example.com", "Kerala Match", "Kerala", "Kollam", "Ashwathi"),
+            ("multi-maharashtra@example.com", "Maharashtra Match", "Maharashtra", "Pune", "Revathi"),
+            ("multi-state-district@example.com", "Other District Match", "Kerala", "Ernakulam", "Ashwathi"),
+            ("multi-wrong-state@example.com", "Wrong State Match", "Karnataka", "Kollam", "Ashwathi"),
+        )
+        for email, name, state, district, birth_star in matching_profiles:
+            user = User.objects.create_user(email=email, password="pass")
+            Registration.objects.create(
+                user=user,
+                full_name=name,
+                gender="Female",
+                date_of_birth=date(1995, 1, 1),
+                state=state,
+                district=district,
+                birth_star=birth_star,
+                status=Registration.Status.PUBLISHED,
+            )
+
+        selected_filters = {
+            "state": ["Kerala", "Maharashtra"],
+            "district_exact": ["Kollam", "Pune"],
+            "birth_star": ["Ashwathi", "Revathi"],
+        }
+        guest_response = self.client.get(
+            "/api/registrations/guest-search/",
+            selected_filters,
+        )
+        expected_matches = {"Kerala Match", "Maharashtra Match"}
+        self.assertEqual(guest_response.status_code, 200)
+        self.assertEqual(self._names(guest_response), expected_matches)
+
+        self.client.force_authenticate(self.member)
+        member_response = self.client.get(
+            "/api/registrations/published/",
+            selected_filters,
+        )
+        self.assertEqual(member_response.status_code, 200)
+        self.assertEqual(self._names(member_response), expected_matches)
+
+        all_districts_response = self.client.get(
+            "/api/registrations/guest-search/",
+            {
+                "state": ["Kerala", "Maharashtra"],
+                "birth_star": ["Ashwathi", "Revathi"],
+            },
+        )
+        self.assertEqual(
+            self._names(all_districts_response),
+            {
+                "Kerala Match",
+                "Maharashtra Match",
+                "Other District Match",
+            },
+        )
+
     def test_location_options_include_verified_district_city_pairs(self):
         locations = _load_indian_locations()
         self.assertEqual(len(locations), 36)
@@ -331,6 +388,8 @@ class GuestSearchPrivacyTests(TestCase):
         profile = results[0]
         # Required fields present
         self.assertIn("full_name", profile)
+        self.assertIn("gender", profile)
+        self.assertEqual(profile["gender"], "Female")
         self.assertIn("age", profile)
         self.assertIn("birth_star", profile)
         # Private fields absent

@@ -426,6 +426,39 @@ class MembershipActivationAndBenefitsTests(APITestCase):
         free_file = self.client.get(horoscope_url)
         self.assertEqual(free_file.status_code, status.HTTP_403_FORBIDDEN)
 
+        unpaid_order = RazorpayOrder.objects.create(
+            user=self.member,
+            provider_order_id="order_unpaid_membership",
+            plan="gold",
+            amount=149900,
+        )
+        unpaid_membership = Membership.objects.create(
+            user=self.member,
+            order=unpaid_order,
+            plan="gold",
+            payment_id="pay_unverified",
+            activated_at=timezone.now(),
+            expires_at=timezone.now() + timedelta(days=90),
+            contact_limit=20,
+            horoscope_access=True,
+        )
+        unpaid_status = self.client.get(reverse("membership-status"))
+        self.assertFalse(unpaid_status.data["has_active_membership"])
+        self.assertEqual(self.client.get(horoscope_url).status_code, status.HTTP_403_FORBIDDEN)
+
+        unpaid_order.status = RazorpayOrder.Status.PAID
+        unpaid_order.payment_id = unpaid_membership.payment_id
+        unpaid_order.paid_at = timezone.now()
+        unpaid_order.save(update_fields=["status", "payment_id", "paid_at"])
+        unpaid_membership.activated_at = timezone.now() + timedelta(days=1)
+        unpaid_membership.save(update_fields=["activated_at"])
+        future_status = self.client.get(reverse("membership-status"))
+        self.assertFalse(future_status.data["has_active_membership"])
+        self.assertEqual(self.client.get(horoscope_url).status_code, status.HTTP_403_FORBIDDEN)
+
+        unpaid_membership.activated_at = timezone.now()
+        unpaid_membership.save(update_fields=["activated_at"])
+
         # Gold user can view horoscope
         self._verify_payment(self.member, "gold", 149900, "order_h_gold", "pay_h_gold")
         gold_detail = self.client.get(detail_url)
@@ -450,6 +483,35 @@ class MembershipActivationAndBenefitsTests(APITestCase):
         diamond_file = self.client.get(horoscope_url)
         self.assertEqual(diamond_file.status_code, status.HTTP_200_OK)
         diamond_file.close()
+
+    def test_featured_api_exposes_active_highlight_and_badge_only_for_published_profiles(self):
+        _, response = self._verify_payment(
+            self.member,
+            "diamond",
+            299900,
+            "order_featured_diamond",
+            "pay_featured_diamond",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        featured_url = reverse("featured-registrations")
+        featured = self.client.get(featured_url)
+        profile = next(item for item in featured.data if item["id"] == self.member_reg.pk)
+        self.assertTrue(profile["is_highlighted"])
+        self.assertTrue(profile["has_premium_badge"])
+        self.assertEqual(profile["membership_tier"], "diamond")
+
+        Membership.objects.filter(user=self.member).update(
+            expires_at=timezone.now() - timedelta(seconds=1),
+        )
+        expired = self.client.get(featured_url)
+        expired_profile = next(item for item in expired.data if item["id"] == self.member_reg.pk)
+        self.assertFalse(expired_profile["is_highlighted"])
+        self.assertFalse(expired_profile["has_premium_badge"])
+
+        Registration.objects.filter(pk=self.member_reg.pk).update(status=Registration.Status.PENDING)
+        unpublished = self.client.get(featured_url)
+        self.assertNotIn(self.member_reg.pk, [item["id"] for item in unpublished.data])
 
     def test_contact_limits_enforce_gold_20_and_diamond_50_and_persist(self):
         self._verify_payment(self.member, "gold", 149900, "order_lim_gold", "pay_lim_gold")
@@ -543,8 +605,18 @@ class MembershipActivationAndBenefitsTests(APITestCase):
             status=Registration.Status.PUBLISHED,
             published_at=timezone.now() - timedelta(days=10),
         )
+        diamond_order = RazorpayOrder.objects.create(
+            user=diamond_user,
+            provider_order_id="order_dia_sort",
+            plan="diamond",
+            amount=299900,
+            payment_id="pay_dia_sort",
+            status=RazorpayOrder.Status.PAID,
+            paid_at=timezone.now(),
+        )
         Membership.objects.create(
             user=diamond_user,
+            order=diamond_order,
             plan=Membership.Plan.DIAMOND,
             payment_id="pay_dia_sort",
             activated_at=timezone.now(),

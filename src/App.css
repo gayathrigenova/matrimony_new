@@ -28,14 +28,30 @@ body {
   box-shadow: 0 8px 24px rgba(212, 175, 55, 0.16) !important;
 }
 
-.profile-premium-badge {
-  display: inline-block;
-  margin-left: 8px;
-  padding: 2px 8px;
+.premium-member-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 6px;
+  padding: 3px 9px 3px 4px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #b8860b, #daa520);
+  background: #07864b;
   color: #ffffff;
   font-size: 0.72rem;
   font-weight: 700;
+  line-height: 1.4;
   vertical-align: middle;
+  white-space: nowrap;
+}
+
+.premium-member-badge__check {
+  display: inline-grid;
+  width: 17px;
+  height: 17px;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #07864b;
+  font-size: 12px;
+  line-height: 1;
 }

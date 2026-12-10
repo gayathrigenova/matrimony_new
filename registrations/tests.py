@@ -459,6 +459,53 @@ class RegistrationDuplicateValidationTests(TestCase):
             response.data["errors"]["email"],
             "This email address is already registered. Please use a different email address.",
         )
+        self.assertEqual(
+            response.data["errors"]["phone"],
+            "This mobile number is already registered. Please use another number.",
+        )
+
+    def test_availability_normalizes_formatted_indian_phone_number(self):
+        response = self.client.post(
+            "/api/registrations/availability/",
+            {
+                "phone": "+91 (987) 654-3210",
+                "phone_country_code": "+91",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data["errors"]["phone"],
+            "This mobile number is already registered. Please use another number.",
+        )
+
+    @patch("registrations.views.send_mobile_otp")
+    def test_existing_mobile_number_cannot_receive_an_otp(self, send_sms):
+        response = self.client.post(
+            "/api/registrations/verification/start/",
+            {
+                "channel": "mobile",
+                "email": "new-email@example.com",
+                "phone": "+91 987-654-3210",
+                "phone_country_code": "+91",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.data["detail"],
+            "This mobile number is already registered. Please use another number.",
+        )
+        self.assertEqual(
+            response.data["errors"]["phone"],
+            "This mobile number is already registered. Please use another number.",
+        )
+        send_sms.assert_not_called()
+        self.assertFalse(
+            VerificationChallenge.objects.filter(phone="9876543210").exists()
+        )
 
     @patch("registrations.views.send_email_otp")
     def test_existing_email_cannot_receive_registration_otp(self, send_email):
@@ -493,13 +540,18 @@ class RegistrationDuplicateValidationTests(TestCase):
                 "date_of_birth": "1994-01-01",
                 "email": "EXISTING@example.com",
                 "password": "pass123",
-                "phone": "9876543210",
+                "phone": "+91 987-654-3210",
+                "phone_country_code": "+91",
             },
             format="json",
         )
         self.assertEqual(response.status_code, 400)
         self.assertIn("email", response.data)
         self.assertIn("phone", response.data)
+        self.assertEqual(
+            response.data["phone"][0],
+            "This mobile number is already registered. Please use another number.",
+        )
         self.assertEqual(User.objects.count(), 1)
 
     @override_settings(
@@ -542,7 +594,8 @@ class RegistrationDuplicateValidationTests(TestCase):
             {
                 "channel": "mobile",
                 "email": "existing@example.com",
-                "phone": "9123456781",
+                "phone": "+91 923-456-7810",
+                "phone_country_code": "+91",
             },
             format="json",
         )
@@ -550,14 +603,14 @@ class RegistrationDuplicateValidationTests(TestCase):
         self.assertEqual(mobile_start.data["email_started"], False)
         self.assertEqual(mobile_start.data["mobile_started"], True)
         send_sms.assert_called_once()
-        self.assertEqual(send_sms.call_args.args[0], "+919123456781")
+        self.assertEqual(send_sms.call_args.args[0], "+919234567810")
 
         mobile_verified = self.client.post(
             "/api/registrations/verification/verify/",
             {
                 "challenge_id": mobile_start.data["challenge_id"],
                 "channel": "mobile",
-                "phone": "9123456781",
+                "phone": "9234567810",
                 "otp": send_sms.call_args.args[1],
             },
             format="json",

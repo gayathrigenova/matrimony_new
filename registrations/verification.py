@@ -355,10 +355,14 @@ def send_mobile_otp(phone, otp):
     return _send_genova_registration_otp(phone, otp)
 
 
-def send_interest_notification(phone):
+def send_interest_notification(phone, phone_country_code=None):
     """Send a privacy-safe notification for a newly created profile interest."""
     digits = re.sub(r"\D", "", phone or "")
-    country_code = re.sub(r"\D", "", settings.SMS_DEFAULT_COUNTRY_CODE)
+    country_code = re.sub(
+        r"\D",
+        "",
+        phone_country_code or settings.SMS_DEFAULT_COUNTRY_CODE,
+    )
     if len(digits) == 10 and country_code:
         digits = country_code + digits
     if not 8 <= len(digits) <= 15 or digits.startswith("0"):

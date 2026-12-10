@@ -16,6 +16,7 @@ import { TERMS_TEXT, PRIVACY_TEXT } from "../data/legalTexts";
 import DefaultAvatar from "../components/DefaultAvatar";
 import ProtectedImage from "../components/ProtectedImage";
 import WatermarkedProfilePhoto from "../components/WatermarkedProfilePhoto";
+import PremiumBadge from "../components/PremiumBadge";
 import './Home.css';
 import homeBannerImage from "../assets/Slider.png";
 import {
@@ -149,14 +150,14 @@ export default function Home() {
 
   const visibleProfiles = profiles.filter((profile) =>
     activeFilter === 'all' || profile.gender?.toLowerCase() === activeFilter
-  );
+  ).sort((a, b) => Number(Boolean(b.is_highlighted)) - Number(Boolean(a.is_highlighted)));
 
   return (
     <div>
       <div className="home-hero">
         <img className="home-hero-image" src={homeBannerImage} alt="Keralakkara Matrimony home banner" />
         <div className="hero-overlay"></div>
-        <div className="hero-content-wrapper" className={isAuthenticated ? "hero-content-wrapper authenticated" : "hero-content-wrapper"}>
+        <div className={isAuthenticated ? "hero-content-wrapper authenticated" : "hero-content-wrapper"}>
           
           {!isAuthenticated && <div className="hero-form-card">
             <div className="hero-form-header">
@@ -258,7 +259,7 @@ export default function Home() {
             return (
               <Link
                 key={profile.id}
-                className="profile-card"
+                className={`profile-card${profile.is_highlighted ? " profile-card--highlighted" : ""}`}
                 to={`/profiles/${profile.id}`}
                 aria-label={`View ${profile.full_name}'s profile`}
               >
@@ -270,6 +271,7 @@ export default function Home() {
                 />
                 <div className="profile-info">
                   <h3 className="home-profile-name">{profile.full_name || "Profile"}</h3>
+                  {profile.has_premium_badge ? <PremiumBadge /> : null}
                   <div className="home-profile-id">
                     <IdCard size={14} aria-hidden="true" />
                     <span>{profile.matrimony_id || "Not assigned"}</span>

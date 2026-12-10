@@ -2,6 +2,7 @@ import calendar
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -145,7 +146,16 @@ def get_active_membership(user, lock=False):
     queryset = Membership.objects.filter(
         user=user,
         status=Membership.Status.ACTIVE,
+        activated_at__lte=now,
         expires_at__gt=now,
+        order__user_id=user.pk,
+        order__status=RazorpayOrder.Status.PAID,
+        order__plan=F("plan"),
+        order__payment_id=F("payment_id"),
+    ).exclude(
+        payment_id="",
+    ).exclude(
+        order__payment_id__isnull=True,
     ).order_by("-activated_at", "-created_at")
     if lock:
         queryset = queryset.select_for_update()

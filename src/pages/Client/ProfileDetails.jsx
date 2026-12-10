@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
 import DefaultAvatar from "../../components/DefaultAvatar";
+import ProfileInterestActions from "../../components/ProfileInterestActions";
 import PremiumProfileInfo from "../../components/PremiumProfileInfo";
+import PremiumBadge from "../../components/PremiumBadge";
 import WatermarkedProfilePhoto from "../../components/WatermarkedProfilePhoto";
 import "./ProfileDetails.css";
 
@@ -16,7 +18,6 @@ export default function ProfileDetails() {
   const [loadedId, setLoadedId] = useState(null);
   const [failedPhotoUrl, setFailedPhotoUrl] = useState("");
   const [error, setError] = useState("");
-  const [actionFeedback, setActionFeedback] = useState({ type: "", text: "" });
   const loading = loadedId !== id;
 
   const token = localStorage.getItem("access_token");
@@ -24,6 +25,7 @@ export default function ProfileDetails() {
   useEffect(() => {
     if (!id) return;
 
+    setError("");
     // Fetch published profile details
     fetchWithTokenRefresh(`${API_URL}/registrations/published/${id}/`, {
       method: "GET",
@@ -59,48 +61,6 @@ export default function ProfileDetails() {
       });
   }, [id, token]);
 
-  const handleSendInterest = () => {
-    setActionFeedback({ type: "", text: "" });
-    fetchWithTokenRefresh(`${API_URL}/registrations/${id}/interest/`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.detail || "Unable to send interest.");
-        }
-        setActionFeedback({ type: "success", text: "Interest sent successfully." });
-      })
-      .catch((err) => {
-        setActionFeedback({ type: "error", text: err.message });
-      });
-  };
-
-  const handleShortlist = () => {
-    setActionFeedback({ type: "", text: "" });
-    fetchWithTokenRefresh(`${API_URL}/registrations/${id}/shortlist/`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.detail || "Unable to shortlist profile.");
-        }
-        setActionFeedback({ type: "success", text: "Profile added to shortlist." });
-      })
-      .catch((err) => {
-        setActionFeedback({ type: "error", text: err.message });
-      });
-  };
-
   if (loading) {
     return (
       <ClientLayout>
@@ -135,15 +95,6 @@ export default function ProfileDetails() {
           </button>
         </div>
 
-        {actionFeedback.text && (
-          <div
-            className={`alert-message ${actionFeedback.type}`}
-            style={{ marginBottom: "20px" }}
-          >
-            {actionFeedback.text}
-          </div>
-        )}
-
         {/* HEADER CARD */}
         <div className="details-header-card">
           <div className="details-header-left">
@@ -164,9 +115,7 @@ export default function ProfileDetails() {
               <h1>
                 {profile.full_name}
                 {profile.has_premium_badge ? (
-                  <span className="profile-tag" style={{ marginLeft: "10px", background: "#fef3c7", color: "#92400e" }}>
-                    ★ Premium Member
-                  </span>
+                  <PremiumBadge />
                 ) : null}
               </h1>
               <div className="details-matrimony-id">
@@ -181,14 +130,7 @@ export default function ProfileDetails() {
             </div>
           </div>
 
-          <div className="details-header-actions">
-            <button className="btn-action-primary" onClick={handleSendInterest}>
-              ♡ Send Interest
-            </button>
-            <button className="btn-action-secondary" onClick={handleShortlist}>
-              ☆ Shortlist
-            </button>
-          </div>
+          <ProfileInterestActions profileId={profile.id} />
         </div>
 
         {/* PERSONAL DETAILS */}

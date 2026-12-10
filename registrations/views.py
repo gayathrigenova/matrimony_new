@@ -14,7 +14,7 @@ from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Case, IntegerField, Max, Prefetch, Q, Value, When
 from django.db.models.functions import Coalesce
 from django.contrib.auth import get_user_model
@@ -66,6 +66,11 @@ from .verification import (
     send_mobile_otp,
 )
 from .services import publish_registration
+from .phone_utils import (
+    DUPLICATE_PHONE_MESSAGE,
+    normalize_phone_number,
+    registration_phone_exists,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -183,11 +188,27 @@ def _location_variants(field, value):
     return (value,)
 
 
-def _filter_location(queryset, field, value):
+def _query_filter_values(params, key):
+    values = []
+    for raw_value in params.getlist(key):
+        values.extend(
+            value.strip()
+            for value in raw_value.split(",")
+            if value.strip()
+        )
+    return tuple(dict.fromkeys(values))
+
+
+def _filter_locations(queryset, field, values):
     condition = Q()
-    for variant in _location_variants(field, value):
-        condition |= Q(**{f"{field}__iexact": variant})
+    for value in values:
+        for variant in _location_variants(field, value):
+            condition |= Q(**{f"{field}__iexact": variant})
     return queryset.filter(condition)
+
+
+def _filter_location(queryset, field, value):
+    return _filter_locations(queryset, field, (value,))
 
 
 @lru_cache(maxsize=1)
@@ -349,11 +370,15 @@ class RegistrationAvailabilityView(APIView):
         errors = {}
         email = str(request.data.get("email", "")).strip().lower()
         phone = str(request.data.get("phone", "")).strip()
+        phone_country_code = str(
+            request.data.get("phone_country_code", "+91")
+        ).strip()
         User = get_user_model()
         if email and User.objects.matching_email(email).exists():
             errors["email"] = DUPLICATE_EMAIL_MESSAGE
-        if phone and Registration.objects.filter(phone__iexact=phone).exists():
-            errors["phone"] = "This phone number is already registered. Please use a different number."
+        phone = normalize_phone_number(phone, phone_country_code)
+        if phone and registration_phone_exists(phone, phone_country_code):
+            errors["phone"] = DUPLICATE_PHONE_MESSAGE
         return Response({"available": not errors, "errors": errors})
 
 
@@ -433,6 +458,7 @@ class VerificationStartView(APIView):
         phone_country_code = str(
             request.data.get("phone_country_code", "+91")
         ).strip()
+        phone = normalize_phone_number(phone, phone_country_code)
         field = "email" if channel == "email" else "phone"
         contact = email if channel == "email" else phone
         if not contact:
@@ -457,23 +483,32 @@ class VerificationStartView(APIView):
                 {"phone_country_code": "Enter a valid mobile country code."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        elif not phone:
+            return Response(
+                {"phone": "Enter a valid mobile number."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         User = get_user_model()
         already_registered = (
             User.objects.matching_email(contact).exists()
             if channel == "email"
-            else Registration.objects.filter(phone__iexact=contact).exists()
+            else registration_phone_exists(contact, phone_country_code)
         )
         if already_registered:
             key = "email" if channel == "email" else "phone"
             message = (
                 DUPLICATE_EMAIL_MESSAGE
                 if channel == "email"
-                else "This phone number is already registered."
+                else DUPLICATE_PHONE_MESSAGE
             )
             return Response(
                 {
-                    "detail": "Please use available contact information.",
+                    "detail": (
+                        message
+                        if channel == "mobile"
+                        else "Please use available contact information."
+                    ),
                     "errors": {key: message},
                 },
                 status=status.HTTP_400_BAD_REQUEST,
@@ -638,6 +673,7 @@ class VerificationStartView(APIView):
         phone_country_code = str(
             request.data.get("phone_country_code", "+91")
         ).strip()
+        phone = normalize_phone_number(phone, phone_country_code)
         if not email or not phone:
             return Response(
                 {"detail": "Email and mobile number are required."},
@@ -664,11 +700,16 @@ class VerificationStartView(APIView):
         User = get_user_model()
         if User.objects.matching_email(email).exists():
             errors["email"] = DUPLICATE_EMAIL_MESSAGE
-        if Registration.objects.filter(phone__iexact=phone).exists():
-            errors["phone"] = "This phone number is already registered."
+        if registration_phone_exists(phone, phone_country_code):
+            errors["phone"] = DUPLICATE_PHONE_MESSAGE
         if errors:
+            detail = (
+                DUPLICATE_PHONE_MESSAGE
+                if "phone" in errors
+                else "Please use available contact information."
+            )
             return Response(
-                {"detail": "Please use available contact information.", "errors": errors},
+                {"detail": detail, "errors": errors},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -1124,21 +1165,27 @@ class GuestSearchView(generics.ListAPIView):
         if caste:
             queryset = queryset.filter(caste__icontains=caste)
 
-        state = params.get("state", "").strip()
-        if state:
-            queryset = _filter_location(queryset, "state", state)
+        states = _query_filter_values(params, "state")
+        if states:
+            queryset = _filter_locations(queryset, "state", states)
 
-        district = params.get("district_exact", params.get("district", "")).strip()
-        if district:
-            queryset = _filter_location(queryset, "district", district)
+        districts = (
+            _query_filter_values(params, "district_exact")
+            or _query_filter_values(params, "district")
+        )
+        if districts:
+            queryset = _filter_locations(queryset, "district", districts)
 
         city = params.get("city", "").strip()
         if city:
             queryset = _filter_location(queryset, "city", city)
 
-        birth_star = params.get("birth_star")
-        if birth_star:
-            queryset = queryset.filter(birth_star__iexact=birth_star)
+        birth_stars = _query_filter_values(params, "birth_star")
+        if birth_stars:
+            birth_star_filter = Q()
+            for birth_star in birth_stars:
+                birth_star_filter |= Q(birth_star__iexact=birth_star)
+            queryset = queryset.filter(birth_star_filter)
 
         age_from = params.get("age_from")
         age_to = params.get("age_to")
@@ -1314,12 +1361,13 @@ class PublishedRegistrationListView(generics.ListAPIView):
                 gender__iexact=gender
             )
 
-        birth_star = params.get("birth_star")
+        birth_stars = _query_filter_values(params, "birth_star")
 
-        if birth_star:
-            queryset = queryset.filter(
-                birth_star__iexact=birth_star
-            )
+        if birth_stars:
+            birth_star_filter = Q()
+            for birth_star in birth_stars:
+                birth_star_filter |= Q(birth_star__iexact=birth_star)
+            queryset = queryset.filter(birth_star_filter)
 
         # -------------------------------------------------
         # CASTE
@@ -1332,13 +1380,13 @@ class PublishedRegistrationListView(generics.ListAPIView):
                 caste__icontains=caste
             )
 
-        state = params.get("state", "").strip()
-        if state:
-            queryset = _filter_location(queryset, "state", state)
+        states = _query_filter_values(params, "state")
+        if states:
+            queryset = _filter_locations(queryset, "state", states)
 
-        district_exact = params.get("district_exact", "").strip()
-        if district_exact:
-            queryset = _filter_location(queryset, "district", district_exact)
+        district_exact_values = _query_filter_values(params, "district_exact")
+        if district_exact_values:
+            queryset = _filter_locations(queryset, "district", district_exact_values)
 
         city = params.get("city", "").strip()
         if city:
@@ -1359,12 +1407,12 @@ class PublishedRegistrationListView(generics.ListAPIView):
         # DISTRICT
         # -------------------------------------------------
 
-        district = params.get("district")
-
-        if district:
-            queryset = queryset.filter(
-                district__icontains=district
-            )
+        districts = _query_filter_values(params, "district")
+        if districts:
+            district_filter = Q()
+            for district in districts:
+                district_filter |= Q(district__icontains=district)
+            queryset = queryset.filter(district_filter)
 
         # -------------------------------------------------
         # EDUCATION
@@ -2108,7 +2156,38 @@ class ProfileViewCreateView(APIView):
 
 class SendInterestView(APIView):
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsClientUser]
+
+    def get(self, request, pk):
+        try:
+            profile = Registration.objects.select_related("user").get(
+                pk=pk,
+                status=Registration.Status.PUBLISHED,
+                user__is_active=True,
+            )
+        except Registration.DoesNotExist:
+            return Response(
+                {"detail": "Published profile not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        interest = None
+        if profile.user_id != request.user.id:
+            interest = (
+                Interest.objects.filter(
+                    sender=request.user,
+                    receiver=profile.user,
+                )
+                .exclude(status=Interest.Status.WITHDRAWN)
+                .order_by("-created_at")
+                .first()
+            )
+
+        return Response({
+            "is_self": profile.user_id == request.user.id,
+            "interest_id": interest.pk if interest else None,
+            "status": interest.status if interest else None,
+        })
 
     def post(self, request, pk):
 
@@ -2141,31 +2220,60 @@ class SendInterestView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        interest, created = Interest.objects.get_or_create(
-            sender=request.user,
-            receiver=profile.user,
-            defaults={
-                "status": Interest.Status.PENDING
-            }
-        )
-
-        if not created:
-
+        try:
+            with transaction.atomic():
+                existing = (
+                    Interest.objects.filter(
+                        sender=request.user,
+                        receiver=profile.user,
+                    )
+                    .exclude(status=Interest.Status.WITHDRAWN)
+                    .order_by("-created_at")
+                    .first()
+                )
+                if existing:
+                    return Response(
+                        {
+                            "detail": "An interest already exists for this profile.",
+                            "interest_id": existing.pk,
+                            "status": existing.status,
+                        },
+                        status=status.HTTP_409_CONFLICT,
+                    )
+                interest = Interest.objects.create(
+                    sender=request.user,
+                    receiver=profile.user,
+                    status=Interest.Status.PENDING,
+                )
+        except IntegrityError:
+            existing = (
+                Interest.objects.filter(
+                    sender=request.user,
+                    receiver=profile.user,
+                )
+                .exclude(status=Interest.Status.WITHDRAWN)
+                .order_by("-created_at")
+                .first()
+            )
+            if not existing:
+                raise
             return Response(
                 {
-                    "detail": (
-                        "Interest already sent "
-                        "to this profile."
-                    )
+                    "detail": "An interest already exists for this profile.",
+                    "interest_id": existing.pk,
+                    "status": existing.status,
                 },
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_409_CONFLICT,
             )
 
         # The profile's persisted verification flag is set only by the verified
         # registration flow. Legacy profiles without that proof receive no SMS.
         if profile.phone_verified and profile.phone:
             try:
-                send_interest_notification(profile.phone)
+                send_interest_notification(
+                    profile.phone,
+                    profile.phone_country_code,
+                )
             except Exception:
                 logger.exception(
                     "Interest SMS delivery failed for interest_id=%s.",
@@ -2177,9 +2285,48 @@ class SendInterestView(APIView):
                 "message": (
                     "Interest sent successfully."
                 ),
+                "interest_id": interest.pk,
                 "status": interest.status,
             },
             status=status.HTTP_201_CREATED
+        )
+
+
+class CancelInterestView(APIView):
+    permission_classes = [IsClientUser]
+
+    def post(self, request, pk):
+        try:
+            with transaction.atomic():
+                interest = Interest.objects.select_for_update().get(
+                    pk=pk,
+                    sender=request.user,
+                )
+                if interest.status != Interest.Status.PENDING:
+                    return Response(
+                        {
+                            "detail": "Only a pending interest can be cancelled.",
+                            "interest_id": interest.pk,
+                            "status": interest.status,
+                        },
+                        status=status.HTTP_409_CONFLICT,
+                    )
+
+                interest.status = Interest.Status.WITHDRAWN
+                interest.save(update_fields=["status", "updated_at"])
+        except Interest.DoesNotExist:
+            return Response(
+                {"detail": "Interest record not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        return Response(
+            {
+                "message": "Interest cancelled successfully.",
+                "interest_id": interest.pk,
+                "status": interest.status,
+            },
+            status=status.HTTP_200_OK,
         )
 
 
@@ -2189,7 +2336,7 @@ class SendInterestView(APIView):
 
 class UpdateInterestView(APIView):
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsClientUser]
 
     def post(self, request, pk):
 
@@ -2213,36 +2360,34 @@ class UpdateInterestView(APIView):
             )
 
         try:
+            with transaction.atomic():
+                interest = Interest.objects.select_for_update().get(
+                    id=pk,
+                    receiver=request.user,
+                )
+                if interest.status != Interest.Status.PENDING:
+                    return Response(
+                        {
+                            "detail": "Only a pending interest can be updated.",
+                            "status": interest.status,
+                        },
+                        status=status.HTTP_409_CONFLICT,
+                    )
 
-            interest = Interest.objects.get(
-                id=pk,
-                receiver=request.user
-            )
-
+                interest.status = (
+                    Interest.Status.ACCEPTED
+                    if action == "accept"
+                    else Interest.Status.DECLINED
+                )
+                interest.is_read = True
+                interest.save(update_fields=["status", "is_read", "updated_at"])
         except Interest.DoesNotExist:
-
             return Response(
                 {
-                    "detail": (
-                        "Interest record not found."
-                    )
+                    "detail": "Interest record not found."
                 },
                 status=status.HTTP_404_NOT_FOUND
             )
-
-        if action == "accept":
-
-            interest.status = (
-                Interest.Status.ACCEPTED
-            )
-
-        else:
-
-            interest.status = (
-                Interest.Status.DECLINED
-            )
-
-        interest.save()
 
         return Response(
             {
@@ -2264,7 +2409,7 @@ class ReceivedInterestsListView(
 ):
 
     serializer_class = InterestSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsClientUser]
 
     def get_queryset(self):
 
@@ -2282,7 +2427,7 @@ class SentInterestsListView(
 ):
 
     serializer_class = InterestSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsClientUser]
 
     def get_queryset(self):
 
@@ -2291,13 +2436,62 @@ class SentInterestsListView(
         ).order_by("-created_at")
 
 
+class MarkReceivedInterestsReadView(APIView):
+    permission_classes = [IsClientUser]
+
+    def post(self, request):
+        updated = Interest.objects.filter(
+            receiver=request.user,
+            is_read=False,
+        ).update(is_read=True)
+        return Response({"updated_count": updated}, status=status.HTTP_200_OK)
+
+
+class InterestUnreadCountView(APIView):
+    permission_classes = [IsClientUser]
+
+    def get(self, request):
+        count = Interest.objects.filter(
+            receiver=request.user,
+            status=Interest.Status.PENDING,
+            is_read=False,
+        ).count()
+        return Response({"unread_count": count}, status=status.HTTP_200_OK)
+
+
 # =========================================================
 # CLIENT - ADD SHORTLIST
 # =========================================================
 
 class ShortlistProfileView(APIView):
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsClientUser]
+
+    def get(self, request, pk):
+        try:
+            profile = Registration.objects.get(
+                pk=pk,
+                status=Registration.Status.PUBLISHED,
+                user__is_active=True,
+            )
+        except Registration.DoesNotExist:
+            return Response(
+                {"detail": "Published profile not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        is_self = profile.user_id == request.user.id
+        return Response({
+            "is_self": is_self,
+            "is_shortlisted": (
+                False
+                if is_self
+                else Shortlist.objects.filter(
+                    user=request.user,
+                    profile=profile,
+                ).exists()
+            ),
+        })
 
     def post(self, request, pk):
 
@@ -2338,14 +2532,14 @@ class ShortlistProfileView(APIView):
         )
 
         if not created:
-
             return Response(
                 {
                     "detail": (
                         "Profile already shortlisted."
-                    )
+                    ),
+                    "is_shortlisted": True,
                 },
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_409_CONFLICT
             )
 
         return Response(
@@ -2364,7 +2558,7 @@ class ShortlistProfileView(APIView):
 
 class RemoveShortlistView(APIView):
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsClientUser]
 
     def delete(self, request, pk):
 
@@ -2404,7 +2598,7 @@ class ShortlistListView(
 ):
 
     serializer_class = ShortlistSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsClientUser]
 
     def get_queryset(self):
 

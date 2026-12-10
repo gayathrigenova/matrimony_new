@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
 import ProfileImage from "../../components/ProfileImage";
+import PremiumBadge from "../../components/PremiumBadge";
 import "./SearchMatches.css";
 
 
@@ -292,7 +293,7 @@ export default function SearchMatches() {
                     <h3 className="profile-card-name">
                       {profile.full_name}
                       {profile.has_premium_badge ? (
-                        <span className="profile-premium-badge">★ Premium</span>
+                        <PremiumBadge />
                       ) : null}
                     </h3>
                     <div className="profile-card-id">

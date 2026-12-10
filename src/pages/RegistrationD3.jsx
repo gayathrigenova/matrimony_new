@@ -8,6 +8,13 @@ import indianLocationData from "../../registrations/data/indian_locations.json";
 
 const DUPLICATE_EMAIL_MESSAGE =
   "This email address is already registered. Please use a different email address.";
+const DUPLICATE_PHONE_MESSAGE =
+  "This mobile number is already registered. Please use another number.";
+
+const isDuplicatePhoneError = (value) => {
+  const message = Array.isArray(value) ? value.join(" ") : String(value || "");
+  return /already registered/i.test(message);
+};
 
 export default function RegistrationStep3() {
   const navigate = useNavigate();
@@ -286,7 +293,13 @@ export default function RegistrationStep3() {
     }
     if (mobileChanged) {
       setVerification((current) => current
-        ? { ...current, mobileVerified: false }
+        ? {
+          ...current,
+          mobileStarted: false,
+          mobileVerified: false,
+          mobileExpiresAt: 0,
+          mobileResendAfter: 0,
+        }
         : current);
       setVerificationToken("");
       setMobileOtp("");
@@ -295,6 +308,28 @@ export default function RegistrationStep3() {
       setOtpErrors((current) => ({ ...current, mobile: "" }));
       setVerificationMessage({ type: "info", text: "Mobile number changed. Verify the new mobile number." });
     }
+  };
+
+  const handleDuplicatePhone = () => {
+    setLoginErrors((prev) => ({
+      ...prev,
+      loginPhone: DUPLICATE_PHONE_MESSAGE,
+    }));
+    setVerification((current) => current
+      ? {
+        ...current,
+        mobileStarted: false,
+        mobileVerified: false,
+        mobileExpiresAt: 0,
+        mobileResendAfter: 0,
+      }
+      : current);
+    setVerificationToken("");
+    setMobileOtp("");
+    setChannelMessages((current) => ({ ...current, mobile: null }));
+    setResendMessages((current) => ({ ...current, mobile: null }));
+    setOtpErrors((current) => ({ ...current, mobile: "" }));
+    setVerificationMessage({ type: "", text: "" });
   };
 
   const handleStartVerification = async (channel) => {
@@ -332,6 +367,16 @@ export default function RegistrationStep3() {
       });
       const result = await readApiResponse(response);
       if (!response.ok) {
+        if (
+          channel === "mobile"
+          && (
+            isDuplicatePhoneError(result.errors?.phone)
+            || isDuplicatePhoneError(result.detail)
+          )
+        ) {
+          handleDuplicatePhone();
+          return;
+        }
         if (channel === "email" && result.errors?.email) {
           setLoginErrors((prev) => ({
             ...prev,
@@ -509,6 +554,8 @@ export default function RegistrationStep3() {
     if (!loginData.loginEmail.trim()) errors.loginEmail = "Email is required.";
     if (Object.keys(errors).length > 0) { setLoginErrors(errors); return; }
 
+    if (loginErrors.loginPhone === DUPLICATE_PHONE_MESSAGE) return;
+
     if (!verification?.emailVerified || !verification?.mobileVerified || !verificationToken) {
       setVerificationMessage({ type: "error", text: "Verify both your email address and mobile number before submitting." });
       return;
@@ -521,11 +568,21 @@ export default function RegistrationStep3() {
       const availRes = await fetch(`${API_URL}/registrations/availability/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: loginData.loginEmail.trim().toLowerCase(), phone: loginData.loginPhone.trim() }),
+        body: JSON.stringify({
+          email: loginData.loginEmail.trim().toLowerCase(),
+          phone: loginData.loginPhone.trim(),
+          phone_country_code: loginData.loginCountryCode,
+        }),
       });
       const avail = await readApiResponse(availRes);
       if (avail.errors?.email || avail.errors?.phone) {
-        setLoginErrors((prev) => ({ ...prev, loginEmail: avail.errors.email || "", loginPhone: avail.errors.phone || "" }));
+        if (avail.errors.phone) handleDuplicatePhone();
+        if (avail.errors.email) {
+          setLoginErrors((prev) => ({
+            ...prev,
+            loginEmail: avail.errors.email,
+          }));
+        }
         return;
       }
       if (!availRes.ok) throw new Error(avail.detail || "Could not check contact details.");
@@ -576,6 +633,10 @@ export default function RegistrationStep3() {
       const result = await readApiResponse(response);
 
       if (!response.ok) {
+        if (isDuplicatePhoneError(result.phone)) {
+          handleDuplicatePhone();
+          return;
+        }
         if (result.verification_token) {
           const verificationError = Array.isArray(result.verification_token)
             ? result.verification_token.join(" ")
@@ -1101,15 +1162,17 @@ export default function RegistrationStep3() {
                     type="button"
                     className="reg3-otp-send-btn"
                     onClick={() => handleStartVerification("mobile")}
-                    disabled={startingChannel !== null || !phoneValid || (verification?.mobileStarted && !allCodesExpired)}
+                    disabled={startingChannel !== null || !phoneValid || loginErrors.loginPhone === DUPLICATE_PHONE_MESSAGE || (verification?.mobileStarted && !allCodesExpired)}
                   >
                     {startingChannel === "mobile" ? "Sending..." : "Send OTP"}
                   </button>
                 </div>
                 {loginErrors.loginPhone && <small className="reg3-field-error" role="alert">{loginErrors.loginPhone}</small>}
-                <p className={`reg3-channel-status${verification?.mobileVerified ? " verified" : ""}`}>
-                  Mobile: {verification?.mobileVerified ? "Verified ✓" : "Not Verified"}
-                </p>
+                {loginErrors.loginPhone !== DUPLICATE_PHONE_MESSAGE && (
+                  <p className={`reg3-channel-status${verification?.mobileVerified ? " verified" : ""}`}>
+                    Mobile: {verification?.mobileVerified ? "Verified ✓" : "Not Verified"}
+                  </p>
+                )}
                 {channelMessages.mobile && (
                   <small className={`reg3-channel-msg ${channelMessages.mobile.type}`} role={channelMessages.mobile.type === "error" ? "alert" : "status"}>
                     {channelMessages.mobile.text}

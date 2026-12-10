@@ -11,6 +11,7 @@ export default function ClientLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileError, setProfileError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [unreadInterestCount, setUnreadInterestCount] = useState(0);
 
   const token = localStorage.getItem("access_token");
 
@@ -66,6 +67,50 @@ export default function ClientLayout({ children }) {
       });
   }, [token, navigate]);
 
+  useEffect(() => {
+    if (!token) {
+      setUnreadInterestCount(0);
+      return undefined;
+    }
+
+    let active = true;
+    let requestInProgress = false;
+    const fetchUnreadInterestCount = async () => {
+      if (requestInProgress) return;
+      requestInProgress = true;
+      try {
+        const response = await fetchWithTokenRefresh(
+          `${API_URL}/registrations/interests/unread-count/`,
+        );
+        const data = await readApiResponse(response);
+        if (!response.ok) {
+          throw new Error(data.detail || "Unable to load unread interests.");
+        }
+        if (active && Number.isInteger(data.unread_count)) {
+          setUnreadInterestCount(Math.max(0, data.unread_count));
+        }
+      } catch (error) {
+        if (active) {
+          console.error("Unread interests error:", error.message);
+        }
+      } finally {
+        requestInProgress = false;
+      }
+    };
+
+    fetchUnreadInterestCount();
+    const intervalId = window.setInterval(fetchUnreadInterestCount, 15000);
+    window.addEventListener("focus", fetchUnreadInterestCount);
+    window.addEventListener("interests-updated", fetchUnreadInterestCount);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", fetchUnreadInterestCount);
+      window.removeEventListener("interests-updated", fetchUnreadInterestCount);
+    };
+  }, [token]);
+
   const isActive = (path) => {
     if (path === "/dashboard" && location.pathname === "/dashboard") return true;
     if (path !== "/dashboard" && location.pathname.startsWith(path)) return true;
@@ -119,17 +164,6 @@ export default function ClientLayout({ children }) {
           </button>
 
           <button
-            className={`nav-item ${isActive("/search-matches") ? "active" : ""}`}
-            onClick={() => {
-              navigate("/search-matches");
-              setSidebarOpen(false);
-            }}
-          >
-            <span className="nav-icon">⌕</span>
-            <span>Search Matches</span>
-          </button>
-
-          <button
             className={`nav-item ${isActive("/interests") ? "active" : ""}`}
             onClick={() => {
               navigate("/interests");
@@ -138,6 +172,14 @@ export default function ClientLayout({ children }) {
           >
             <span className="nav-icon">♡</span>
             <span>Interests</span>
+            {unreadInterestCount > 0 && (
+              <span
+                className="nav-notification-badge"
+                aria-label={`${unreadInterestCount} unread incoming interests`}
+              >
+                {unreadInterestCount}
+              </span>
+            )}
           </button>
 
           <button

@@ -15,6 +15,7 @@ export default function Interests() {
   const [sentInterests, setSentInterests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [readStatusError, setReadStatusError] = useState("");
   const [startingConversationId, setStartingConversationId] = useState(null);
   const [conversationError, setConversationError] = useState(null);
 
@@ -29,8 +30,31 @@ export default function Interests() {
 
     setLoading(true);
     setError("");
+    setReadStatusError("");
 
     try {
+      try {
+        const readResponse = await fetchWithTokenRefresh(
+          `${API_URL}/registrations/interests/received/mark-read/`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          },
+        );
+        const readData = await readResponse.json().catch(() => ({}));
+        if (!readResponse.ok) {
+          throw new Error(readData.detail || "Could not mark incoming interests as read.");
+        }
+        window.dispatchEvent(new Event("interests-updated"));
+      } catch (readError) {
+        console.error("Interest read status error:", readError);
+        setReadStatusError(
+          readError.message || "Could not mark incoming interests as read.",
+        );
+      }
+
       const [receivedResponse, sentResponse] = await Promise.all([
         fetchWithTokenRefresh(`${API_URL}/registrations/interests/received/`, {
           headers: {
@@ -153,14 +177,14 @@ export default function Interests() {
   // FILTER LISTS
   // =========================================================
 
-  // Received interests except declined ones
+  // Active incoming interests
   const receivedList = receivedInterests.filter(
-    (item) => item.status !== "DECLINED"
+    (item) => !["DECLINED", "WITHDRAWN"].includes(item.status)
   );
 
-  // Sent interests except declined ones
+  // Active outgoing interests
   const sentList = sentInterests.filter(
-    (item) => item.status !== "DECLINED"
+    (item) => !["DECLINED", "WITHDRAWN"].includes(item.status)
   );
 
   // Rejected interests
@@ -173,6 +197,12 @@ export default function Interests() {
     ...sentInterests,
   ].filter(
     (item) => item.status === "DECLINED"
+  );
+  const withdrawnList = [
+    ...receivedInterests,
+    ...sentInterests,
+  ].filter(
+    (item) => item.status === "WITHDRAWN"
   );
 
   // =========================================================
@@ -187,6 +217,8 @@ export default function Interests() {
     listToDisplay = sentList;
   } else if (activeTab === "rejected") {
     listToDisplay = rejectedList;
+  } else if (activeTab === "withdrawn") {
+    listToDisplay = withdrawnList;
   }
 
   // =========================================================
@@ -202,6 +234,10 @@ export default function Interests() {
       return "No Interests Sent Yet";
     }
 
+    if (activeTab === "withdrawn") {
+      return "No Withdrawn Interests";
+    }
+
     return "No Rejected Interests";
   };
 
@@ -212,6 +248,10 @@ export default function Interests() {
 
     if (activeTab === "sent") {
       return "You have not sent interest requests to any members yet.";
+    }
+
+    if (activeTab === "withdrawn") {
+      return "Withdrawn interest requests will remain available here.";
     }
 
     return "Rejected interest requests will appear here.";
@@ -237,6 +277,11 @@ export default function Interests() {
             to other members.
           </p>
         </div>
+        {readStatusError && (
+          <p className="interest-message-error" role="alert">
+            {readStatusError}
+          </p>
+        )}
 
         {/* =================================================
             TABS
@@ -278,6 +323,16 @@ export default function Interests() {
             onClick={() => setActiveTab("rejected")}
           >
             Rejected ({rejectedList.length})
+          </button>
+
+          <button
+            type="button"
+            className={`tab-button ${
+              activeTab === "withdrawn" ? "active" : ""
+            }`}
+            onClick={() => setActiveTab("withdrawn")}
+          >
+            Withdrawn ({withdrawnList.length})
           </button>
 
         </div>
@@ -443,7 +498,9 @@ export default function Interests() {
                     >
                       {activeTab === "rejected"
                         ? "Rejected"
-                        : item.status}
+                        : item.status === "WITHDRAWN"
+                          ? "Withdrawn"
+                          : item.status}
                     </span>
                   )}
 

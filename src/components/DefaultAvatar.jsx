@@ -1,40 +1,65 @@
-/* Default profile avatar — shown when no photo is available.
-   Renders a light-grey box with a centred SVG person silhouette.
-   Props:
-     className  – extra CSS class(es) forwarded to the wrapper div
-     style      – inline styles forwarded to the wrapper div
-     size       – icon size in px (default 64)
-*/
+import maleProfilePlaceholder from "../assets/male.jpg";
+import femaleProfilePlaceholder from "../assets/female.png";
+
 export default function DefaultAvatar({ className = "", style, size = 64, gender }) {
-  const normalizedGender = gender?.trim().toLowerCase();
-  const isFemale = normalizedGender === "female";
+  const normalizedGender = typeof gender === "string" ? gender.trim().toLowerCase() : "";
+  const silhouette = normalizedGender === "male"
+    ? "male"
+    : normalizedGender === "female"
+      ? "female"
+      : "neutral";
+  const labels = {
+    male: "Male profile placeholder",
+    female: "Female profile placeholder",
+    neutral: "Profile placeholder",
+  };
+  const image = silhouette === "male"
+    ? maleProfilePlaceholder
+    : silhouette === "female"
+      ? femaleProfilePlaceholder
+      : null;
 
   return (
-    <div className={`default-avatar ${className}`} style={style} aria-label="No profile photo" role="img">
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 64 64"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-      >
-        {isFemale ? (
-          <>
-            <path
-              d="M17 31c-3-14 3-24 15-24s18 10 15 24l-2 15h-7l1-13H25l1 13h-7l-2-15Z"
-              fill="#b0bec5"
-            />
-            <circle cx="32" cy="22" r="10" fill="#b0bec5" />
-            <path d="M8 56c0-13.255 10.745-24 24-24s24 10.745 24 24" fill="#b0bec5" />
-          </>
-        ) : (
-          <>
-            <circle cx="32" cy="22" r="12" fill="#b0bec5" />
-            <path d="M8 56c0-13.255 10.745-24 24-24s24 10.745 24 24" fill="#b0bec5" />
-          </>
-        )}
-      </svg>
+    <div
+      className={`default-avatar ${className}`}
+      style={{
+        display: "grid",
+        placeItems: "center",
+        ...(!className ? { width: size, height: size } : {}),
+        ...style,
+      }}
+      aria-label={labels[silhouette]}
+      role="img"
+    >
+      {image ? (
+        <img
+          src={image}
+          alt=""
+          aria-hidden="true"
+          style={{
+            display: "block",
+            width: "80%",
+            height: "80%",
+            objectFit: "contain",
+            objectPosition: "center",
+          }}
+        />
+      ) : (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 64 64"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+        >
+          <circle cx="32" cy="32" r="32" fill="#f1f1f1" />
+          <circle cx="32" cy="23" r="11" fill="#111" />
+          <path
+            fill="#111"
+            d="M7 64c1-13 11-22 25-22s24 9 25 22H7Z"
+          />
+        </svg>
+      )}
     </div>
   );
 }

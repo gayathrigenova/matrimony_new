@@ -22,6 +22,7 @@
 
 .interests-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   border-bottom: 2px solid var(--border);
   margin-bottom: 24px;
@@ -126,6 +127,18 @@
 .status-tag.pending { background: #fff4df; color: #c28b36; }
 .status-tag.accepted { background: #e9f6f1; color: #3c9277; }
 .status-tag.declined { background: #fae9e9; color: #c66767; }
+.status-tag.withdrawn { background: #f1f3f5; color: #596579; }
+
+@media (max-width: 640px) {
+  .interests-tabs {
+    gap: 6px;
+  }
+
+  .tab-button {
+    flex: 1 1 calc(50% - 6px);
+    padding: 10px 8px;
+  }
+}
 
 .btn-accept {
   background: #38a169;

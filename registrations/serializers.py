@@ -17,6 +17,11 @@ from .models import (
     Message,
     VerificationChallenge,
 )
+from .phone_utils import (
+    DUPLICATE_PHONE_MESSAGE,
+    normalize_phone_number,
+    registration_phone_exists,
+)
 from notifications.emailing import (
     notify_admin_new_registration,
     notify_registration_completed,
@@ -179,11 +184,12 @@ class RegistrationSerializer(serializers.ModelSerializer):
         return value
 
     def validate_phone(self, value):
-        value = value.strip()
-        if value and Registration.objects.filter(phone__iexact=value).exists():
-            raise serializers.ValidationError(
-                "This phone number is already registered. Please use a different number."
-            )
+        phone_country_code = str(
+            self.initial_data.get("phone_country_code", "+91")
+        ).strip()
+        value = normalize_phone_number(value, phone_country_code)
+        if value and registration_phone_exists(value, phone_country_code):
+            raise serializers.ValidationError(DUPLICATE_PHONE_MESSAGE)
         return value or None
 
     def validate(self, attrs):
@@ -281,8 +287,10 @@ class RegistrationSerializer(serializers.ModelSerializer):
             if User.objects.matching_email(email).exists():
                 raise serializers.ValidationError({"email": DUPLICATE_EMAIL_MESSAGE}) from None
             phone = validated_data.get("phone")
-            if phone and Registration.objects.filter(phone__iexact=phone).exists():
-                raise serializers.ValidationError({"phone": "This phone number is already registered. Please use a different number."}) from None
+            if phone and registration_phone_exists(phone, phone_country_code):
+                raise serializers.ValidationError(
+                    {"phone": DUPLICATE_PHONE_MESSAGE}
+                ) from None
             raise
 
 
@@ -458,6 +466,9 @@ class FeaturedProfileSerializer(PublicProfileSerializer):
             "district",
             "state",
             "blurred_photo_url",
+            "membership_tier",
+            "is_highlighted",
+            "has_premium_badge",
         ]
 
     def get_blurred_photo_url(self, obj):
@@ -486,6 +497,7 @@ class GuestProfileSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "full_name",
+            "gender",
             "age",
             "education",
             "education_level",
@@ -920,8 +932,10 @@ class InterestSerializer(serializers.ModelSerializer):
             "city",
             "profile_photo_url",
             "status",
+            "is_read",
             "created_at",
         ]
+        read_only_fields = ["is_read"]
 
     def get_registration(self, user):
         return user.registrations.order_by("-created_at").first()

@@ -4,6 +4,7 @@ import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../api.js";
 import PremiumProfileInfo from "../components/PremiumProfileInfo";
 import WatermarkedProfilePhoto from "../components/WatermarkedProfilePhoto";
 import DefaultAvatar from "../components/DefaultAvatar";
+import PremiumBadge from "../components/PremiumBadge";
 import "./ProfileDetails.css";
 import { useContentProtection } from "../hooks/useContentProtection";
 
@@ -212,9 +213,7 @@ export default function ProfileDetails() {
           <h1>
             {profile.full_name || "Profile"}
             {profile.has_premium_badge ? (
-              <span className="public-profile-id" style={{ marginLeft: "10px", background: "#fef3c7", color: "#92400e" }}>
-                ★ Premium Member
-              </span>
+              <PremiumBadge />
             ) : null}
           </h1>
           <ProfileDetailGrid details={summaryDetails} />

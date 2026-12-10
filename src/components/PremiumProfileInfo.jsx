@@ -23,28 +23,43 @@ export default function PremiumProfileInfo({ profileId, profile = null }) {
   const [contact, setContact] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [membershipStatusError, setMembershipStatusError] = useState("");
 
   useEffect(() => {
     if (!token || !profileId) return;
 
     let active = true;
+    let membershipChanged = false;
+    const handleMembershipChange = (event) => {
+      if (!event?.detail) return;
+      membershipChanged = true;
+      setContactsRemaining(event.detail.contacts_remaining);
+      setHoroscopeAccess(Boolean(event.detail.horoscope_access || profile?.horoscope_url));
+      setMembershipStatusError("");
+    };
+    window.addEventListener("membership-change", handleMembershipChange);
+
     fetchWithTokenRefresh(`${API_URL}/memberships/status/`)
       .then(async (response) => {
         const data = await readApiResponse(response);
         if (!response.ok) {
           throw new Error(data.detail || "Unable to load membership details.");
         }
-        if (active) {
+        if (active && !membershipChanged) {
           setContactsRemaining(data.contacts_remaining);
           setHoroscopeAccess(Boolean(data.horoscope_access || profile?.horoscope_url));
+          setMembershipStatusError("");
         }
       })
       .catch((requestError) => {
-        if (active) setError(requestError.message || "Unable to load contact credits.");
+        if (active) {
+          setMembershipStatusError(requestError.message || "Unable to load membership details.");
+        }
       });
 
     return () => {
       active = false;
+      window.removeEventListener("membership-change", handleMembershipChange);
     };
   }, [profileId, token, profile?.horoscope_url]);
 
@@ -123,6 +138,11 @@ export default function PremiumProfileInfo({ profileId, profile = null }) {
             )}
           </>
         )}
+        {membershipStatusError ? (
+          <span className="premium-profile-info-status" role="status">
+            Membership details are temporarily unavailable. Contact access will still be checked securely.
+          </span>
+        ) : null}
         {error ? <span className="premium-profile-info-error" role="alert">{error}</span> : null}
       </div>
 

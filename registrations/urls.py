@@ -26,9 +26,12 @@ from .views import (
     MyHoroscopeFileView,
     ProfileViewCreateView,
     SendInterestView,
+    CancelInterestView,
     UpdateInterestView,
     ReceivedInterestsListView,
     SentInterestsListView,
+    MarkReceivedInterestsReadView,
+    InterestUnreadCountView,
     ShortlistProfileView,
     RemoveShortlistView,
     ShortlistListView,
@@ -153,11 +156,29 @@ urlpatterns = [
         name="update-interest"
     ),
 
+    path(
+        "interest/<int:pk>/cancel/",
+        CancelInterestView.as_view(),
+        name="cancel-interest",
+    ),
+
     # Received interests
     path(
         "interests/received/",
         ReceivedInterestsListView.as_view(),
         name="interests-received"
+    ),
+
+    path(
+        "interests/received/mark-read/",
+        MarkReceivedInterestsReadView.as_view(),
+        name="interests-received-mark-read",
+    ),
+
+    path(
+        "interests/unread-count/",
+        InterestUnreadCountView.as_view(),
+        name="interests-unread-count",
     ),
 
     # Sent interests

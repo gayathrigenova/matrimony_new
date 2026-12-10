@@ -608,6 +608,7 @@ class Interest(models.Model):
         PENDING = "PENDING", "Pending"
         ACCEPTED = "ACCEPTED", "Accepted"
         DECLINED = "DECLINED", "Declined"
+        WITHDRAWN = "WITHDRAWN", "Withdrawn"
 
     sender = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -627,6 +628,8 @@ class Interest(models.Model):
         default=Status.PENDING
     )
 
+    is_read = models.BooleanField(default=False)
+
     created_at = models.DateTimeField(
         auto_now_add=True
     )
@@ -641,7 +644,8 @@ class Interest(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["sender", "receiver"],
-                name="unique_interest"
+                condition=~models.Q(status="WITHDRAWN"),
+                name="unique_active_interest",
             )
         ]
 

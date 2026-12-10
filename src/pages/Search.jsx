@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BIRTH_STAR_OPTIONS, CASTE_OPTIONS } from '../constants.js';
 import { INDIAN_STATES } from '../data/indianStatesCities.js';
@@ -9,18 +9,23 @@ import WatermarkedProfilePhoto from '../components/WatermarkedProfilePhoto';
 import DefaultAvatar from '../components/DefaultAvatar';
 import './Search.css';
 
+function getDistrictOptions(states) {
+  return [...new Set(
+    states.flatMap((state) => Object.keys(indianLocationData.locations[state] || {})),
+  )];
+}
+
 export default function Search() {
   const [filters, setFilters] = useState({
     lookingFor: 'Bride',
     caste: '',
-    state: '',
-    district: '',
-    city: '',
+    states: [],
+    districts: [],
     heightFrom: '124',
     heightTo: '203',
     ageFrom: '18',
     ageTo: '60',
-    birthStar: '',
+    birthStars: [],
   });
   const [profiles, setProfiles] = useState([]);
   const [hasSearched, setHasSearched] = useState(false);
@@ -29,21 +34,32 @@ export default function Search() {
   const navigate = useNavigate();
 
   const isGuest = !hasAuthenticatedSession();
-  const stateLocations = indianLocationData.locations[filters.state] || {};
-  const districts = Object.keys(stateLocations);
-  const cities = filters.district ? stateLocations[filters.district] || [] : [];
+  const stateOptions = INDIAN_STATES.filter((state) => (
+    Object.hasOwn(indianLocationData.locations, state)
+  ));
+  const districtOptions = getDistrictOptions(filters.states);
 
   const handleFilterChange = (event) => {
     const { name, value } = event.target;
-    if (name === 'state') {
-      setFilters((current) => ({ ...current, state: value, district: '', city: '' }));
-      return;
-    }
-    if (name === 'district') {
-      setFilters((current) => ({ ...current, district: value, city: '' }));
-      return;
-    }
     setFilters((f) => ({ ...f, [name]: value }));
+  };
+
+  const handleMultiSelectChange = (name, values) => {
+    if (name === 'states') {
+      setFilters((current) => {
+        const currentDistrictOptions = getDistrictOptions(current.states);
+        const hadAllDistrictsSelected = currentDistrictOptions.length > 0
+          && currentDistrictOptions.every((district) => current.districts.includes(district));
+        const nextDistrictOptions = getDistrictOptions(values);
+        const districts = hadAllDistrictsSelected
+          ? nextDistrictOptions
+          : current.districts.filter((district) => nextDistrictOptions.includes(district));
+        return { ...current, states: values, districts };
+      });
+      return;
+    }
+
+    setFilters((current) => ({ ...current, [name]: values }));
   };
 
   const handleSearch = async (event) => {
@@ -61,10 +77,13 @@ export default function Search() {
       height_to_cm: filters.heightTo,
     });
     if (filters.caste) query.set('caste', filters.caste);
-    if (filters.state) query.set('state', filters.state);
-    if (filters.district) query.set('district_exact', filters.district);
-    if (filters.city) query.set('city', filters.city);
-    if (filters.birthStar) query.set('birth_star', filters.birthStar);
+    filters.states.forEach((state) => query.append('state', state));
+    const allDistrictsSelected = districtOptions.length > 0
+      && districtOptions.every((district) => filters.districts.includes(district));
+    if (filters.districts.length > 0 && !allDistrictsSelected) {
+      filters.districts.forEach((district) => query.append('district_exact', district));
+    }
+    filters.birthStars.forEach((birthStar) => query.append('birth_star', birthStar));
 
     const endpoint = isGuest
       ? `${API_URL}/registrations/guest-search/?${query}`
@@ -117,49 +136,40 @@ export default function Search() {
                   {CASTE_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
-              <div className="filter-group">
-                <label htmlFor="search-state">State</label>
-                <select id="search-state" name="state" value={filters.state} onChange={handleFilterChange}>
-                  <option value="">Select State</option>
-                  {INDIAN_STATES.map((state) => <option key={state} value={state}>{state}</option>)}
-                </select>
-              </div>
+              <MultiSelectDropdown
+                id="search-state"
+                label="State"
+                options={stateOptions}
+                selectedValues={filters.states}
+                onChange={(values) => handleMultiSelectChange('states', values)}
+                placeholder="Select State"
+                selectAllLabel="Select All"
+                clearLabel="Clear"
+              />
             </div>
 
             <div className="filter-row">
-              <div className="filter-group">
-                <label htmlFor="search-district">District</label>
-                <select
-                  id="search-district"
-                  name="district"
-                  value={filters.district}
-                  onChange={handleFilterChange}
-                  disabled={!filters.state}
-                >
-                  <option value="">Select District</option>
-                  {districts.map((district) => <option key={district} value={district}>{district}</option>)}
-                </select>
-              </div>
-              <div className="filter-group">
-                <label htmlFor="search-city">City</label>
-                <select
-                  id="search-city"
-                  name="city"
-                  value={filters.city}
-                  onChange={handleFilterChange}
-                  disabled={!filters.district}
-                >
-                  <option value="">Select City</option>
-                  {cities.map((city) => <option key={city} value={city}>{city}</option>)}
-                </select>
-              </div>
-              <div className="filter-group">
-                <label htmlFor="search-birth-star">Birth Star</label>
-                <select id="search-birth-star" name="birthStar" value={filters.birthStar} onChange={handleFilterChange}>
-                  <option value="">select</option>
-                  {BIRTH_STAR_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
-              </div>
+              <MultiSelectDropdown
+                id="search-district"
+                label="District"
+                options={districtOptions}
+                selectedValues={filters.districts}
+                onChange={(values) => handleMultiSelectChange('districts', values)}
+                placeholder={filters.states.length ? 'Select District' : 'Select State First'}
+                allOptionLabel="All Districts"
+                clearLabel="Clear"
+                disabled={!filters.states.length}
+              />
+              <MultiSelectDropdown
+                id="search-birth-star"
+                label="Birth Star"
+                options={BIRTH_STAR_OPTIONS}
+                selectedValues={filters.birthStars}
+                onChange={(values) => handleMultiSelectChange('birthStars', values)}
+                placeholder="Select Birth Star"
+                selectAllLabel="Select All"
+                clearLabel="Clear"
+              />
             </div>
 
             <div className="filter-row">
@@ -218,6 +228,117 @@ export default function Search() {
         </div>
       )}
     </>
+  );
+}
+
+function MultiSelectDropdown({
+  id,
+  label,
+  options,
+  selectedValues,
+  onChange,
+  placeholder,
+  selectAllLabel,
+  allOptionLabel,
+  clearLabel,
+  disabled = false,
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef(null);
+  const selected = new Set(selectedValues);
+  const allSelected = options.length > 0 && options.every((option) => selected.has(option));
+  const summary = allOptionLabel && allSelected
+    ? allOptionLabel
+    : selectedValues.length > 2
+      ? `${selectedValues.slice(0, 2).join(', ')} +${selectedValues.length - 2}`
+      : selectedValues.join(', ') || placeholder;
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    const closeOnOutsideClick = (event) => {
+      if (!dropdownRef.current?.contains(event.target)) setIsOpen(false);
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setIsOpen(false);
+    };
+
+    document.addEventListener('click', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('click', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [isOpen]);
+
+  const toggleOption = (option) => {
+    onChange(
+      selected.has(option)
+        ? selectedValues.filter((value) => value !== option)
+        : [...selectedValues, option],
+    );
+  };
+
+  const toggleAll = () => onChange(allSelected ? [] : options);
+
+  return (
+    <div className="filter-group filter-multi-group">
+      <label id={`${id}-label`} htmlFor={`${id}-toggle`}>{label}</label>
+      <div className="filter-multi-select" ref={dropdownRef}>
+        <button
+          id={`${id}-toggle`}
+          type="button"
+          className="filter-multi-trigger"
+          aria-labelledby={`${id}-label ${id}-summary`}
+          aria-expanded={isOpen}
+          aria-controls={`${id}-options`}
+          disabled={disabled}
+          onClick={() => setIsOpen((open) => !open)}
+        >
+          <span
+            id={`${id}-summary`}
+            className="filter-multi-summary"
+            title={allOptionLabel && allSelected ? allOptionLabel : selectedValues.join(', ')}
+          >
+            {summary}
+          </span>
+          <span className="filter-multi-chevron" aria-hidden="true">⌄</span>
+        </button>
+        {isOpen ? (
+          <div className="filter-multi-panel" id={`${id}-options`}>
+            {selectAllLabel || clearLabel ? (
+              <div className="filter-multi-actions">
+                {selectAllLabel ? (
+                  <button type="button" onClick={toggleAll}>{selectAllLabel}</button>
+                ) : null}
+                {clearLabel ? (
+                  <button type="button" onClick={() => onChange([])}>{clearLabel}</button>
+                ) : null}
+              </div>
+            ) : null}
+            {allOptionLabel ? (
+              <label className="filter-multi-option filter-multi-all-option">
+                <input type="checkbox" checked={allSelected} onChange={toggleAll} />
+                <span>{allOptionLabel}</span>
+              </label>
+            ) : null}
+            <div className="filter-multi-options">
+              {options.map((option) => (
+                <label className="filter-multi-option" key={option}>
+                  <input
+                    type="checkbox"
+                    checked={selected.has(option)}
+                    onChange={() => toggleOption(option)}
+                  />
+                  <span>{option}</span>
+                </label>
+              ))}
+            </div>
+            {!options.length ? <p className="filter-multi-empty">No options available.</p> : null}
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 }
 

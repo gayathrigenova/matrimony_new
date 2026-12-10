@@ -173,6 +173,23 @@
   opacity: 0.9;
 }
 
+.nav-notification-badge {
+  min-width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
 
 /* =========================================================
    MAIN

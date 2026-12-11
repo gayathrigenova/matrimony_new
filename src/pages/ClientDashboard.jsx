@@ -556,7 +556,7 @@ export default function ClientDashboard() {
                     ? `${membership.plan_name} · Active until ${formatMembershipDate(membership.expires_at)}`
                     : membership?.status === "EXPIRED"
                       ? `Your ${membership.plan_name} expired on ${formatMembershipDate(membership.expires_at)}.`
-                      : "Free Plan · Upgrade to unlock contacts, horoscopes, and unlimited messaging."}
+                      : "Free Plan · Upgrade to unlock contacts and horoscopes."}
                 </p>
               </div>
               <button

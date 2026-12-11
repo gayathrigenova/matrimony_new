@@ -74,10 +74,18 @@
 }
 
 .details-header-info h1 {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0;
   margin: 0 0 4px;
   font-size: 22px;
   font-weight: 700;
   color: var(--text);
+}
+
+.details-header-info h1 .diamond-badge-name {
+  flex: 0 1 auto;
 }
 
 .details-matrimony-id {

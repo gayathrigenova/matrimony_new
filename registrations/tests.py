@@ -26,6 +26,7 @@ from .models import Registration, VerificationChallenge
 from .serializers import RegistrationSerializer
 from .verification import (
     VerificationDeliveryError,
+    _genova_response_indicates_failure,
     _genova_auth_signature,
     _send_genova_registration_otp,
     send_email_otp,
@@ -112,6 +113,27 @@ class GenovaSmsRequestTests(TestCase):
             _genova_auth_signature(access_token, access_token_key, expire),
             expected,
         )
+
+    def test_genova_explicit_provider_rejections_are_detected(self):
+        self.assertFalse(_genova_response_indicates_failure(b'{"status":"success"}'))
+        self.assertTrue(_genova_response_indicates_failure(
+            b'{"status":"failed","errorCode":"TEMPORARY_FAILURE"}'
+        ))
+
+    def test_otp_http_success_with_explicit_provider_failure_is_delivery_failure(self):
+        with override_settings(
+            GENOVA_SMS_ACCESS_TOKEN="test-access-token",
+            GENOVA_SMS_ACCESS_TOKEN_KEY="test-access-token-key",
+        ), patch(
+            "registrations.verification.urlopen"
+        ) as mock_urlopen:
+            response = mock_urlopen.return_value.__enter__.return_value
+            response.status = 200
+            response.read.return_value = (
+                b'{"status":"failed","errorCode":"TEMPORARY_FAILURE"}'
+            )
+            with self.assertRaises(VerificationDeliveryError):
+                _send_genova_registration_otp("+919123456789", "123456")
 
 
 class RegistrationCasteValidationTests(TestCase):

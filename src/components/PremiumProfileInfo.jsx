@@ -18,7 +18,7 @@ const contactLabels = {
 export default function PremiumProfileInfo({ profileId, profile = null }) {
   const token = localStorage.getItem("access_token");
   const [contactsRemaining, setContactsRemaining] = useState(null);
-  const [horoscopeAccess, setHoroscopeAccess] = useState(Boolean(profile?.horoscope_url));
+  const [horoscopeAccess, setHoroscopeAccess] = useState(false);
   const [showHoroscope, setShowHoroscope] = useState(false);
   const [contact, setContact] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -29,39 +29,38 @@ export default function PremiumProfileInfo({ profileId, profile = null }) {
     if (!token || !profileId) return;
 
     let active = true;
-    let membershipChanged = false;
-    const handleMembershipChange = (event) => {
-      if (!event?.detail) return;
-      membershipChanged = true;
-      setContactsRemaining(event.detail.contacts_remaining);
-      setHoroscopeAccess(Boolean(event.detail.horoscope_access || profile?.horoscope_url));
-      setMembershipStatusError("");
-    };
-    window.addEventListener("membership-change", handleMembershipChange);
-
-    fetchWithTokenRefresh(`${API_URL}/memberships/status/`)
-      .then(async (response) => {
+    const refreshMembershipStatus = async () => {
+      try {
+        const response = await fetchWithTokenRefresh(`${API_URL}/memberships/status/`);
         const data = await readApiResponse(response);
         if (!response.ok) {
           throw new Error(data.detail || "Unable to load membership details.");
         }
-        if (active && !membershipChanged) {
-          setContactsRemaining(data.contacts_remaining);
-          setHoroscopeAccess(Boolean(data.horoscope_access || profile?.horoscope_url));
-          setMembershipStatusError("");
-        }
-      })
-      .catch((requestError) => {
-        if (active) {
-          setMembershipStatusError(requestError.message || "Unable to load membership details.");
-        }
-      });
+        if (!active) return;
+        setContactsRemaining(data.contacts_remaining);
+        setHoroscopeAccess(Boolean(
+          data.has_active_membership
+          && data.status === "ACTIVE"
+          && ["gold", "diamond"].includes(data.plan)
+          && data.horoscope_access,
+        ));
+        setMembershipStatusError("");
+      } catch (requestError) {
+        if (!active) return;
+        setHoroscopeAccess(false);
+        setMembershipStatusError(requestError.message || "Unable to load membership details.");
+      }
+    };
+
+    const handleMembershipChange = () => refreshMembershipStatus();
+    window.addEventListener("membership-change", handleMembershipChange);
+    refreshMembershipStatus();
 
     return () => {
       active = false;
       window.removeEventListener("membership-change", handleMembershipChange);
     };
-  }, [profileId, token, profile?.horoscope_url]);
+  }, [profileId, token]);
 
   const handleViewContact = async () => {
     setLoading(true);
@@ -91,7 +90,9 @@ export default function PremiumProfileInfo({ profileId, profile = null }) {
     ? Object.entries(contact).filter(([, value]) => value !== null && value !== undefined && String(value).trim())
     : [];
 
-  const canViewHoroscope = Boolean(token && (horoscopeAccess || profile?.horoscope_url));
+  const canViewHoroscope = Boolean(
+    token && (horoscopeAccess || profile?.is_own_profile),
+  );
   const horoscopeAvailable = profile ? Boolean(profile.horoscope_available) : true;
   const horoscopeSrc = profile?.horoscope_url || `${API_URL}/memberships/profiles/${profileId}/horoscope/`;
 

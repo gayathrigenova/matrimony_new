@@ -5,6 +5,7 @@ import PremiumProfileInfo from "../components/PremiumProfileInfo";
 import WatermarkedProfilePhoto from "../components/WatermarkedProfilePhoto";
 import DefaultAvatar from "../components/DefaultAvatar";
 import PremiumBadge from "../components/PremiumBadge";
+import ProfileInterestActions from "../components/ProfileInterestActions";
 import "./ProfileDetails.css";
 import { useContentProtection } from "../hooks/useContentProtection";
 
@@ -207,15 +208,18 @@ export default function ProfileDetails() {
           )}
         </div>
         <div className="public-profile-info">
-          {profile.matrimony_id ? (
-            <span className="public-profile-id">{profile.matrimony_id}</span>
-          ) : null}
-          <h1>
-            {profile.full_name || "Profile"}
-            {profile.has_premium_badge ? (
-              <PremiumBadge />
-            ) : null}
-          </h1>
+          <div className="public-profile-heading">
+            <div className="public-profile-heading-main">
+              <h1>
+                <span className="diamond-badge-name">{profile.full_name || "Profile"}</span>
+              </h1>
+              {profile.has_premium_badge ? <PremiumBadge /> : null}
+              {profile.matrimony_id ? (
+                <span className="public-profile-id">{profile.matrimony_id}</span>
+              ) : null}
+            </div>
+            <ProfileInterestActions profileId={profile.id} className="public-profile-actions" />
+          </div>
           <ProfileDetailGrid details={summaryDetails} />
         </div>
       </div>

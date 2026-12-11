@@ -97,6 +97,53 @@ class Membership(models.Model):
         return max(0, self.contact_limit - self.contacts_used)
 
 
+class MembershipExpiryReminder(models.Model):
+    """Durable, deduplicated delivery state for membership expiry SMS events."""
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        SENDING = "SENDING", "Sending"
+        SENT = "SENT", "Sent"
+        FAILED = "FAILED", "Failed"
+        UNKNOWN = "UNKNOWN", "Delivery outcome unknown"
+        SKIPPED = "SKIPPED", "Skipped"
+
+    class NotificationType(models.TextChoices):
+        BEFORE_EXPIRY = "BEFORE_EXPIRY", "Before expiry"
+        EXPIRED = "EXPIRED", "Expired"
+
+    membership = models.ForeignKey(
+        Membership,
+        on_delete=models.CASCADE,
+        related_name="expiry_reminder",
+    )
+    notification_type = models.CharField(
+        max_length=20,
+        choices=NotificationType.choices,
+        default=NotificationType.BEFORE_EXPIRY,
+    )
+    scheduled_for = models.DateTimeField()
+    status = models.CharField(
+        max_length=32,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    attempt_count = models.PositiveSmallIntegerField(default=0)
+    last_attempt_at = models.DateTimeField(null=True, blank=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.CharField(max_length=80, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["scheduled_for"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["membership", "notification_type"],
+                name="unique_membership_expiry_sms_event",
+            ),
+        ]
+
+
 class ContactUnlock(models.Model):
     viewer = models.ForeignKey(
         settings.AUTH_USER_MODEL,

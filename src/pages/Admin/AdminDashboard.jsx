@@ -2,6 +2,7 @@ import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../../api.js";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./AdminDashboard.css";
+import { showLogoutSuccess } from "../../logoutNotice.js";
 
 
 export default function AdminDashboard() {
@@ -62,7 +63,7 @@ export default function AdminDashboard() {
       const token = localStorage.getItem("access_token");
 
       if (!token) {
-        navigate("/admin/login");
+        navigate("/admin0005/login");
         return;
       }
 
@@ -71,7 +72,7 @@ export default function AdminDashboard() {
         {
           method: "GET",
           headers: { "Content-Type": "application/json" },
-          authRedirect: "/admin/login",
+          authRedirect: "/admin0005/login",
         }
       );
 
@@ -232,7 +233,7 @@ export default function AdminDashboard() {
     localStorage.removeItem("user");
     window.dispatchEvent(new Event("auth-change"));
 
-    navigate("/admin/login");
+    showLogoutSuccess(() => navigate("/admin0005/login", { replace: true }));
   };
 
   // =====================================================
@@ -271,7 +272,7 @@ export default function AdminDashboard() {
       console.error("Registration ID missing:", registration);
       return;
     }
-    navigate(`/admin/view/${registration.id}`);
+    navigate(`/admin0005/view/${registration.id}`);
   };
 
   const handleArchive = async (registration) => {
@@ -289,7 +290,7 @@ export default function AdminDashboard() {
         {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
-          authRedirect: "/admin/login",
+          authRedirect: "/admin0005/login",
         }
       );
       const data = await readApiResponse(response);
@@ -319,7 +320,7 @@ export default function AdminDashboard() {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          authRedirect: "/admin/login",
+          authRedirect: "/admin0005/login",
         }
       );
       if (response.status === 401) return;
@@ -426,14 +427,14 @@ export default function AdminDashboard() {
 
         <button
           type="button"
-          onClick={() => navigate("/admin/faqs")}
+          onClick={() => navigate("/admin0005/faqs")}
           className="faq-management-link"
         >
           Manage FAQs
         </button>
         <button
   type="button"
-  onClick={() => navigate("/admin/reports")}
+  onClick={() => navigate("/admin0005/reports")}
   className="faq-management-link"
 >
   Reports

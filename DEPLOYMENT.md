@@ -47,10 +47,8 @@ applies migrations and starts Gunicorn. Set:
   and registration remains blocked. `SMS_PROVIDER=disabled` does not send SMS.
   `MOBILE_OTP_MODE=console` is development-only, writes a code to backend logs,
   and is not SMS delivery.
-- The same SMS provider configuration sends a privacy-safe notification when
-  a new interest is saved. Notifications are sent only to published profiles
-  whose mobile number was verified during registration. Existing profiles are
-  treated as unverified until verified through the registration workflow.
+- Interest SMS notifications are currently disabled. Do not enable them until
+  the approved DLT template and delivery workflow are ready.
 
 Keep `DEBUG` false in production. This repository is deployed from its root:
 Railway builds and starts `manage.py` and `config.wsgi` from that service root.
@@ -127,6 +125,24 @@ does not reset them. The frontend loads Razorpay Checkout from Razorpay's
 official checkout script.
 
 ## Verification
+
+### Membership expiry reminder queue
+
+Run `python manage.py queue_membership_expiry_reminders` once per day from the
+existing backend scheduler. The command queues and sends the approved
+transactional Genova SMS notifications for verified, paid Gold and Diamond
+memberships: the before-expiry notice is scheduled seven days before expiry, and
+the expiry notice is sent on the expiry date. A unique membership/event key
+prevents duplicate queue records and already accepted messages are not resent.
+
+Set `GENOVA_PLAN_EXPIRY_BEFORE_TEMPLATE_ID` to `1777179696774762229` and
+`GENOVA_PLAN_EXPIRED_TEMPLATE_ID` to `1777179696784017086` in the production
+environment. The existing Genova token/key, API URL, entity ID, transactional
+route, and `KRLMTY` header configuration are reused; no additional credentials
+or scheduler are needed. Definite provider rejections remain retryable on the
+next scheduler run. Ambiguous network outcomes are held for manual review so a
+possibly accepted SMS is not sent twice. `DEBUG=True` suppresses delivery, so
+production must run with `DEBUG=False` and both template IDs configured.
 
 1. Deploy the backend and confirm migrations and Gunicorn start successfully.
 2. Upload profile and gallery images. Refresh the client pages and verify the

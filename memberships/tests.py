@@ -21,7 +21,7 @@ from rest_framework.test import APITestCase
 from registrations.models import Registration
 
 from .models import ContactCreditBalance, ContactUnlock, Membership, RazorpayOrder
-from .services import add_months
+from .services import add_months, mark_order_paid
 
 
 User = get_user_model()
@@ -138,6 +138,30 @@ class MembershipContactCreditTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_402_PAYMENT_REQUIRED)
         self.assertEqual(ContactUnlock.objects.count(), 0)
+
+    def test_contact_unlock_404_is_limited_to_missing_or_unavailable_profiles(self):
+        self.profile.status = Registration.Status.PENDING
+        self.profile.save(update_fields=["status"])
+        with self.assertLogs("memberships.views", level="WARNING") as logs:
+            unpublished = self.client.post(
+                reverse("contact-unlock", args=[self.profile.pk]),
+            )
+
+        self.assertEqual(unpublished.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(unpublished.data["detail"], "Published profile not found.")
+        self.assertIn("reason=profile_not_published", logs.output[0])
+
+        self.profile.status = Registration.Status.PUBLISHED
+        self.profile.save(update_fields=["status"])
+        self.profile_owner.is_active = False
+        self.profile_owner.save(update_fields=["is_active"])
+        with self.assertLogs("memberships.views", level="WARNING") as logs:
+            inactive_owner = self.client.post(
+                reverse("contact-unlock", args=[self.profile.pk]),
+            )
+
+        self.assertEqual(inactive_owner.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertIn("reason=profile_owner_inactive", logs.output[0])
 
     def test_order_creation_returns_razorpay_order_and_prefill(self):
         with patch.dict(os.environ, {
@@ -291,6 +315,21 @@ class MembershipActivationAndBenefitsTests(APITestCase):
                 format="json",
             )
         return order, response
+
+    def test_verified_payment_retry_schedules_one_membership_sms(self):
+        order = RazorpayOrder.objects.create(
+            user=self.member,
+            provider_order_id="order_sms_retry_once",
+            plan="gold",
+            amount=149900,
+        )
+        with patch("memberships.services._send_membership_payment_notification") as send_sms:
+            with self.captureOnCommitCallbacks(execute=True) as callbacks:
+                mark_order_paid(order, "pay_sms_retry_once")
+                mark_order_paid(order, "pay_sms_retry_once")
+
+        self.assertEqual(len(callbacks), 1)
+        send_sms.assert_called_once_with(Membership.objects.get(order=order).pk)
 
     def test_gold_plan_activates_all_gold_benefits_and_3_month_expiry(self):
         order, response = self._verify_payment(

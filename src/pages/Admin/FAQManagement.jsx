@@ -40,7 +40,7 @@ export default function FAQManagement() {
 
   const requestFAQs = useCallback(async () => {
     const response = await fetchWithTokenRefresh(`${API_URL}/adminpanel/faqs/manage/`, {
-      authRedirect: "/admin/login",
+      authRedirect: "/admin0005/login",
     });
     const data = await readApiResponse(response);
     if (!response.ok) throw new Error(getErrorMessage(data, "Unable to load FAQs."));
@@ -98,7 +98,7 @@ export default function FAQManagement() {
             ...form,
             sort_order: isEditing ? faqs.find((faq) => faq.id === editingId)?.sort_order || 0 : faqs.length + 1,
           }),
-          authRedirect: "/admin/login",
+          authRedirect: "/admin0005/login",
         },
       );
       const data = await readApiResponse(response);
@@ -138,7 +138,7 @@ export default function FAQManagement() {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(changes),
-          authRedirect: "/admin/login",
+          authRedirect: "/admin0005/login",
         },
       );
       const data = await readApiResponse(response);
@@ -161,7 +161,7 @@ export default function FAQManagement() {
     try {
       const response = await fetchWithTokenRefresh(
         `${API_URL}/adminpanel/faqs/manage/${faq.id}/`,
-        { method: "DELETE", authRedirect: "/admin/login" },
+        { method: "DELETE", authRedirect: "/admin0005/login" },
       );
       const data = await readApiResponse(response);
       if (!response.ok) throw new Error(getErrorMessage(data, "Unable to delete this FAQ."));
@@ -188,7 +188,7 @@ export default function FAQManagement() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ faq_ids: reordered.map((faq) => faq.id) }),
-        authRedirect: "/admin/login",
+        authRedirect: "/admin0005/login",
       });
       const data = await readApiResponse(response);
       if (!response.ok) throw new Error(getErrorMessage(data, "Unable to reorder FAQs."));
@@ -208,7 +208,7 @@ export default function FAQManagement() {
           <p>Content management</p>
           <h1>Frequently Asked Questions</h1>
         </div>
-        <Link to="/admin/dashboard">Back to dashboard</Link>
+        <Link to="/admin0005/dashboard">Back to dashboard</Link>
       </header>
 
       <main className="faq-admin-content">

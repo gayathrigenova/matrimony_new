@@ -131,7 +131,7 @@
   display: inline-block;
   align-self: flex-start;
   background: #e5f5ec;
-  color: #075c35;
+  color: #000000;
   padding: 5px 10px;
   border: 1px solid #b8e3ca;
   border-radius: 6px;
@@ -142,23 +142,33 @@
 }
 
 .profiles-page .profile-content h3 {
-  margin: 0 0 7px;
+  min-width: 0;
+  margin: 0;
   color: #222;
   font-size: 21px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.profiles-page .profile-name-line {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0;
+  margin-bottom: 7px;
+}
+
+.profiles-page .profile-name-line h3 {
+  flex: 0 1 auto;
 }
 
 .profiles-page .profile-content p {
   margin: 4px 0;
-  color: #555;
+  color: #000000;
   font-size: 14px;
   line-height: 1.35;
 }
 
 .profiles-page .profile-content p strong {
-  color: #333;
+  color: #000000;
   font-weight: 600;
 }
 
@@ -195,46 +205,39 @@
   transition: 0.3s;
 }
 
-.profiles-page .interest-btn {
+.profiles-page .profile-card-action-controls {
+  grid-column: 2 / 4;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+
+.profiles-page .profile-card-action-controls > button {
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 4px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.profiles-page .profile-card-action-controls > .btn-action-primary {
+  border-color: #b8e3ca;
   background: #e5f5ec;
-  color: #075c35;
-  border: 1px solid #b8e3ca;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.2;
-  cursor: pointer;
-  transition: 0.3s;
+  color: #000000;
 }
 
-.interest-btn:hover:not(:disabled) {
-  background: #d3efde;
-}
-
-.interest-btn:disabled {
-  cursor: default;
-  opacity: 0.7;
-}
-
-.profiles-page .shortlist-btn {
+.profiles-page .profile-card-action-controls > .btn-action-secondary {
+  border-color: #feebc8;
   background: #fffaf0;
-  color: #744210;
-  border: 1px solid #feebc8;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.2;
-  cursor: pointer;
-  transition: 0.3s;
+  color: #000000;
 }
 
-.shortlist-btn:hover:not(:disabled) {
-  background: #fff1cf;
-}
-
-.shortlist-btn:disabled {
-  cursor: default;
-  opacity: 0.7;
+.profiles-page .profile-card-action-controls > .profile-actions-status,
+.profiles-page .profile-card-action-controls > .profile-actions-error,
+.profiles-page .profile-card-action-controls > .profile-interest-feedback {
+  grid-column: 1 / -1;
 }
 
 .profile-action-feedback {
@@ -260,8 +263,7 @@
   }
 
   .profiles-page .view-btn,
-  .profiles-page .interest-btn,
-  .profiles-page .shortlist-btn {
+  .profiles-page .profile-card-action-controls > button {
     padding: 6px 2px;
     font-size: 11px;
   }

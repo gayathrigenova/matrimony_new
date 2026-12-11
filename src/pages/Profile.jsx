@@ -4,6 +4,7 @@ import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../api.js";
 import WatermarkedProfilePhoto from "../components/WatermarkedProfilePhoto";
 import DefaultAvatar from "../components/DefaultAvatar";
 import PremiumBadge from "../components/PremiumBadge";
+import ProfileInterestActions from "../components/ProfileInterestActions";
 import "./Profile.css";
 import { useContentProtection } from "../hooks/useContentProtection";
 
@@ -23,11 +24,6 @@ export default function Profiles() {
     ? allProfiles
     : allProfiles.filter((p) => p.gender?.toLowerCase() === GENDER_MAP[genderFilter].toLowerCase());
   const error = result?.key === searchKey ? result.error : "";
-  const [pendingAction, setPendingAction] = useState(null);
-  const [sentInterestIds, setSentInterestIds] = useState(() => new Set());
-  const [shortlistedProfileIds, setShortlistedProfileIds] = useState(() => new Set());
-  const [actionFeedback, setActionFeedback] = useState({ id: null, type: "", text: "" });
-
   useContentProtection({ enabled: true });
 
   useEffect(() => {
@@ -72,52 +68,6 @@ export default function Profiles() {
     };
   }, [birthStar, matrimonyId, searchKey]);
 
-  const handleProfileAction = async (profileId, action) => {
-    const token = localStorage.getItem("access_token");
-    const actionName = action === "interest" ? "Interest" : "Shortlist";
-    setPendingAction({ id: profileId, action });
-    setActionFeedback({ id: null, type: "", text: "" });
-
-    try {
-      const response = await fetchWithTokenRefresh(`${API_URL}/registrations/${profileId}/${action}/`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      const data = await readApiResponse(response);
-      if (!response.ok) {
-        throw new Error(data.detail || "Unable to send interest.");
-      }
-
-      if (action === "interest") {
-        setSentInterestIds((currentIds) => new Set(currentIds).add(profileId));
-      } else {
-        setShortlistedProfileIds((currentIds) => new Set(currentIds).add(profileId));
-      }
-      setActionFeedback({
-        id: profileId,
-        type: "success",
-        text: action === "interest"
-          ? "Interest sent successfully."
-          : "Profile added to shortlist.",
-      });
-    } catch (requestError) {
-      setActionFeedback({
-        id: profileId,
-        type: "error",
-        text: requestError.message || (
-          action === "interest"
-            ? "Unable to send interest."
-            : `Unable to add profile to ${actionName.toLowerCase()}.`
-        ),
-      });
-    } finally {
-      setPendingAction(null);
-    }
-  };
-
   return (
     <div className="profiles-page">
       <div className="profiles-header">
@@ -154,44 +104,21 @@ export default function Profiles() {
           >
             <ProfilePhoto url={profile.profile_photo_url} name={profile.full_name} gender={profile.gender} />
             <div className="profile-content">
-            <h3>{profile.full_name || "Profile"}</h3>
+            <div className="profile-name-line">
+              <h3><span className="diamond-badge-name">{profile.full_name || "Profile"}</span></h3>
+            </div>
             {profile.has_premium_badge ? <PremiumBadge /> : null}
               <span className="profile-id">{profile.matrimony_id || "Verified profile"}</span>
               {profile.age ? <p><strong>Age:</strong> {profile.age} years</p> : null}
               {profile.occupation ? <p><strong>Job:</strong> {profile.occupation}</p> : null}
               {profile.state ? <p><strong>State:</strong> {profile.state}</p> : null}
               {profile.birth_star ? <p><strong>Birth Star:</strong> {profile.birth_star}</p> : null}
-              {actionFeedback.id === profile.id ? (
-                <p className={`profile-action-feedback ${actionFeedback.type}`} role={actionFeedback.type === "error" ? "alert" : "status"}>
-                  {actionFeedback.text}
-                </p>
-              ) : null}
               <div className="profile-card-actions">
                 <Link to={`/profiles/${profile.id}`} className="view-btn">View Profile</Link>
-                <button
-                  type="button"
-                  className="interest-btn"
-                  onClick={() => handleProfileAction(profile.id, "interest")}
-                  disabled={pendingAction !== null || sentInterestIds.has(profile.id)}
-                >
-                  {sentInterestIds.has(profile.id)
-                    ? "Interest Sent"
-                    : pendingAction?.id === profile.id && pendingAction.action === "interest"
-                      ? "Sending…"
-                      : "Send Interest"}
-                </button>
-                <button
-                  type="button"
-                  className="shortlist-btn"
-                  onClick={() => handleProfileAction(profile.id, "shortlist")}
-                  disabled={pendingAction !== null || shortlistedProfileIds.has(profile.id)}
-                >
-                  {shortlistedProfileIds.has(profile.id)
-                    ? "Shortlisted"
-                    : pendingAction?.id === profile.id && pendingAction.action === "shortlist"
-                      ? "Adding…"
-                      : "Shortlist"}
-                </button>
+                <ProfileInterestActions
+                  profileId={profile.id}
+                  className="profile-card-action-controls"
+                />
               </div>
             </div>
           </article>

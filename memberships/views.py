@@ -362,6 +362,22 @@ class ContactUnlockView(ClientMembershipView):
             user__is_active=True,
         ).first()
         if not profile:
+            candidate = Registration.objects.select_related("user").filter(
+                pk=profile_id,
+            ).first()
+            reason = (
+                "missing_profile"
+                if candidate is None
+                else "profile_not_published"
+                if candidate.status != Registration.Status.PUBLISHED
+                else "profile_owner_inactive"
+            )
+            logger.warning(
+                "Contact unlock returned 404: reason=%s profile_id=%s requester_id=%s.",
+                reason,
+                profile_id,
+                request.user.pk,
+            )
             raise NotFound("Published profile not found.")
         if profile.user_id == request.user.pk:
             raise serializers.ValidationError(

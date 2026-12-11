@@ -43,6 +43,7 @@ from .models import (
     Message,
     VerificationChallenge,
 )
+from .sms_notifications import send_interest_received_sms
 
 from .serializers import (
     RegistrationSerializer,
@@ -62,7 +63,6 @@ from notifications.emailing import notify_profile_update
 from .verification import (
     VerificationDeliveryError,
     send_email_otp,
-    send_interest_notification,
     send_mobile_otp,
 )
 from .services import publish_registration
@@ -2266,19 +2266,12 @@ class SendInterestView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
 
-        # The profile's persisted verification flag is set only by the verified
-        # registration flow. Legacy profiles without that proof receive no SMS.
-        if profile.phone_verified and profile.phone:
-            try:
-                send_interest_notification(
-                    profile.phone,
-                    profile.phone_country_code,
-                )
-            except Exception:
-                logger.exception(
-                    "Interest SMS delivery failed for interest_id=%s.",
-                    interest.pk,
-                )
+        transaction.on_commit(
+            lambda receiver_profile_id=profile.pk, sender_user_id=request.user.pk: (
+                send_interest_received_sms(receiver_profile_id, sender_user_id)
+            ),
+            robust=True,
+        )
 
         return Response(
             {

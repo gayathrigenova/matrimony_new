@@ -52,6 +52,31 @@
   cursor: pointer;
 }
 
+.profile-action-button-content {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.profile-action-indicator {
+  flex: 0 0 auto;
+  color: #94a3b8;
+  transition: color 0.18s ease, fill 0.18s ease;
+}
+
+.profile-action-indicator--heart.is-active {
+  color: #e11d48;
+}
+
+.profile-action-indicator--star {
+  color: #94a3b8;
+}
+
+.profile-action-indicator--star.is-active {
+  color: #d99b00;
+}
+
 .btn-action-primary {
   border: 1px solid var(--primary);
   background: var(--primary);

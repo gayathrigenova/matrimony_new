@@ -111,6 +111,10 @@
   margin-bottom: 1.5rem;
 }
 
+.filter-row--two-columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .filter-group label {
   display: block;
   font-size: 0.85rem;
@@ -145,6 +149,10 @@
 .filter-multi-select {
   position: relative;
   min-width: 0;
+}
+
+.filter-multi-select.is-open {
+  z-index: 30;
 }
 
 .filter-multi-trigger {
@@ -190,11 +198,14 @@
 }
 
 .filter-multi-panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 0.35rem);
+  left: 0;
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-height: 18rem;
-  margin-top: 0.35rem;
+  max-height: min(18rem, calc(100dvh - 1.5rem));
   overflow: hidden;
   border: 1px solid #d5d9de;
   border-radius: 8px;
@@ -202,8 +213,14 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
 }
 
+.filter-multi-panel--up {
+  top: auto;
+  bottom: calc(100% + 0.35rem);
+}
+
 .filter-multi-actions {
   display: flex;
+  flex: 0 0 auto;
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.6rem 0.75rem;
@@ -222,6 +239,8 @@
 }
 
 .filter-multi-options {
+  min-height: 0;
+  flex: 1 1 auto;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -267,6 +286,7 @@
 }
 
 .filter-multi-all-option {
+  flex: 0 0 auto;
   border-bottom: 1px solid #edf0f2;
   font-weight: 600;
 }

@@ -28,13 +28,13 @@ const plans = [
     period: "/3 months",
     features: [
       "View up to 20 Contact Numbers",
-      "Unlimited Messaging",
+      
       "Highlight Profile",
       "Priority Search",
       "Dedicated Manager",
       "Horoscope Viewing Access",
     ],
-    btn: "Choose Gold",
+    btn: "Choose Gold Plan",
     featured: true,
     badge: "Most Popular",
   },
@@ -45,7 +45,7 @@ const plans = [
     period: "/6 months",
     features: [
       "View up to 50 Contact Numbers",
-      "Unlimited Messaging",
+      
       "Highlight Profile",
       "Priority Search",
       "Dedicated Relationship Manager",
@@ -76,6 +76,7 @@ export default function Membership() {
   const [purchasing, setPurchasing] = useState(false);
   const [purchasingPlan, setPurchasingPlan] = useState("");
   const [membership, setMembership] = useState(null);
+  const isGuest = !localStorage.getItem("access_token");
 
   const fetchMembershipStatus = useCallback(async () => {
     const token = localStorage.getItem("access_token");
@@ -221,7 +222,7 @@ export default function Membership() {
       {/* Plans */}
       <div className="mem-plans-section">
         <h2>Upgrade Your Membership Plan</h2>
-        <p className="mem-sub">Unlock direct contact numbers, horoscope access, unlimited messaging, and priority listing.</p>
+        <p className="mem-sub">Unlock direct contact numbers, horoscope access, and priority listing.</p>
 
         {membership?.has_active_membership ? (
           <section className="mem-active-summary" aria-label="Active membership summary">
@@ -285,7 +286,7 @@ export default function Membership() {
         <div className="mem-plans-grid">
           {plans.map((plan) => {
             const isCurrentActive = membership?.has_active_membership && activePlanKey === plan.key;
-            const isFreeDisabled = plan.key === "free";
+            const isFreeDisabled = !isGuest && plan.key === "free";
             const isBusyThisPlan = purchasing && purchasingPlan === plan.key;
 
             return (
@@ -302,13 +303,16 @@ export default function Membership() {
                   type="button"
                   className={plan.featured ? 'mem-btn-primary' : 'mem-btn-outline'}
                   onClick={
-                    plan.key === "gold" ? handleGoldPurchase
+                    isGuest ? () => navigate("/registration")
+                    : plan.key === "gold" ? handleGoldPurchase
                     : plan.key === "diamond" ? handleDiamondPurchase
                     : undefined
                   }
                   disabled={isFreeDisabled || isCurrentActive || purchasing}
                 >
-                  {isBusyThisPlan
+                  {isGuest
+                    ? "Free Plan"
+                    : isBusyThisPlan
                     ? "Starting checkout…"
                     : isCurrentActive
                       ? "Active Plan"

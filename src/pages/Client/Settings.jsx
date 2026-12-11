@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
 import "./Settings.css";
+import { showLogoutSuccess } from "../../logoutNotice.js";
 
 
 export default function Settings() {
@@ -104,7 +105,7 @@ export default function Settings() {
   const confirmLogout = () => {
     localStorage.clear();
     window.dispatchEvent(new Event("auth-change"));
-    navigate("/login");
+    showLogoutSuccess(() => navigate("/login", { replace: true }));
   };
 
   const handleDeleteAccount = async (event) => {

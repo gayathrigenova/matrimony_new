@@ -61,7 +61,7 @@ export default function AdminReports() {
           fetchWithTokenRefresh(url, {
             method: "GET",
             headers: { "Content-Type": "application/json" },
-            authRedirect: "/admin/login",
+            authRedirect: "/admin0005/login",
           })
         )
       );
@@ -100,7 +100,7 @@ export default function AdminReports() {
 
       const response = await fetchWithTokenRefresh(url, {
         method: "GET",
-        authRedirect: "/admin/login",
+        authRedirect: "/admin0005/login",
       });
 
       if (!response.ok) {

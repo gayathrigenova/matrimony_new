@@ -334,13 +334,26 @@
   font-weight: 700;
 }
 
+.home-profile-name-line {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0;
+}
+
+.home-profile-name-line .home-profile-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
 .home-profile-id {
   display: flex;
   align-items: center;
   gap: 0.3rem;
   min-width: 0;
   margin: 0 0 0.4rem;
-  color: #00ab5b;
+  color: #000000;
   font-size: 0.8rem;
   font-weight: 600;
 }
@@ -365,7 +378,7 @@
   column-gap: 0.65rem;
   row-gap: 0.25rem;
   margin: 0 0 2px;
-  color: #666;
+  color: #000000;
   font-size: 0.85rem;
   line-height: 1.2;
 }
@@ -382,14 +395,14 @@
   align-items: center;
   gap: 0.25rem;
   margin: 0 0 2px;
-  color: #666;
+  color: #000000;
   font-size: 0.85rem;
   line-height: 1.2;
 }
 
 .profile-id {
   font-size: 0.8rem;
-  color: #00ab5b;
+  color: #000000;
   font-weight: 600;
   margin: 0 0 0.4rem 0;
   padding: 0;
@@ -397,7 +410,7 @@
 
 .profile-info p {
   font-size: 0.85rem;
-  color: #666;
+  color: #000000;
   margin: 0 0 2px;
   padding: 0;
   line-height: 1.2;

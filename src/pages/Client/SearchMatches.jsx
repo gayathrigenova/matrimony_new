@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
 import ProfileImage from "../../components/ProfileImage";
 import PremiumBadge from "../../components/PremiumBadge";
+import ProfileInterestActions from "../../components/ProfileInterestActions";
 import "./SearchMatches.css";
 
 
@@ -14,7 +15,6 @@ export default function SearchMatches() {
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [searchError, setSearchError] = useState("");
-  const [actionMessage, setActionMessage] = useState({ id: null, type: "", text: "" });
 
   const [filters, setFilters] = useState({
     gender: "",
@@ -89,46 +89,6 @@ export default function SearchMatches() {
     };
     setFilters(emptyFilters);
     fetchMatches(emptyFilters);
-  };
-
-  const handleSendInterest = (profileId) => {
-    fetchWithTokenRefresh(`${API_URL}/registrations/${profileId}/interest/`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.detail || "Unable to send interest.");
-        }
-        setActionMessage({ id: profileId, type: "success", text: "Interest sent successfully." });
-      })
-      .catch((err) => {
-        setActionMessage({ id: profileId, type: "error", text: err.message });
-      });
-  };
-
-  const handleShortlist = (profileId) => {
-    fetchWithTokenRefresh(`${API_URL}/registrations/${profileId}/shortlist/`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.detail || "Unable to shortlist profile.");
-        }
-        setActionMessage({ id: profileId, type: "success", text: "Profile added to shortlist." });
-      })
-      .catch((err) => {
-        setActionMessage({ id: profileId, type: "error", text: err.message });
-      });
   };
 
   return (
@@ -291,11 +251,9 @@ export default function SearchMatches() {
                   </div>
                   <div className="profile-card-main-info">
                     <h3 className="profile-card-name">
-                      {profile.full_name}
-                      {profile.has_premium_badge ? (
-                        <PremiumBadge />
-                      ) : null}
+                      <span className="diamond-badge-name">{profile.full_name}</span>
                     </h3>
+                    {profile.has_premium_badge ? <PremiumBadge /> : null}
                     <div className="profile-card-id">
                       ID: {profile.matrimony_id || "WN-N/A"}
                     </div>
@@ -330,15 +288,6 @@ export default function SearchMatches() {
                   </div>
                 </div>
 
-                {actionMessage.id === profile.id && (
-                  <div
-                    className={`profile-action-message ${actionMessage.type}`}
-                    role={actionMessage.type === "error" ? "alert" : "status"}
-                  >
-                    {actionMessage.text}
-                  </div>
-                )}
-
                 <div className="profile-card-actions">
                   <button
                     type="button"
@@ -347,20 +296,10 @@ export default function SearchMatches() {
                   >
                     View Profile
                   </button>
-                  <button
-                    type="button"
-                    className="btn-card-action btn-card-interest"
-                    onClick={() => handleSendInterest(profile.id)}
-                  >
-                    Send Interest
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-card-action btn-card-shortlist"
-                    onClick={() => handleShortlist(profile.id)}
-                  >
-                    Shortlist
-                  </button>
+                  <ProfileInterestActions
+                    profileId={profile.id}
+                    className="profile-card-action-controls"
+                  />
                 </div>
               </div>
             ))}

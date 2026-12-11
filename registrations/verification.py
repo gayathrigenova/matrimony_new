@@ -163,6 +163,44 @@ def _genova_auth_signature(access_token, access_token_key, expire):
     ).hexdigest()
 
 
+def _genova_response_indicates_failure(response_body):
+    try:
+        body = json.loads(response_body)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return False
+    if not isinstance(body, dict):
+        return False
+    if body.get("success") is False:
+        return True
+
+    for key in ("errorCode", "error_code"):
+        value = body.get(key)
+        if value is None or value is False or value == 0:
+            continue
+        normalized = str(value).strip().casefold()
+        if normalized and normalized not in {"0", "none", "null", "success", "ok"}:
+            return True
+
+    for key in ("error", "errorMessage", "error_message"):
+        value = body.get(key)
+        if value is not None and value is not False and str(value).strip():
+            return True
+
+    for key in ("status", "providerStatus", "provider_status"):
+        value = body.get(key)
+        if value is False:
+            return True
+        if isinstance(value, str) and value.strip().casefold() in {
+            "failed",
+            "failure",
+            "error",
+            "rejected",
+            "unsuccessful",
+        }:
+            return True
+    return False
+
+
 def _log_genova_response(
     http_status, response_body, phone, otp, access_token, access_token_key, signature
 ):
@@ -277,7 +315,10 @@ def _send_genova_registration_otp(phone, otp):
                 access_token_key,
                 signature,
             )
-            if not 200 <= response.status < 300:
+            if (
+                not 200 <= response.status < 300
+                or _genova_response_indicates_failure(response_body)
+            ):
                 raise OSError(f"Unexpected provider status {response.status}")
     except HTTPError as exc:
         try:

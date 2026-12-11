@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BIRTH_STAR_OPTIONS, CASTE_OPTIONS } from '../constants.js';
 import { INDIAN_STATES } from '../data/indianStatesCities.js';
@@ -148,7 +148,7 @@ export default function Search() {
               />
             </div>
 
-            <div className="filter-row">
+            <div className="filter-row filter-row--two-columns">
               <MultiSelectDropdown
                 id="search-district"
                 label="District"
@@ -172,7 +172,7 @@ export default function Search() {
               />
             </div>
 
-            <div className="filter-row">
+            <div className="filter-row filter-row--two-columns">
               <div className="filter-group">
                 <label>Height in cm</label>
                 <div className="range-row">
@@ -244,6 +244,8 @@ function MultiSelectDropdown({
   disabled = false,
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [placement, setPlacement] = useState('down');
+  const [panelMaxHeight, setPanelMaxHeight] = useState(288);
   const dropdownRef = useRef(null);
   const selected = new Set(selectedValues);
   const allSelected = options.length > 0 && options.every((option) => selected.has(option));
@@ -253,8 +255,32 @@ function MultiSelectDropdown({
       ? `${selectedValues.slice(0, 2).join(', ')} +${selectedValues.length - 2}`
       : selectedValues.join(', ') || placeholder;
 
+  const updatePlacement = useCallback(() => {
+    const anchor = dropdownRef.current?.getBoundingClientRect();
+    if (!anchor) return;
+
+    const availableBelow = Math.max(0, window.innerHeight - anchor.bottom - 12);
+    const availableAbove = Math.max(0, anchor.top - 12);
+    const estimatedHeight = Math.min(
+      288,
+      16
+        + (selectAllLabel || clearLabel ? 43 : 0)
+        + (allOptionLabel ? 40 : 0)
+        + (options.length * 40),
+    );
+    const openUp = availableBelow < estimatedHeight && availableAbove > availableBelow;
+    const availableInDirection = openUp ? availableAbove : availableBelow;
+
+    setPlacement(openUp ? 'up' : 'down');
+    setPanelMaxHeight(Math.max(120, Math.min(288, availableInDirection)));
+  }, [allOptionLabel, clearLabel, options.length, selectAllLabel]);
+
   useEffect(() => {
     if (!isOpen) return undefined;
+
+    const reposition = () => updatePlacement();
+    window.addEventListener('resize', reposition);
+    window.addEventListener('scroll', reposition, true);
 
     const closeOnOutsideClick = (event) => {
       if (!dropdownRef.current?.contains(event.target)) setIsOpen(false);
@@ -266,10 +292,12 @@ function MultiSelectDropdown({
     document.addEventListener('click', closeOnOutsideClick);
     document.addEventListener('keydown', closeOnEscape);
     return () => {
+      window.removeEventListener('resize', reposition);
+      window.removeEventListener('scroll', reposition, true);
       document.removeEventListener('click', closeOnOutsideClick);
       document.removeEventListener('keydown', closeOnEscape);
     };
-  }, [isOpen]);
+  }, [isOpen, updatePlacement]);
 
   const toggleOption = (option) => {
     onChange(
@@ -284,7 +312,7 @@ function MultiSelectDropdown({
   return (
     <div className="filter-group filter-multi-group">
       <label id={`${id}-label`} htmlFor={`${id}-toggle`}>{label}</label>
-      <div className="filter-multi-select" ref={dropdownRef}>
+      <div className={`filter-multi-select${isOpen ? ' is-open' : ''}`} ref={dropdownRef}>
         <button
           id={`${id}-toggle`}
           type="button"
@@ -293,7 +321,10 @@ function MultiSelectDropdown({
           aria-expanded={isOpen}
           aria-controls={`${id}-options`}
           disabled={disabled}
-          onClick={() => setIsOpen((open) => !open)}
+          onClick={() => {
+            if (!isOpen) updatePlacement();
+            setIsOpen((open) => !open);
+          }}
         >
           <span
             id={`${id}-summary`}
@@ -305,7 +336,11 @@ function MultiSelectDropdown({
           <span className="filter-multi-chevron" aria-hidden="true">⌄</span>
         </button>
         {isOpen ? (
-          <div className="filter-multi-panel" id={`${id}-options`}>
+          <div
+            className={`filter-multi-panel filter-multi-panel--${placement}`}
+            id={`${id}-options`}
+            style={{ maxHeight: `${panelMaxHeight}px` }}
+          >
             {selectAllLabel || clearLabel ? (
               <div className="filter-multi-actions">
                 {selectAllLabel ? (

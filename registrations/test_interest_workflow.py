@@ -1,12 +1,11 @@
 from datetime import date
-from unittest.mock import call, patch
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from rest_framework.test import APIClient
 
 from .models import Interest, Registration, Shortlist
-from .verification import send_interest_notification
 
 
 User = get_user_model()
@@ -64,8 +63,7 @@ class InterestWorkflowTests(TestCase):
             return response.data.get("results", response.data)
         return response.data
 
-    @patch("registrations.views.send_interest_notification")
-    def test_shortlist_add_remove_and_independence_from_interest(self, send_sms):
+    def test_shortlist_add_remove_and_independence_from_interest(self):
         url = f"/api/registrations/{self.receiver_profile.pk}/shortlist/"
 
         initial = self.client.get(url)
@@ -91,22 +89,18 @@ class InterestWorkflowTests(TestCase):
         self.assertEqual(removed.status_code, 200)
         self.assertFalse(Shortlist.objects.filter(user=self.sender).exists())
         self.assertFalse(Interest.objects.exists())
-        send_sms.assert_not_called()
 
-    @patch("registrations.views.send_interest_notification", return_value=True)
-    def test_send_duplicate_cancel_and_receiver_history(self, send_sms):
+    def test_send_duplicate_cancel_and_receiver_history(self):
         profile_url = f"/api/registrations/{self.receiver_profile.pk}/interest/"
         sent = self.client.post(profile_url, format="json")
         self.assertEqual(sent.status_code, 201)
         interest_id = sent.data["interest_id"]
         self.assertEqual(sent.data["status"], Interest.Status.PENDING)
-        send_sms.assert_called_once_with("9876500002", "+91")
 
         duplicate = self.client.post(profile_url, format="json")
         self.assertEqual(duplicate.status_code, 409)
         self.assertEqual(duplicate.data["interest_id"], interest_id)
         self.assertEqual(Interest.objects.count(), 1)
-        send_sms.assert_called_once()
 
         state = self.client.get(profile_url)
         self.assertEqual(state.data["interest_id"], interest_id)
@@ -118,7 +112,6 @@ class InterestWorkflowTests(TestCase):
         )
         self.assertEqual(cancelled.status_code, 200)
         self.assertEqual(cancelled.data["status"], Interest.Status.WITHDRAWN)
-        send_sms.assert_called_once()
 
         state_after_cancel = self.client.get(profile_url)
         self.assertIsNone(state_after_cancel.data["interest_id"])
@@ -145,8 +138,7 @@ class InterestWorkflowTests(TestCase):
         self.assertTrue(Interest.objects.filter(pk=interest_id).exists())
         self.assertTrue(Interest.objects.get(pk=interest_id).is_read)
 
-    @patch("registrations.views.send_interest_notification", return_value=True)
-    def test_withdrawn_interest_allows_a_new_request_without_erasing_history(self, send_sms):
+    def test_withdrawn_interest_allows_a_new_request_without_erasing_history(self):
         profile_url = f"/api/registrations/{self.receiver_profile.pk}/interest/"
         original = self.client.post(profile_url, format="json")
         self.assertEqual(original.status_code, 201)
@@ -169,10 +161,6 @@ class InterestWorkflowTests(TestCase):
             ),
             [Interest.Status.WITHDRAWN, Interest.Status.PENDING],
         )
-        send_sms.assert_has_calls([
-            call("9876500002", "+91"),
-            call("9876500002", "+91"),
-        ])
 
     def test_unread_count_is_receiver_scoped_and_excludes_terminal_requests(self):
         incoming = Interest.objects.create(
@@ -330,14 +318,20 @@ class InterestWorkflowTests(TestCase):
         self.assertFalse(Interest.objects.exists())
         self.assertFalse(Shortlist.objects.exists())
 
-    @patch("registrations.views.send_interest_notification", side_effect=RuntimeError("SMS unavailable"))
-    def test_sms_failure_does_not_cancel_a_saved_interest(self, send_sms):
-        response = self.client.post(
-            f"/api/registrations/{self.receiver_profile.pk}/interest/",
-            format="json",
-        )
+    def test_new_interest_schedules_only_one_receiver_notification(self):
+        with patch("registrations.views.send_interest_received_sms") as send_sms:
+            with self.captureOnCommitCallbacks(execute=True) as callbacks:
+                response = self.client.post(
+                    f"/api/registrations/{self.receiver_profile.pk}/interest/",
+                    format="json",
+                )
+                duplicate = self.client.post(
+                    f"/api/registrations/{self.receiver_profile.pk}/interest/",
+                    format="json",
+                )
 
         self.assertEqual(response.status_code, 201)
+        self.assertEqual(duplicate.status_code, 409)
         self.assertTrue(
             Interest.objects.filter(
                 sender=self.sender,
@@ -345,13 +339,5 @@ class InterestWorkflowTests(TestCase):
                 status=Interest.Status.PENDING,
             ).exists()
         )
-        send_sms.assert_called_once_with("9876500002", "+91")
-
-    @override_settings(SMS_PROVIDER="http", SMS_DEFAULT_COUNTRY_CODE="+91")
-    @patch("registrations.verification._send_http_sms")
-    def test_interest_sms_uses_the_registered_country_code(self, send_sms):
-        result = send_interest_notification("9876500002", "+971")
-
-        self.assertTrue(result)
-        self.assertEqual(send_sms.call_args.args[0], "+9719876500002")
-        self.assertIn("interested in your profile", send_sms.call_args.args[1])
+        self.assertEqual(len(callbacks), 1)
+        send_sms.assert_called_once_with(self.receiver_profile.pk, self.sender.pk)

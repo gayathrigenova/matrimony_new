@@ -65,7 +65,7 @@ const handleSubmit = async (e) => {
 
     alert("Admin login successful!");
 
-    navigate("/admin/dashboard");
+    navigate("/admin0005/dashboard");
 
   } catch (error) {
     console.error("Login Error:", error);

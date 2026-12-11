@@ -182,15 +182,23 @@
 }
 
 .profile-card-name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0;
   font-size: 16px;
   font-weight: 700;
   color: var(--text);
   margin: 0 0 4px;
 }
 
+.profile-card-name .diamond-badge-name {
+  flex: 0 1 auto;
+}
+
 .profile-card-id {
   font-size: 11px;
-  color: var(--primary);
+  color: #000000;
   font-weight: 600;
   margin-bottom: 10px;
 }
@@ -207,7 +215,7 @@
   padding: 3px 8px;
   border-radius: 4px;
   font-size: 11px;
-  color: #4a5568;
+  color: #000000;
 }
 
 .profile-card-details {
@@ -222,14 +230,14 @@
 .card-detail-item span {
   display: block;
   font-size: 10px;
-  color: var(--muted);
+  color: #000000;
   text-transform: uppercase;
 }
 
 .card-detail-item strong {
   display: block;
   font-size: 12px;
-  color: #2d3748;
+  color: #000000;
   font-weight: 600;
 }
 
@@ -239,6 +247,35 @@
   gap: 8px;
   border-top: 1px solid var(--border);
   background: white;
+}
+
+.profile-card-actions > .profile-card-action-controls {
+  display: contents;
+}
+
+.profile-card-actions .profile-card-action-controls > .btn-action-primary,
+.profile-card-actions .profile-card-action-controls > .btn-action-secondary {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 8px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+
+.profile-card-actions .profile-card-action-controls > .btn-action-primary {
+  border-color: #b2f5ea;
+  background: #e6fffa;
+  color: #000000;
+}
+
+.profile-card-actions .profile-card-action-controls > .btn-action-secondary {
+  border-color: #feebc8;
+  background: #fffaf0;
+  color: #000000;
+}
+
+.profile-card-actions .profile-card-action-controls > .profile-interest-feedback {
+  flex-basis: 100%;
 }
 
 .profile-action-message {

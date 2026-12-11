@@ -69,7 +69,6 @@ export default function ClientLayout({ children }) {
 
   useEffect(() => {
     if (!token) {
-      setUnreadInterestCount(0);
       return undefined;
     }
 
@@ -172,7 +171,7 @@ export default function ClientLayout({ children }) {
           >
             <span className="nav-icon">♡</span>
             <span>Interests</span>
-            {unreadInterestCount > 0 && (
+            {Boolean(token) && unreadInterestCount > 0 && (
               <span
                 className="nav-notification-badge"
                 aria-label={`${unreadInterestCount} unread incoming interests`}

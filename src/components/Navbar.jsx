@@ -4,6 +4,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import './Navbar.css';
 import logo from '../assets/logo1.png';
 import { API_URL, fetchWithTokenRefresh, hasAuthenticatedSession, readApiResponse } from '../api.js';
+import { showLogoutSuccess } from '../logoutNotice.js';
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
@@ -53,7 +54,7 @@ export default function Navbar() {
     localStorage.removeItem('admin_user');
     window.dispatchEvent(new Event('auth-change'));
     handleNavClick();
-    navigate('/');
+    showLogoutSuccess(() => navigate('/', { replace: true }));
   };
 
   const handleSearchSubmit = async (e) => {

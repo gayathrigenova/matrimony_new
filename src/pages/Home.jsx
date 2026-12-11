@@ -150,7 +150,10 @@ export default function Home() {
 
   const visibleProfiles = profiles.filter((profile) =>
     activeFilter === 'all' || profile.gender?.toLowerCase() === activeFilter
-  ).sort((a, b) => Number(Boolean(b.is_highlighted)) - Number(Boolean(a.is_highlighted)));
+  ).sort((a, b) => {
+    const diamondPriority = Number(b.membership_tier === "diamond") - Number(a.membership_tier === "diamond");
+    return diamondPriority || Number(Boolean(b.is_highlighted)) - Number(Boolean(a.is_highlighted));
+  });
 
   return (
     <div>
@@ -270,7 +273,11 @@ export default function Home() {
                   isAuthenticated={isAuthenticated}
                 />
                 <div className="profile-info">
-                  <h3 className="home-profile-name">{profile.full_name || "Profile"}</h3>
+                  <div className="home-profile-name-line">
+                    <h3 className="home-profile-name">
+                      <span className="diamond-badge-name">{profile.full_name || "Profile"}</span>
+                    </h3>
+                  </div>
                   {profile.has_premium_badge ? <PremiumBadge /> : null}
                   <div className="home-profile-id">
                     <IdCard size={14} aria-hidden="true" />

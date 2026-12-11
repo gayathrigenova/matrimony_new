@@ -113,11 +113,9 @@ export default function ProfileDetails() {
             </div>
             <div className="details-header-info">
               <h1>
-                {profile.full_name}
-                {profile.has_premium_badge ? (
-                  <PremiumBadge />
-                ) : null}
+                <span className="diamond-badge-name">{profile.full_name}</span>
               </h1>
+              {profile.has_premium_badge ? <PremiumBadge /> : null}
               <div className="details-matrimony-id">
                 Matrimony ID: {profile.matrimony_id || "WN-Pending"}
               </div>

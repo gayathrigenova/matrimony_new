@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { Heart, Star } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../api.js";
 import "./ProfileInterestActions.css";
 
-export default function ProfileInterestActions({ profileId }) {
+export default function ProfileInterestActions({ profileId, className = "" }) {
   const navigate = useNavigate();
   const token = localStorage.getItem("access_token");
   const [profileState, setProfileState] = useState(null);
@@ -188,13 +189,35 @@ export default function ProfileInterestActions({ profileId }) {
 
   return (
     <>
-      <div className="profile-interest-actions">
+      <div className={`profile-interest-actions ${className}`.trim()}>
         {!token ? (
           <button className="btn-action-primary" type="button" onClick={requireLogin}>
             Log in to manage interest
           </button>
         ) : loading ? (
-          <span className="profile-actions-status" role="status">Loading profile actions…</span>
+          <>
+            <button className="btn-action-primary" type="button" disabled>
+              <span className="profile-action-button-content">
+                Send Interest
+                <Heart
+                  className="profile-action-indicator profile-action-indicator--heart"
+                  size={15}
+                  aria-hidden="true"
+                />
+              </span>
+            </button>
+            <button className="btn-action-secondary" type="button" disabled>
+              <span className="profile-action-button-content">
+                Shortlist
+                <Star
+                  className="profile-action-indicator profile-action-indicator--star"
+                  size={15}
+                  aria-hidden="true"
+                />
+              </span>
+            </button>
+            <span className="profile-actions-status" role="status">Loading profile actions…</span>
+          </>
         ) : currentLoadError ? (
           <div className="profile-actions-error" role="alert">
             <span>{currentLoadError}</span>
@@ -219,15 +242,23 @@ export default function ProfileInterestActions({ profileId }) {
                 Boolean(currentState.interest && currentState.interest.status !== "PENDING")
               }
             >
-              {busy === "interest"
-                ? "Sending..."
-                : busy === "cancel"
-                  ? "Cancelling..."
-                  : currentState.interest?.status === "PENDING"
-                    ? "Interest Sent"
-                    : currentState.interest
-                      ? `Interest ${currentState.interest.status.toLowerCase()}`
-                      : "Send Interest"}
+              <span className="profile-action-button-content">
+                {busy === "interest"
+                  ? "Sending..."
+                  : busy === "cancel"
+                    ? "Cancelling..."
+                    : currentState.interest?.status === "PENDING"
+                      ? "Interest Sent"
+                      : currentState.interest
+                        ? `Interest ${currentState.interest.status.toLowerCase()}`
+                        : "Send Interest"}
+                <Heart
+                  className={`profile-action-indicator profile-action-indicator--heart${currentState.interest ? " is-active" : ""}`}
+                  size={15}
+                  fill={currentState.interest ? "currentColor" : "none"}
+                  aria-hidden="true"
+                />
+              </span>
             </button>
             <button
               className="btn-action-secondary"
@@ -235,11 +266,19 @@ export default function ProfileInterestActions({ profileId }) {
               onClick={handleShortlist}
               disabled={Boolean(busy)}
             >
-              {busy === "shortlist"
-                ? "Updating..."
-                : currentState.shortlisted
-                  ? "Shortlisted"
-                  : "Shortlist"}
+              <span className="profile-action-button-content">
+                {busy === "shortlist"
+                  ? "Updating..."
+                  : currentState.shortlisted
+                    ? "Shortlisted"
+                    : "Shortlist"}
+                <Star
+                  className={`profile-action-indicator profile-action-indicator--star${currentState.shortlisted ? " is-active" : ""}`}
+                  size={15}
+                  fill={currentState.shortlisted ? "currentColor" : "none"}
+                  aria-hidden="true"
+                />
+              </span>
             </button>
           </>
         )}

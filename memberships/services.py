@@ -39,7 +39,6 @@ PLAN_CONFIG = {
         },
         "benefits": [
             "View up to 20 Contact Numbers",
-            "Unlimited Messaging",
             "Highlight Profile",
             "Priority Search",
             "Dedicated Manager",
@@ -65,7 +64,6 @@ PLAN_CONFIG = {
         },
         "benefits": [
             "View up to 50 Contact Numbers",
-            "Unlimited Messaging",
             "Highlight Profile",
             "Priority Search",
             "Dedicated Relationship Manager",
@@ -325,4 +323,18 @@ def mark_order_paid(order, payment_id):
             "total_contacts_purchased",
             "updated_at",
         ])
+        transaction.on_commit(
+            lambda membership_id=membership.pk: _send_membership_payment_notification(
+                membership_id
+            ),
+            robust=True,
+        )
         return balance, membership
+
+
+def _send_membership_payment_notification(membership_id):
+    # Import lazily so registrations can continue using membership services
+    # without introducing a module import cycle.
+    from registrations.sms_notifications import send_membership_payment_sms
+
+    send_membership_payment_sms(membership_id)

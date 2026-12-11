@@ -7,6 +7,7 @@ from django.utils import timezone
 from PIL import Image, UnidentifiedImageError
 
 from accounts.models import DUPLICATE_EMAIL_MESSAGE
+from memberships.models import Membership
 from .models import (
     Registration,
     ProfileView,
@@ -301,6 +302,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
 class PublicProfileSerializer(serializers.ModelSerializer):
 
     age = serializers.SerializerMethodField()
+    is_own_profile = serializers.SerializerMethodField()
     profile_photo_url = serializers.SerializerMethodField()
     approved_photo_urls = serializers.SerializerMethodField()
     horoscope_available = serializers.SerializerMethodField()
@@ -340,6 +342,7 @@ class PublicProfileSerializer(serializers.ModelSerializer):
             "about",
             "profile_photo_url",
             "approved_photo_urls",
+            "is_own_profile",
             "horoscope_available",
             "horoscope_url",
             "membership_tier",
@@ -423,6 +426,16 @@ class PublicProfileSerializer(serializers.ModelSerializer):
     def get_horoscope_available(self, obj):
         return bool(obj.horoscope_file)
 
+    def get_is_own_profile(self, obj):
+        request = self.context.get("request")
+        return bool(
+            request
+            and getattr(request, "user", None)
+            and request.user.is_authenticated
+            and getattr(request.user, "role", None) == "CLIENT"
+            and obj.user_id == request.user.pk
+        )
+
     def get_horoscope_url(self, obj):
         if not obj.horoscope_file:
             return None
@@ -447,7 +460,11 @@ class PublicProfileSerializer(serializers.ModelSerializer):
 
     def get_has_premium_badge(self, obj):
         membership = self._owner_active_membership(obj)
-        return bool(membership and membership.premium_badge)
+        return bool(
+            membership
+            and membership.plan == Membership.Plan.DIAMOND
+            and membership.premium_badge
+        )
 
 
 class FeaturedProfileSerializer(PublicProfileSerializer):

@@ -1,8 +1,29 @@
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Poppins:wght@300;400;500;600;700&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Cormorant+Garamond:wght@400;500;600;700&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Parisienne&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+/* ================================
+   MAIN NAVBAR — KM-055 Design
+============================== */
+
+.wn-navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  min-height: 70px;
+  padding: 14px 40px;
+  box-sizing: border-box;
+  z-index: 1000;
+  background: rgba(20, 18, 20, 0.35);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+}
 
 
 
@@ -145,6 +166,123 @@
   gap: 1.25rem;
 }
 
+.wn-notification-wrap {
+  position: relative;
+}
+
+.wn-notification-button {
+  position: relative;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  cursor: pointer;
+}
+
+.wn-notification-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: grid;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  place-items: center;
+  border-radius: 999px;
+  background: #e11d48;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.wn-notification-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(340px, calc(100vw - 24px));
+  overflow: hidden;
+  border: 1px solid #e4e9e6;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  z-index: 100;
+}
+
+.wn-notification-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid #edf1ef;
+  color: #26362e;
+}
+
+.wn-notification-header button {
+  border: 0;
+  background: transparent;
+  color: #66756d;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.wn-notification-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid #f1f4f2;
+  background: #fff;
+  color: #26362e;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wn-notification-item:hover {
+  background: #f5faf7;
+}
+
+.wn-notification-item img,
+.wn-notification-avatar {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.wn-notification-avatar {
+  display: grid;
+  place-items: center;
+  background: #e8f7ef;
+  color: #087442;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.wn-notification-item > span:last-child {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.wn-notification-item > span:last-child span {
+  color: #66756d;
+  font-size: 12px;
+}
+
+.wn-notification-empty {
+  margin: 0;
+  padding: 18px 14px;
+  color: #66756d;
+  text-align: center;
+}
+
 .wn-search-form {
   position: relative;
   display: flex;
@@ -248,6 +386,115 @@
 
 .wn-login-btn:hover {
   background: #008244;
+}
+
+.wn-profile-avatar-button {
+  width: auto;
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  overflow: visible;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+
+.wn-profile-avatar-image {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 50%;
+  background: #e8f7ef;
+  color: #087442;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+}
+
+.wn-profile-avatar-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wn-profile-avatar-image span {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.wn-profile-greeting {
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.wn-profile-menu-wrap {
+  position: relative;
+}
+
+.wn-profile-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 180px;
+  overflow: hidden;
+  padding: 6px;
+  border: 1px solid #e4e9e6;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  z-index: 1100;
+}
+
+.wn-profile-menu button {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #26362e;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wn-profile-menu button:hover,
+.wn-profile-menu button:focus-visible {
+  background: #f3f8f5;
+  outline: none;
+}
+
+.wn-profile-menu .wn-profile-menu-logout {
+  color: #b42318;
+}
+
+.wn-mobile-profile-link {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+}
+
+.wn-mobile-profile-link img,
+.wn-mobile-profile-link > span {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #e8f7ef;
+  color: #087442;
+  font-weight: 800;
 }
 
 /* Mobile login nav item — hidden on desktop */
@@ -453,4 +700,482 @@
   .wn-navbar { min-height: 80px; padding: 0.7rem 1rem; }
   .wn-brand-text h2 { font-size: 1.4rem; }
   .wn-sub-text { font-size: 0.65rem; }
+}
+
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Poppins:wght@300;400;500;600;700&family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:wght@400;500;600;700&family=Parisienne&family=Inter:wght@300;400;500;600;700&display=swap');
+
+/* ================================
+   MAIN NAVBAR
+================================ */
+
+.wn-navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 22px;
+
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+
+  min-height: 88px;
+  padding: 12px 3rem;
+
+  box-sizing: border-box;
+  z-index: 1000;
+
+  background: rgba(25, 20, 22, 0.30);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+
+  border-bottom: 1px solid rgba(255, 255, 255, 0.20);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.10);
+}
+
+/* ================================
+   LOGO
+================================ */
+
+.wn-logo,
+.wn-logo-graphic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.wn-logo-img {
+  width: 90px;
+  height: 75px;
+  margin-left: 0;
+  object-fit: contain;
+}
+
+/* ================================
+   NAVIGATION LINKS
+================================ */
+
+.wn-nav-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+  flex: 1;
+}
+
+.wn-nav-link {
+  color: #ffffff;
+  text-decoration: none;
+
+  font-family: 'Poppins', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 500;
+
+  white-space: nowrap;
+  transition: color 0.25s ease;
+
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.25);
+}
+
+.wn-nav-link:hover,
+.wn-nav-link.wn-active-link {
+  color: #f0d29a;
+}
+
+/* ================================
+   NAVBAR ACTIONS
+================================ */
+
+.wn-nav-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+/* ================================
+   SEARCH
+================================ */
+
+.wn-search-form {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+
+.wn-search-form input {
+  width: 175px;
+  height: 38px;
+
+  padding: 0 14px;
+  border-radius: 25px;
+
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+
+  outline: none;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.8rem;
+  color: #333;
+
+  transition: width 0.25s ease, box-shadow 0.25s ease;
+}
+
+.wn-search-form input:focus {
+  width: 200px;
+  box-shadow: 0 0 0 3px rgba(212, 175, 125, 0.20);
+}
+
+/* ================================
+   LOGIN BUTTON
+================================ */
+
+.wn-login-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-height: 39px;
+  padding: 0 21px;
+
+  border-radius: 25px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+
+  background: linear-gradient(135deg, #a21d4b, #80143a);
+  color: #ffffff;
+
+  font-family: 'Poppins', sans-serif;
+  font-size: 0.83rem;
+  font-weight: 500;
+
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+
+  transition: all 0.25s ease;
+}
+
+.wn-login-btn:hover {
+  background: #80143a;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.18);
+}
+
+/* ================================
+   NOTIFICATION
+================================ */
+
+.wn-notification-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 39px;
+  height: 39px;
+
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.wn-notification-button:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* ================================
+   PROFILE AVATAR
+================================ */
+
+.wn-profile-avatar,
+.wn-profile-avatar-image {
+  width: 42px;
+  height: 42px;
+
+  border-radius: 50%;
+  object-fit: cover;
+
+  border: 2px solid rgba(240, 210, 154, 0.9);
+  cursor: pointer;
+}
+
+/* ================================
+   PROFILE MENU
+================================ */
+
+.wn-profile-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+
+  min-width: 190px;
+  padding: 8px;
+
+  background: #ffffff;
+  border: 1px solid #eeeeee;
+  border-radius: 12px;
+
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+  z-index: 1100;
+}
+
+.wn-profile-menu a,
+.wn-profile-menu button {
+  display: block;
+  width: 100%;
+
+  padding: 10px 12px;
+
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+
+  color: #333;
+  text-align: left;
+  text-decoration: none;
+
+  font-family: 'Poppins', sans-serif;
+  font-size: 0.83rem;
+
+  cursor: pointer;
+}
+
+.wn-profile-menu a:hover,
+.wn-profile-menu button:hover {
+  background: #f8f1f3;
+  color: #8d1b43;
+}
+
+/* ================================
+   MOBILE SEARCH ICON
+================================ */
+
+.wn-mobile-search {
+  display: none;
+}
+
+/* ================================
+   HAMBURGER
+================================ */
+
+.wn-menu-toggle {
+  display: none;
+
+  border: none;
+  background: transparent;
+  color: #ffffff;
+
+  font-size: 1.7rem;
+  cursor: pointer;
+}
+
+/* ================================
+   DASHBOARD NAVBAR
+================================ */
+
+.App.client-dashboard-page .wn-navbar {
+  background: rgba(20, 25, 22, 0.42);
+
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+}
+
+/* ================================
+   TABLET
+================================ */
+
+@media (max-width: 1024px) {
+  .wn-navbar {
+    padding: 12px 1.5rem;
+    gap: 12px;
+  }
+
+  .wn-nav-links {
+    gap: 1.1rem;
+  }
+
+  .wn-nav-link {
+    font-size: 0.82rem;
+  }
+
+  .wn-search-form input {
+    width: 135px;
+  }
+
+  .wn-logo-img {
+    width: 78px;
+  }
+}
+
+/* ================================
+   MOBILE
+================================ */
+
+@media (max-width: 768px),
+       (hover: none) and (pointer: coarse) {
+
+  .wn-navbar {
+    position: relative;
+    top: auto;
+    left: auto;
+    right: auto;
+
+    width: 100%;
+    min-height: 76px;
+
+    padding: 8px 16px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    background: rgba(255, 255, 255, 0.96);
+
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+
+    border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+  }
+
+  .wn-logo-img {
+    width: 64px;
+    height: 58px;
+    margin-left: 0;
+  }
+
+  .wn-nav-links {
+    display: none;
+  }
+
+  .wn-nav-actions {
+    gap: 10px;
+  }
+
+  .wn-search-form {
+    display: none;
+  }
+
+  .wn-mobile-search {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .wn-menu-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 40px;
+    height: 40px;
+
+    color: #333333;
+    font-size: 1.6rem;
+  }
+
+  .wn-login-btn {
+    min-height: 35px;
+    padding: 0 15px;
+    font-size: 0.78rem;
+  }
+
+  .wn-notification-button {
+    width: 36px;
+    height: 36px;
+
+    background: #f5f2f3;
+    border: 1px solid #eeeeee;
+    color: #555555;
+  }
+
+  .wn-profile-avatar,
+  .wn-profile-avatar-image {
+    width: 36px;
+    height: 36px;
+    border-color: #a21d4b;
+  }
+
+  /* Mobile dropdown menu */
+  .wn-mobile-menu,
+  .wn-nav-links.wn-mobile-open {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+
+    width: 100%;
+    padding: 12px 18px;
+
+    background: #ffffff;
+    border-top: 1px solid #eeeeee;
+
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.10);
+    z-index: 1100;
+  }
+
+  .wn-mobile-menu .wn-nav-link,
+  .wn-nav-links.wn-mobile-open .wn-nav-link {
+    display: block;
+    width: 100%;
+
+    padding: 12px 8px;
+
+    color: #333333;
+    font-size: 0.9rem;
+
+    border-bottom: 1px solid #f1eeee;
+    text-shadow: none;
+  }
+
+  .wn-mobile-menu .wn-nav-link:hover,
+  .wn-nav-links.wn-mobile-open .wn-nav-link:hover {
+    color: #a21d4b;
+  }
+
+  .App.client-dashboard-page .wn-navbar {
+    background: rgba(255, 255, 255, 0.96);
+  }
+}
+
+/* ================================
+   SMALL MOBILE
+================================ */
+
+@media (max-width: 480px) {
+  .wn-navbar {
+    min-height: 68px;
+    padding: 6px 12px;
+  }
+
+  .wn-logo-img {
+    width: 58px;
+    height: 54px;
+  }
+
+  .wn-nav-actions {
+    gap: 7px;
+  }
+
+  .wn-login-btn {
+    padding: 0 12px;
+    font-size: 0.73rem;
+  }
 }

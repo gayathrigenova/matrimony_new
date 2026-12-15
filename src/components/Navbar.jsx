@@ -5,13 +5,21 @@ import './Navbar.css';
 import logo from '../assets/logo1.png';
 import { API_URL, fetchWithTokenRefresh, hasAuthenticatedSession, readApiResponse } from '../api.js';
 import { showLogoutSuccess } from '../logoutNotice.js';
+import { Bell } from "lucide-react";
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchState, setSearchState] = useState({ status: "idle", profile: null, message: "" });
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [profileAvatar, setProfileAvatar] = useState("");
+  const [profileName, setProfileName] = useState("");
   const searchRequestRef = useRef(0);
+  const profileMenuRef = useRef(null);
   const navigate = useNavigate();
   const [isLoggedIn, setIsLoggedIn] = useState(hasAuthenticatedSession);
   const [isClientLoggedIn, setIsClientLoggedIn] = useState(hasClientSession);
@@ -34,12 +42,96 @@ export default function Navbar() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!profileMenuOpen) return undefined;
+    const closeOnOutsideClick = (event) => {
+      if (!profileMenuRef.current?.contains(event.target)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setProfileMenuOpen(false);
+    };
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [profileMenuOpen]);
+
+  useEffect(() => {
+    if (!isClientLoggedIn) {
+      setNotifications([]);
+      setUnreadCount(0);
+      setProfileAvatar("");
+      setProfileName("");
+      return undefined;
+    }
+    let active = true;
+    const loadNotifications = async () => {
+      try {
+        const [interestResponse, shortlistResponse, profileResponse, unreadResponse] = await Promise.all([
+          fetchWithTokenRefresh(`${API_URL}/registrations/interests/received/`),
+          fetchWithTokenRefresh(`${API_URL}/registrations/shortlist/`),
+          fetchWithTokenRefresh(`${API_URL}/registrations/my-profile/`),
+          fetchWithTokenRefresh(`${API_URL}/registrations/interests/unread-count/`),
+        ]);
+        const [interestData, shortlistData, profileData, unreadData] = await Promise.all([
+          readApiResponse(interestResponse),
+          readApiResponse(shortlistResponse),
+          readApiResponse(profileResponse),
+          readApiResponse(unreadResponse),
+        ]);
+        if (!active) return;
+        setProfileAvatar(profileResponse.ok ? (profileData.profile_photo_url || "") : "");
+        setProfileName(profileResponse.ok ? (profileData.full_name || "") : "");
+        const interests = Array.isArray(interestData) ? interestData : (interestData.results || []);
+        const shortlists = Array.isArray(shortlistData) ? shortlistData : (shortlistData.results || []);
+        const unread = interests.filter((item) => item.status === "PENDING" && !item.is_read);
+        setUnreadCount(
+          unreadResponse.ok && Number.isInteger(unreadData.unread_count)
+            ? Math.max(0, unreadData.unread_count)
+            : unread.length,
+        );
+        setNotifications([
+          ...unread.slice(0, 4).map((item) => ({
+            id: `interest-${item.id}`,
+            type: "Interest",
+            name: item.sender_name || item.profile_name || "A member",
+            matrimonyId: item.sender_matrimony_id || item.matrimony_id || "",
+            photo: item.sender_profile_photo_url || item.profile_photo_url || null,
+            to: item.profile_id ? `/profiles/${item.profile_id}` : "/interests",
+          })),
+          ...shortlists.slice(0, 2).map((item, index) => ({
+            id: `shortlist-${item.id || index}`,
+            type: "Shortlist",
+            name: item.profile_name || "A member",
+            matrimonyId: item.matrimony_id || "",
+            photo: item.profile_photo_url || null,
+            to: item.profile_id ? `/profiles/${item.profile_id}` : "/shortlist",
+          })),
+        ]);
+      } catch {
+        if (active) setNotifications([]);
+      }
+    };
+    loadNotifications();
+    const intervalId = window.setInterval(loadNotifications, 15000);
+    window.addEventListener("interests-updated", loadNotifications);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("interests-updated", loadNotifications);
+    };
+  }, [isClientLoggedIn]);
+
   const pages = [
     { name: 'Home', path: '/' },
     { name: 'Search', path: '/search' },
     ...(isClientLoggedIn ? [{ name: 'My Profile', path: '/profile' }] : []),
     { name: 'Membership', path: '/membership' },
-    { name: 'Register', path: '/registration' },
+    ...(isClientLoggedIn ? [{ name: 'Messages', path: '/messages' }] : []),
     { name: 'Contact Us', path: '/contact' },
   ];
 
@@ -47,14 +139,21 @@ export default function Navbar() {
     setIsOpen(false);
   };
 
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
   const handleLogout = () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
     localStorage.removeItem('user');
     localStorage.removeItem('admin_user');
     window.dispatchEvent(new Event('auth-change'));
     handleNavClick();
-    showLogoutSuccess(() => navigate('/', { replace: true }));
+    showLogoutSuccess(() => {
+      setIsLoggingOut(false);
+      navigate('/', { replace: true });
+    });
   };
 
   const handleSearchSubmit = async (e) => {
@@ -190,9 +289,20 @@ export default function Navbar() {
         ))}
         <li className="wn-mobile-login-item">
           {isLoggedIn ? (
-            <button type="button" className="wn-nav-link wn-mobile-login-link" onClick={handleLogout}>
-              Logout
-            </button>
+            isClientLoggedIn ? (
+              <button
+                type="button"
+                className="wn-nav-link wn-mobile-login-link wn-mobile-profile-link"
+                onClick={() => navigate("/profile")}
+              >
+                {profileAvatar ? <img src={profileAvatar} alt="" /> : <span>KM</span>}
+                My Profile
+              </button>
+            ) : (
+              <button type="button" className="wn-nav-link wn-mobile-login-link" onClick={handleLogout}>
+                Logout
+              </button>
+            )
           ) : (
             <NavLink to="/login" className="wn-nav-link wn-mobile-login-link" onClick={handleNavClick}>
               👤 Login
@@ -218,10 +328,117 @@ export default function Navbar() {
           />
           <ProfileIdSearchResult state={searchState} onOpen={openSearchedProfile} />
         </form>
+        {isClientLoggedIn ? (
+          <div className="wn-notification-wrap">
+            <button
+              type="button"
+              className="wn-notification-button"
+              aria-label={`${unreadCount} unread notifications`}
+              aria-expanded={notificationOpen}
+              onClick={() => {
+                setNotificationOpen((open) => !open);
+                setProfileMenuOpen(false);
+              }}
+            >
+              <Bell size={19} aria-hidden="true" />
+              {unreadCount > 0 ? <span className="wn-notification-count">{unreadCount}</span> : null}
+            </button>
+            {notificationOpen ? (
+              <div className="wn-notification-menu" role="menu">
+                <div className="wn-notification-header">
+                  <strong>Notifications</strong>
+                  <button type="button" onClick={() => setNotificationOpen(false)}>×</button>
+                </div>
+                {notifications.length ? notifications.map((notification) => (
+                  <button
+                    type="button"
+                    className="wn-notification-item"
+                    role="menuitem"
+                    key={notification.id}
+                    onClick={() => {
+                      setNotificationOpen(false);
+                      if (notification.type === "Interest") {
+                        fetchWithTokenRefresh(`${API_URL}/registrations/interests/received/mark-read/`, { method: "POST" })
+                          .catch(() => {});
+                        setUnreadCount(0);
+                        window.dispatchEvent(new Event("interests-updated"));
+                      }
+                      navigate(notification.to);
+                    }}
+                  >
+                    {notification.photo ? (
+                      <img src={notification.photo} alt="" />
+                    ) : (
+                      <span className="wn-notification-avatar" aria-hidden="true">KM</span>
+                    )}
+                    <span>
+                      <strong>{notification.name}</strong>
+                      <span>{notification.type}{notification.matrimonyId ? ` · ${notification.matrimonyId}` : ""}</span>
+                    </span>
+                  </button>
+                )) : (
+                  <p className="wn-notification-empty">No new notifications.</p>
+                )}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         {isLoggedIn ? (
-          <button type="button" className="wn-login-btn" onClick={handleLogout}>
-            Logout
-          </button>
+          isClientLoggedIn ? (
+            <div className="wn-profile-menu-wrap" ref={profileMenuRef}>
+              <button
+                type="button"
+                className="wn-profile-avatar-button"
+                onClick={() => {
+                  setProfileMenuOpen((open) => !open);
+                  setNotificationOpen(false);
+                }}
+                aria-label={`Open account menu for ${profileName || "logged-in member"}`}
+                aria-expanded={profileMenuOpen}
+                title={profileName || "My Account"}
+              >
+                <span className="wn-profile-avatar-image">
+                  {profileAvatar ? (
+                    <img src={profileAvatar} alt="" />
+                  ) : (
+                    <span>{profileName?.trim().charAt(0)?.toUpperCase() || "KM"}</span>
+                  )}
+                </span>
+                <span className="wn-profile-greeting">
+                  Hi, {profileName?.trim().split(/\s+/)[0] || "Member"}
+                </span>
+              </button>
+              {profileMenuOpen ? (
+                <div className="wn-profile-menu" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      navigate("/profile");
+                    }}
+                  >
+                    My Profile
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      handleLogout();
+                    }}
+                    className="wn-profile-menu-logout"
+                  >
+                    Logout
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <button type="button" className="wn-login-btn" onClick={handleLogout}>
+              Logout
+            </button>
+          )
         ) : (
           <NavLink to="/login" className="wn-login-btn" onClick={handleNavClick}>
             <span className="wn-login-icon">👤</span> Login

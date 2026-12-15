@@ -6,10 +6,10 @@ import {
   Phone,
   MessageCircleMore,
   IdCard,
-  Cake,
   Briefcase,
   UsersRound,
   MapPin,
+  Heart,
 } from "lucide-react";
 
 import { TERMS_TEXT, PRIVACY_TEXT } from "../data/legalTexts";
@@ -28,6 +28,7 @@ import { useContentProtection } from "../hooks/useContentProtection";
 
 export default function Home() {
   const [gender, setGender] = useState('male');
+  const [lookingFor, setLookingFor] = useState('female');
   const [activeFilter, setActiveFilter] = useState('all');
   const [profiles, setProfiles] = useState([]);
   const [profilesLoading, setProfilesLoading] = useState(true);
@@ -106,7 +107,6 @@ export default function Home() {
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
-    age: '',
   });
   const [phoneError, setPhoneError] = useState("");
   const [checkingPhone, setCheckingPhone] = useState(false);
@@ -142,7 +142,6 @@ export default function Home() {
       state: {
         name: formData.name,
         phone: formData.phone,
-        age: formData.age,
         gender: gender === 'male' ? 'Male' : 'Female',
       }
     });
@@ -161,60 +160,53 @@ export default function Home() {
         <img className="home-hero-image" src={homeBannerImage} alt="Keralakkara Matrimony home banner" />
         <div className="hero-overlay"></div>
         <div className={isAuthenticated ? "hero-content-wrapper authenticated" : "hero-content-wrapper"}>
-          
+          <div className="hero-text-side">
+            <h1>Find Your Life Partner</h1>
+            <p>A trusted matrimonial platform <br /> for Kerala families</p>
+            <div className="hero-heart-divider" aria-hidden="true">
+              <span></span><Heart size={20} /><span></span>
+            </div>
+          </div>
           {!isAuthenticated && <div className="hero-form-card">
             <div className="hero-form-header">
-              <h3>Create Your Profile</h3>
+              <div className="hero-form-heading-icon"><UsersRound size={18} aria-hidden="true" /></div>
+              <div>
+                <h3>Register Free</h3>
+                <p>Create your profile and start your search for the perfect match</p>
+              </div>
             </div>
             <form onSubmit={handleRegisterSubmit}>
               <div className="hero-form-row">
-                <div className="hero-input-wrapper">
-                  <input type="text" name="name" placeholder="Full Name" value={formData.name} onChange={handleFormChange} required />
-                </div>
-                <div className="phone-input-group">
-                  <span className="country-code">🇮🇳 +91</span>
-                  <input type="tel" name="phone" placeholder="Mobile Number" value={formData.phone} onChange={handleFormChange} required />
-                </div>
+                <label className="hero-select-wrapper">
+                  <span>I am</span>
+                  <select value={gender} onChange={(event) => setGender(event.target.value)}>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                  </select>
+                </label>
+                <label className="hero-select-wrapper">
+                  <span>Looking for</span>
+                  <select value={lookingFor} onChange={(event) => setLookingFor(event.target.value)}>
+                    <option value="female">Female</option>
+                    <option value="male">Male</option>
+                  </select>
+                </label>
               </div>
               {phoneError && <p className="registration-field-error" role="alert">{phoneError}</p>}
 
               <div className="hero-form-row">
-                <div
-                  className={`gender-option ${gender === 'male' ? 'active' : ''}`}
-                  onClick={() => setGender('male')}
-                >
-                  <span>👤</span> Male
-                </div>
-
-                <div
-                  className={`gender-option ${gender === 'female' ? 'active' : ''}`}
-                  onClick={() => setGender('female')}
-                >
-                  <span>👤</span> Female
-                </div>
-
                 <div className="hero-input-wrapper">
-                  <input 
-                    type="number" 
-                    name="age" 
-                    placeholder="Age" 
-                    min="18" 
-                    max="60" 
-                    value={formData.age} 
-                    onChange={handleFormChange} 
-                    required 
-                  />
+                  <input type="text" name="name" placeholder="Enter your name" value={formData.name} onChange={handleFormChange} required />
                 </div>
               </div>
 
-              <div className="terms-row">
-                <input type="checkbox" id="terms" required />
-                <label htmlFor="terms">
-                I have read and agree to the <button type="button" className="hero-legal-link" onClick={() => setLegalModal('terms')}>Terms of Use</button> &{" "}
-                <button type="button" className="hero-legal-link" onClick={() => setLegalModal('privacy')}>Privacy Policy</button>
-                </label>
+              <div className="hero-form-row">
+                <div className="phone-input-group">
+                  <span className="country-code">🇮🇳 +91</span>
+                  <input type="tel" name="phone" placeholder="Enter mobile number" value={formData.phone} onChange={handleFormChange} required />
+                </div>
               </div>
-                
+
               <button type="submit" className="hero-register-btn" disabled={checkingPhone}>
                 {checkingPhone ? "Checking..." : "Register Free"}
               </button>
@@ -224,27 +216,16 @@ export default function Home() {
       </div>
 
       <div className="section-container">
-        <h2 className="section-title1">Featured Matches</h2>
-        <p className="section-subtitle">Handpicked potential profiles matching high compatibility standards</p>
-        <div className="featured-filter-tabs">
-          <button
-            className={`filter-tab ${activeFilter === 'all' ? 'active' : ''}`}
-            onClick={() => setActiveFilter('all')}
-          >
-            All
-          </button>
-          <button
-            className={`filter-tab ${activeFilter === 'female' ? 'active' : ''}`}
-            onClick={() => setActiveFilter('female')}
-          >
-            Female
-          </button>
-          <button
-            className={`filter-tab ${activeFilter === 'male' ? 'active' : ''}`}
-            onClick={() => setActiveFilter('male')}
-          >
-            Male
-          </button>
+        <div className="featured-section-header">
+          <div className="featured-section-heading">
+            <h2 className="section-title1"><Heart size={22} fill="currentColor" aria-hidden="true" />Featured Matches</h2>
+            <p className="section-subtitle">Handpicked profiles for you</p>
+          </div>
+          <div className="featured-filter-tabs" aria-label="Filter featured matches">
+            <button className={`filter-tab ${activeFilter === 'all' ? 'active' : ''}`} onClick={() => setActiveFilter('all')}>All</button>
+            <button className={`filter-tab ${activeFilter === 'female' ? 'active' : ''}`} onClick={() => setActiveFilter('female')}>Female</button>
+            <button className={`filter-tab ${activeFilter === 'male' ? 'active' : ''}`} onClick={() => setActiveFilter('male')}>Male</button>
+          </div>
         </div>
 
         {profilesLoading && <p className="section-subtitle" role="status">Loading profiles...</p>}
@@ -272,24 +253,23 @@ export default function Home() {
                   gender={profile.gender}
                   isAuthenticated={isAuthenticated}
                 />
+                <span className="home-card-verified">✓ Verified</span>
+                <span className="home-card-heart" aria-hidden="true"><Heart size={17} /></span>
                 <div className="profile-info">
                   <div className="home-profile-name-line">
                     <h3 className="home-profile-name">
                       <span className="diamond-badge-name">{profile.full_name || "Profile"}</span>
                     </h3>
+                    {profile.has_premium_badge ? <PremiumBadge /> : null}
                   </div>
-                  {profile.has_premium_badge ? <PremiumBadge /> : null}
                   <div className="home-profile-id">
                     <IdCard size={14} aria-hidden="true" />
                     <span>{profile.matrimony_id || "Not assigned"}</span>
+                    {profile.age != null && (
+                      <span className="featured-card-age">{profile.age} Years</span>
+                    )}
                   </div>
                   <div className="home-profile-details">
-                    {profile.age != null && (
-                      <span className="home-profile-detail">
-                        <Cake size={14} aria-hidden="true" />
-                        <span>{profile.age} Yrs</span>
-                      </span>
-                    )}
                     {occupation && (
                       <span className="home-profile-detail">
                         <Briefcase size={14} aria-hidden="true" />

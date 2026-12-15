@@ -704,6 +704,44 @@
 
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Poppins:wght@300;400;500;600;700&family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:wght@400;500;600;700&family=Parisienne&family=Inter:wght@300;400;500;600;700&display=swap');
 
+/* Homepage navigation follows the compact reference banner header. */
+.App.home-page .wn-navbar {
+  min-height: 70px;
+  height: 70px;
+  padding: 0 4.2%;
+  gap: 12px;
+  background: rgba(17, 18, 12, 0.84);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.App.home-page .wn-nav-brand { flex: 0 0 52px; }
+.App.home-page .wn-logo-graphic { width: 48px; height: 48px; }
+.App.home-page .wn-logo-img { width: 48px; height: 48px; margin: 0; }
+.App.home-page .wn-nav-links { gap: clamp(12px, 1.45vw, 22px); }
+.App.home-page .wn-nav-link { font-size: 0.86rem; }
+.App.home-page .wn-nav-actions { gap: 10px; }
+.App.home-page .wn-search-form input {
+  width: 180px;
+  height: 32px;
+  padding: 0 12px 0 34px;
+  font-size: 0.72rem;
+}
+.App.home-page .wn-search-form input:focus { width: 190px; }
+.App.home-page .wn-search-icon { left: 11px; }
+.App.home-page .wn-login-btn { min-height: 32px; padding: 0 16px; font-size: 0.75rem; background: #00a85a; border-radius: 7px; }
+.App.home-page .wn-login-btn:hover { background: #008244; }
+.App.home-page .wn-notification-button { width: 34px; height: 34px; }
+.App.home-page .wn-profile-avatar-image { width: 34px; height: 34px; flex-basis: 34px; }
+.App.home-page .wn-profile-greeting { font-size: 0.76rem; }
+.App.home-page .wn-profile-avatar-button { gap: 7px; }
+
+@media (max-width: 1100px) and (min-width: 769px) {
+  .App.home-page .wn-navbar { padding-inline: 24px; gap: 12px; }
+  .App.home-page .wn-nav-links { gap: 14px; }
+  .App.home-page .wn-search-form input { width: 150px; }
+}
+
 /* ================================
    MAIN NAVBAR
 ================================ */
@@ -810,7 +848,7 @@
   width: 175px;
   height: 38px;
 
-  padding: 0 14px;
+  padding: 0 14px 0 38px;
   border-radius: 25px;
 
   background: rgba(255, 255, 255, 0.94);

@@ -104,7 +104,7 @@ function AppLayout() {
   const hideFooter = isClientDashboard || isAdminPage;
 
   return (
-    <div className={`App${isClientDashboard ? " client-dashboard-page" : ""}${isProfileViewPage ? " profile-view-page" : ""}`}>
+    <div className={`App${location.pathname === "/" ? " home-page" : ""}${isClientDashboard ? " client-dashboard-page" : ""}${isProfileViewPage ? " profile-view-page" : ""}`}>
 
       {/* Normal website Navbar */}
       {!hideMainNavbar && <Navbar />}

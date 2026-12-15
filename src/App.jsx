@@ -54,12 +54,13 @@ function AppLayout() {
     const resetIdleTimer = () => {
       if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
       idleTimerRef.current = window.setTimeout(() => {
-        let role = "";
-        try {
-          role = JSON.parse(localStorage.getItem("user") || "null")?.role || "";
-        } catch {
-          role = "";
-        }
+        const role = (() => {
+          try {
+            return JSON.parse(localStorage.getItem("user") || "null")?.role || "";
+          } catch {
+            return "";
+          }
+        })();
         localStorage.removeItem("access_token");
         localStorage.removeItem("refresh_token");
         localStorage.removeItem("admin_user");
@@ -154,7 +155,7 @@ function AppLayout() {
           <Route path="/interests" element={<ClientOnlyRoute><Interests /></ClientOnlyRoute>} />
           <Route path="/shortlist" element={<ClientOnlyRoute><Shortlist /></ClientOnlyRoute>} />
           <Route path="/messages" element={<ClientOnlyRoute><Messages /></ClientOnlyRoute>} />
-          <Route path="/photos" element={<Navigate to="/profile/edit" replace />} />
+          <Route path="/photos" element={<Navigate to="/profile/edit#photos" replace />} />
           <Route path="/settings" element={<ClientOnlyRoute><Settings /></ClientOnlyRoute>} />
 
           {/* =========================

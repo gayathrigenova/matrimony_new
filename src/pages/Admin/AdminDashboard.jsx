@@ -143,6 +143,7 @@ export default function AdminDashboard() {
           verification,
           has_pending_changes: Boolean(item.has_pending_changes),
           pending_change_submitted_at: item.pending_change_submitted_at,
+          pending_photo_count: Number(item.pending_photo_count || 0),
 
           verification_status: normalizedStatus,
 
@@ -199,6 +200,10 @@ export default function AdminDashboard() {
   const pendingProfileChangesCount = registrations.filter(
     (item) => item.has_pending_changes
   ).length;
+  const pendingPhotoCount = registrations.reduce(
+    (total, item) => total + item.pending_photo_count,
+    0,
+  );
   const pendingDeactivationCount = registrations.filter(
     (item) => item.deactivation_requested
   ).length;
@@ -212,6 +217,7 @@ export default function AdminDashboard() {
       || (filter === "INACTIVE" && !registration.account_active)
       || (filter === "ARCHIVED" && registration.status === "ARCHIVED")
       || (filter === "PENDING_PROFILE_CHANGES" && registration.has_pending_changes)
+      || (filter === "PENDING_PHOTOS" && registration.pending_photo_count > 0)
       || (filter === "PENDING_DEACTIVATION" && registration.deactivation_requested)
       || registration.dashboard_status === filter;
     const query = searchTerm.trim().toLowerCase();
@@ -554,6 +560,13 @@ export default function AdminDashboard() {
             onClick={() => setFilter("PENDING_PROFILE_CHANGES")}
           >
             Pending Profile Changes ({pendingProfileChangesCount})
+          </button>
+          <button
+            type="button"
+            className={filter === "PENDING_PHOTOS" ? "active" : ""}
+            onClick={() => setFilter("PENDING_PHOTOS")}
+          >
+            Pending Photos ({pendingPhotoCount})
           </button>
           <button
             type="button"

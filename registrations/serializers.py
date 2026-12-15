@@ -182,7 +182,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "About You & Family must be 150 words or fewer."
             )
-        if re.search(r"(?:\+?\d[\d\s-]{9,}\d)", value):
+        if re.search(r"(?<!\d)(?:\+?\d[\d\s-]{7,}\d)(?!\d)", value):
             raise serializers.ValidationError(
                 "Do not include phone numbers in About You & Family."
             )
@@ -194,7 +194,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "About You must be 150 words or fewer."
             )
-        if re.search(r"(?:\+?\d[\d\s-]{9,}\d)", value):
+        if re.search(r"(?<!\d)(?:\+?\d[\d\s-]{7,}\d)(?!\d)", value):
             raise serializers.ValidationError(
                 "Do not include phone numbers in About You."
             )
@@ -607,7 +607,7 @@ class ClientProfileSerializer(serializers.ModelSerializer):
     profile_change_correction_message = serializers.SerializerMethodField()
 
     def validate_profile_photo(self, value):
-        return validate_upload(value, image=True, max_bytes=5 * 1024 * 1024)
+        return validate_upload(value, image=True, max_bytes=2 * 1024 * 1024)
 
     def validate_identity_document(self, value):
         return validate_upload(value, image=False, max_bytes=10 * 1024 * 1024)
@@ -780,6 +780,26 @@ class ClientProfileSerializer(serializers.ModelSerializer):
         if User.objects.matching_email(value).exclude(pk=self.instance.user_id).exists():
             raise serializers.ValidationError(
                 DUPLICATE_EMAIL_MESSAGE
+            )
+        return value
+
+    def validate_about(self, value):
+        words = value.strip().split()
+        if len(words) > 150:
+            raise serializers.ValidationError("About You must be 150 words or fewer.")
+        if re.search(r"(?<!\d)(?:\+?\d[\d\s-]{7,}\d)(?!\d)", value):
+            raise serializers.ValidationError("Do not include phone numbers in About You.")
+        return value
+
+    def validate_about_family(self, value):
+        words = value.strip().split()
+        if len(words) > 150:
+            raise serializers.ValidationError(
+                "About You & Family must be 150 words or fewer."
+            )
+        if re.search(r"(?<!\d)(?:\+?\d[\d\s-]{7,}\d)(?!\d)", value):
+            raise serializers.ValidationError(
+                "Do not include phone numbers in About You & Family."
             )
         return value
 

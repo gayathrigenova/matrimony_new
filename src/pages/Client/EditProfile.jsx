@@ -1,7 +1,7 @@
 import { API_URL, fetchWithTokenRefresh as fetchAuthenticatedRequest } from "../../api.js";
 import { BIRTH_STAR_OPTIONS, CASTE_OPTIONS, EDUCATION_LEVEL_OPTIONS } from "../../constants.js";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
 import ProtectedFileLink from "../../components/ProtectedFileLink";
 import PhotoManagement from "../../components/PhotoManagement";
@@ -10,10 +10,22 @@ import "./EditProfile.css";
 
 export default function EditProfile() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState({ type: "", text: "" });
   const [review, setReview] = useState({ status: "PENDING", correction: "", rejection: "", profilePhotoMissing: false, identityDocument: "", additionalDocument: "" });
+
+  useEffect(() => {
+    if (location.hash !== "#photos" || loading) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById("photos")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [location.hash, loading]);
 
   const [formData, setFormData] = useState({
     email: "",
@@ -172,7 +184,7 @@ export default function EditProfile() {
     const { name, value } = e.target;
     if (name === "about" || name === "about_family") {
       const words = value.trim().split(/\s+/).filter(Boolean);
-      if (words.length > 150 || /(?:\+?\d[\d\s-]{9,}\d)/.test(value)) return;
+      if (words.length > 150 || /(?:\+?\d[\d\s-]{7,}\d)/.test(value)) return;
     }
     setFormData((prev) => ({ ...prev, [name]: value }));
   };

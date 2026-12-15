@@ -22,13 +22,9 @@ application = get_wsgi_application()
 if os.getenv("RAILWAY_ENVIRONMENT"):
     volume_mount_path = os.getenv("RAILWAY_VOLUME_MOUNT_PATH")
     if not volume_mount_path:
-        logging.getLogger(__name__).critical(
-            "RAILWAY_VOLUME_MOUNT_PATH is not set. Django is using %s as "
-            "MEDIA_ROOT so the service can start, but that directory is not "
-            "persistent without an attached Railway Volume. Attach a volume "
-            "at /app/media before enabling media uploads. Media writes are "
-            "rejected until Railway provides the mount path.",
-            settings.MEDIA_ROOT,
+        raise ImproperlyConfigured(
+            "RAILWAY_VOLUME_MOUNT_PATH is required when RAILWAY_ENVIRONMENT "
+            "is set. Attach a Railway Volume mounted at /app/media and redeploy."
         )
     elif settings.MEDIA_ROOT != Path(volume_mount_path):
         raise ImproperlyConfigured(

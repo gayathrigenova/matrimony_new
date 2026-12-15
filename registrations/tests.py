@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 import hashlib
+import os
 from io import BytesIO
 import tempfile
 import re
@@ -376,18 +377,39 @@ class PublishedMatrimonyIdSearchTests(TestCase):
 
     def test_search_is_case_insensitive_and_ignores_spaces(self):
         self.client.force_authenticate(self.user)
+        other_user = User.objects.create_user(
+            email="other-matrimony-search@example.com",
+            password="test-password",
+        )
+        other_profile = Registration.objects.create(
+            user=other_user,
+            matrimony_id="WN100005",
+            full_name="Priya",
+            gender="Female",
+            date_of_birth=date(2002, 1, 22),
+            status=Registration.Status.PUBLISHED,
+        )
         response = self.client.get(
             "/api/registrations/published/by-matrimony-id/",
-            {"matrimony_id": "  wn 100004  "},
+            {"matrimony_id": "  wn 100005  "},
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["id"], self.profile.id)
-        self.assertEqual(response.data["full_name"], "Anjali")
-        self.assertEqual(response.data["matrimony_id"], "WN100004")
+        self.assertEqual(response.data["id"], other_profile.id)
+        self.assertEqual(response.data["full_name"], "Priya")
+        self.assertEqual(response.data["matrimony_id"], "WN100005")
         self.assertNotIn("phone", response.data)
         self.assertNotIn("email", response.data)
         self.assertNotIn("contact_phone", response.data)
+
+    def test_search_does_not_return_current_user_profile(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.get(
+            "/api/registrations/published/by-matrimony-id/",
+            {"matrimony_id": "WN100004"},
+        )
+
+        self.assertEqual(response.status_code, 404)
 
     def test_search_returns_requested_not_found_message(self):
         self.client.force_authenticate(self.user)
@@ -1978,7 +2000,7 @@ class AuthenticatedProfileApiTests(TestCase):
         EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
         DEFAULT_FROM_EMAIL="no-reply@example.com",
     )
-    def test_profile_update_sends_client_and_admin_notifications(self):
+    def test_profile_update_sends_admin_notification_without_client_confirmation(self):
         self.client.force_authenticate(self.user)
         with patch.dict(
             "os.environ",
@@ -1995,13 +2017,57 @@ class AuthenticatedProfileApiTests(TestCase):
                 )
 
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(len(mail.outbox), 2)
-        self.assertEqual(mail.outbox[0].subject, "Your Matrimony profile has been updated")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].subject, "Matrimony profile update requires review")
         self.assertIn("About", mail.outbox[0].body)
-        self.assertIn("may require admin re-approval", mail.outbox[0].body)
-        self.assertEqual(mail.outbox[1].subject, "Matrimony profile update requires review")
-        self.assertIn("About", mail.outbox[1].body)
-        self.assertIn(f"/admin/view/{self.registration.pk}", mail.outbox[1].body)
+        self.assertIn(f"/admin0005/view/{self.registration.pk}", mail.outbox[0].body)
+
+    def test_profile_edit_rejects_contact_leakage_in_about_fields(self):
+        self.user.role = User.Role.CLIENT
+        self.user.save(update_fields=["role"])
+        self.registration.status = Registration.Status.PUBLISHED
+        self.registration.save(update_fields=["status"])
+        self.client.force_authenticate(self.user)
+
+        response = self.client.patch(
+            "/api/registrations/my-profile/",
+            {
+                "about": "Call me at 9876543210.",
+                "about_family": "Contact our family at 9876543211.",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("phone numbers", str(response.data))
+
+    def test_profile_photo_upload_rejects_files_over_two_megabytes(self):
+        self.user.role = User.Role.CLIENT
+        self.user.save(update_fields=["role"])
+        self.registration.status = Registration.Status.PUBLISHED
+        self.registration.save(update_fields=["status"])
+        self.client.force_authenticate(self.user)
+        oversized_image = BytesIO()
+        Image.frombytes(
+            "RGB",
+            (1200, 1200),
+            os.urandom(1200 * 1200 * 3),
+        ).save(oversized_image, format="JPEG", quality=100)
+
+        response = self.client.patch(
+            "/api/registrations/my-profile/",
+            {
+                "profile_photo": SimpleUploadedFile(
+                    "too-large.jpg",
+                    oversized_image.getvalue(),
+                    content_type="image/jpeg",
+                ),
+            },
+            format="multipart",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("File exceeds the allowed size limit", str(response.data))
 
     def test_login_authenticated_profile_get_partial_patch_and_image_upload(self):
         login = self.client.post(
@@ -2292,6 +2358,29 @@ class EmailVerifiedPersistenceTests(TestCase):
         for field, value in location_fields.items():
             self.assertEqual(response.data[field], value)
         self.assertEqual(registration.religion, "")
+
+    def test_registration_profile_fields_are_saved_and_retrieved(self):
+        self.challenge.phone = "9988776655"
+        self.challenge.save(update_fields=["phone"])
+        profile_fields = {
+            "religion": "Hindu",
+            "address": "Rose House, Kakkodi",
+            "district": "Kozhikode",
+            "about": "I enjoy reading and travelling.",
+            "about_family": "Our family values education and kindness.",
+            "company": "Acme Technologies",
+        }
+        with self.captureOnCommitCallbacks(execute=False):
+            registration = self._register(phone="9988776655", **profile_fields)
+
+        registration.refresh_from_db()
+        client = APIClient()
+        client.force_authenticate(registration.user)
+        response = client.get("/api/registrations/my-profile/")
+
+        self.assertEqual(response.status_code, 200)
+        for field, value in profile_fields.items():
+            self.assertEqual(response.data[field], value)
 
     @override_settings(
         EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",

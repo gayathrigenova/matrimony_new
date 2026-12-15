@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Mail,
-  MessageCircle,
   Phone,
   MessageCircleMore,
   IdCard,
@@ -325,17 +324,9 @@ export default function Home() {
           <Mail size={22} />
           <div>
             <h4>Support Request</h4>
-            <a href="https://wa.me/917559080005" target="_blank" rel="noreferrer">
-              Raise a support ticket
+            <a href="mailto:support@keralakkaramatrimony.com">
+              support@keralakkaramatrimony.com
             </a>
-          </div>
-        </div>
-
-        <div className="support-item">
-          <MessageCircle size={22} />
-          <div>
-            <h4>Chat For Assistance</h4>
-            <p>We're here to help</p>
           </div>
         </div>
 

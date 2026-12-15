@@ -1532,6 +1532,8 @@ class PublishedRegistrationByMatrimonyIdView(APIView):
             status=Registration.Status.PUBLISHED,
             user__is_active=True,
             matrimony_id__iexact=matrimony_id,
+        ).exclude(
+            user=request.user,
         ).first()
         if not profile:
             return Response(
@@ -1610,6 +1612,13 @@ class RegistrationApproveView(APIView):
                 },
                 status=status.HTTP_404_NOT_FOUND
             )
+
+        change = _active_profile_change(registration, request.user)
+        pending_main_name = (
+            change.pending_profile_photo.name.rsplit("/", 1)[-1]
+            if change and change.pending_profile_photo
+            else ""
+        )
 
         # -------------------------------------------------
         # VALID STATUS
@@ -2687,9 +2696,13 @@ class ClientPhotoListView(APIView):
                     }
                 )
 
-                result.append(
-                    serializer.data
+                photo_data = dict(serializer.data)
+                photo_data["is_pending_main"] = bool(
+                    pending_main_name
+                    and photo_obj.photo
+                    and photo_obj.photo.name.rsplit("/", 1)[-1] == pending_main_name
                 )
+                result.append(photo_data)
 
             else:
 
@@ -2709,11 +2722,18 @@ class ClientPhotoListView(APIView):
                         )
                     )
 
+                pending_main = bool(
+                    pending_main_name
+                    and photo_url
+                    and registration.profile_photo
+                    and registration.profile_photo.name.rsplit("/", 1)[-1] == pending_main_name
+                )
                 result.append(
                     {
                         "id": None,
                         "slot_index": i,
                         "is_main": i == 1,
+                        "is_pending_main": pending_main,
                         "status": (
                             "APPROVED"
                             if photo_url

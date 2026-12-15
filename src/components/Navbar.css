@@ -718,7 +718,7 @@
 .App.home-page .wn-nav-brand { flex: 0 0 52px; }
 .App.home-page .wn-logo-graphic { width: 48px; height: 48px; }
 .App.home-page .wn-logo-img { width: 48px; height: 48px; margin: 0; }
-.App.home-page .wn-nav-links { gap: clamp(12px, 1.45vw, 22px); }
+.App.home-page .wn-nav-links { gap: 16px; }
 .App.home-page .wn-nav-link { font-size: 0.86rem; }
 .App.home-page .wn-nav-actions { gap: 10px; }
 .App.home-page .wn-search-form input {

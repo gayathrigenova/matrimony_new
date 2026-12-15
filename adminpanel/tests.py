@@ -10,6 +10,7 @@ from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from PIL import Image
 from rest_framework.test import APIClient
 
@@ -100,6 +101,34 @@ class ProfileReviewWorkflowTests(TestCase):
         self.registration.refresh_from_db()
         self.assertEqual(self.registration.status, Registration.Status.PUBLISHED)
         self.assertFalse(self.registration.hold_reason)
+
+    def test_admin_deactivation_approval_sends_branded_confirmation(self):
+        self.client_user.deactivation_requested = True
+        self.client_user.deactivation_requested_at = timezone.now()
+        self.client_user.deactivation_reason = "Requested by member."
+        self.client_user.save(update_fields=[
+            "deactivation_requested",
+            "deactivation_requested_at",
+            "deactivation_reason",
+            "updated_at",
+        ])
+
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.admin_api.post(
+                f"/api/adminpanel/registrations/{self.registration.pk}/deactivation/approve/"
+            )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(
+            mail.outbox[0].subject,
+            "Your Keralakkara Matrimony Account Has Been Deactivated",
+        )
+        self.assertEqual(mail.outbox[0].to, [self.client_user.email])
+        self.assertEqual(len(mail.outbox[0].alternatives), 1)
+        html = mail.outbox[0].alternatives[0][0]
+        self.assertIn("Account Deactivation Approved", html)
+        self.assertIn("support@keralakkaramatrimony.com", html)
 
     def test_published_profile_update_notifies_client_and_admin_and_stays_pending(self):
         image_bytes = BytesIO()
@@ -649,6 +678,178 @@ class ProfileReviewWorkflowTests(TestCase):
         self.assertEqual(self.registration.full_name, "Approved Client")
         self.assertEqual(self.registration.status, Registration.Status.PUBLISHED)
         self.assertEqual(change.status, ProfileChange.Status.APPROVED)
+
+    def test_field_level_review_applies_only_approved_changes(self):
+        change = ProfileChange.objects.create(
+            registration=self.registration,
+            user=self.client_user,
+            previous_status=Registration.Status.PUBLISHED,
+            pending_data={
+                "full_name": "Rejected Name",
+                "phone": "9111111111",
+            },
+            changed_fields=[
+                {
+                    "field_name": "full_name",
+                    "old_value": "Client User",
+                    "new_value": "Rejected Name",
+                },
+                {
+                    "field_name": "phone",
+                    "old_value": "",
+                    "new_value": "9111111111",
+                },
+            ],
+        )
+
+        reject_name = self.admin_api.post(
+            f"/api/adminpanel/registrations/{self.registration.pk}/review-field/",
+            {
+                "field_name": "full_name",
+                "action": "REJECTED",
+            },
+            format="json",
+        )
+        approve_phone = self.admin_api.post(
+            f"/api/adminpanel/registrations/{self.registration.pk}/review-field/",
+            {
+                "field_name": "phone",
+                "action": "APPROVED",
+            },
+            format="json",
+        )
+
+        self.assertEqual(reject_name.status_code, 200, reject_name.data)
+        self.assertEqual(approve_phone.status_code, 200, approve_phone.data)
+        self.registration.refresh_from_db()
+        change.refresh_from_db()
+        self.assertEqual(self.registration.full_name, "Client User")
+        self.assertEqual(self.registration.user.phone, "9111111111")
+        self.assertEqual(change.status, ProfileChange.Status.APPROVED)
+        self.assertEqual(change.pending_data, {"phone": "9111111111"})
+
+    def test_admin_can_replace_pending_profile_photo(self):
+        image_bytes = BytesIO()
+        Image.new("RGB", (120, 120), "blue").save(image_bytes, format="PNG")
+        change = ProfileChange.objects.create(
+            registration=self.registration,
+            user=self.client_user,
+            previous_status=Registration.Status.PUBLISHED,
+            pending_data={},
+            changed_fields=[
+                {
+                    "field_name": "profile_photo",
+                    "old_value": "Current photo",
+                    "new_value": "Pending photo",
+                }
+            ],
+        )
+        change.pending_profile_photo.save(
+            "original.png",
+            SimpleUploadedFile("original.png", image_bytes.getvalue(), content_type="image/png"),
+        )
+
+        replacement_bytes = BytesIO()
+        Image.new("RGB", (80, 80), "red").save(replacement_bytes, format="JPEG")
+        response = self.admin_api.post(
+            f"/api/adminpanel/registrations/{self.registration.pk}/replace-pending-photo/",
+            {
+                "field_name": "profile_photo",
+                "photo": SimpleUploadedFile(
+                    "corrected.jpg",
+                    replacement_bytes.getvalue(),
+                    content_type="image/jpeg",
+                ),
+            },
+            format="multipart",
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        change.refresh_from_db()
+        self.assertTrue(change.pending_profile_photo.name.endswith("corrected.jpg"))
+
+    def test_admin_replacement_photo_rejects_files_over_two_megabytes(self):
+        image_bytes = BytesIO()
+        Image.new("RGB", (40, 40), "blue").save(image_bytes, format="PNG")
+        change = ProfileChange.objects.create(
+            registration=self.registration,
+            user=self.client_user,
+            previous_status=Registration.Status.PUBLISHED,
+            pending_data={},
+            changed_fields=[
+                {
+                    "field_name": "profile_photo",
+                    "old_value": "Current photo",
+                    "new_value": "Pending photo",
+                }
+            ],
+        )
+        change.pending_profile_photo.save(
+            "original.png",
+            SimpleUploadedFile("original.png", image_bytes.getvalue(), content_type="image/png"),
+        )
+
+        response = self.admin_api.post(
+            f"/api/adminpanel/registrations/{self.registration.pk}/replace-pending-photo/",
+            {
+                "field_name": "profile_photo",
+                "photo": SimpleUploadedFile(
+                    "too-large.jpg",
+                    b"x" * (2 * 1024 * 1024 + 1),
+                    content_type="image/jpeg",
+                ),
+            },
+            format="multipart",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("2 MB or smaller", response.data["detail"])
+
+    def test_admin_registration_list_counts_pending_photos(self):
+        image_bytes = BytesIO()
+        Image.new("RGB", (40, 40), "green").save(image_bytes, format="PNG")
+        change = ProfileChange.objects.create(
+            registration=self.registration,
+            user=self.client_user,
+            previous_status=Registration.Status.PUBLISHED,
+            pending_data={},
+            changed_fields=[
+                {
+                    "field_name": "profile_photo",
+                    "old_value": "Current photo",
+                    "new_value": "Pending photo",
+                }
+            ],
+        )
+        change.pending_profile_photo.save(
+            "pending.png",
+            SimpleUploadedFile("pending.png", image_bytes.getvalue(), content_type="image/png"),
+        )
+
+        response = self.admin_api.get("/api/adminpanel/registrations/")
+
+        self.assertEqual(response.status_code, 200, response.data)
+        item = next(
+            row for row in response.data
+            if row["registration"]["id"] == self.registration.id
+        )
+        self.assertEqual(item["pending_photo_count"], 1)
+
+    def test_profile_update_submission_does_not_email_the_client(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client_api.patch(
+                "/api/registrations/my-profile/",
+                {"full_name": "Submitted Client"},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(mail.outbox, [])
+        change = ProfileChange.objects.get(
+            registration=self.registration,
+            status=ProfileChange.Status.PENDING_REVIEW,
+        )
+        self.assertEqual(change.changed_fields[0]["field_name"], "full_name")
 
     def test_published_profile_approval_succeeds_when_recipient_email_is_missing(self):
         self.client_user.email = ""

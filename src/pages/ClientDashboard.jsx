@@ -128,16 +128,13 @@ export default function ClientDashboard() {
           readApiResponse(shortlistResponse),
         ]);
         if (!active) return;
-        setInterestCount(
-          interestResponse.ok
-            ? (Array.isArray(interestData) ? interestData.length : (interestData.results?.length || 0))
-            : 0,
+        const getResultCount = (data) => (
+          Array.isArray(data)
+            ? data.length
+            : Number(data?.count ?? data?.results?.length ?? 0)
         );
-        setShortlistCount(
-          shortlistResponse.ok
-            ? (Array.isArray(shortlistData) ? shortlistData.length : (shortlistData.results?.length || 0))
-            : 0,
-        );
+        setInterestCount(interestResponse.ok ? getResultCount(interestData) : 0);
+        setShortlistCount(shortlistResponse.ok ? getResultCount(shortlistData) : 0);
       })
       .catch(() => {});
     return () => {
@@ -260,7 +257,7 @@ export default function ClientDashboard() {
   ========================================================= */
 
   const getStatusMessage = () => {
-    switch (profile?.status) {
+    switch (dashboardStatus) {
       case "PUBLISHED":
         return "Your profile is visible to other members.";
 
@@ -290,7 +287,7 @@ export default function ClientDashboard() {
 
   const getStatusClass = () => {
     return (
-      profile?.status?.toLowerCase() || "pending"
+      dashboardStatus?.toLowerCase() || "pending"
     );
   };
 
@@ -361,6 +358,13 @@ export default function ClientDashboard() {
 
   const completion = calculateProfileCompletion();
   const membership = membershipStatus || profile.membership || null;
+  const dashboardStatus = profile.profile_change_status === "PENDING_REVIEW"
+    ? "UNDER_REVIEW"
+    : profile.profile_change_status === "CORRECTION_REQUIRED"
+      ? "CORRECTION_REQUIRED"
+      : profile.profile_change_status === "REJECTED"
+        ? "REJECTED"
+        : profile.status || "PENDING";
 
   return (
     <ClientLayout>
@@ -540,7 +544,7 @@ export default function ClientDashboard() {
                   <span
                     className={`small-status ${getStatusClass()}`}
                   >
-                    {profile.status || "PENDING"}
+                    {dashboardStatus}
                   </span>
 
                 </div>
@@ -550,17 +554,17 @@ export default function ClientDashboard() {
                 </h4>
 
                 <strong>
-                  {profile.status === "PUBLISHED"
+                  {dashboardStatus === "PUBLISHED"
                     ? "Published"
-                    : profile.status === "APPROVED"
+                    : dashboardStatus === "APPROVED"
                     ? "Approved"
-                    : profile.status === "UNDER_REVIEW"
+                    : dashboardStatus === "UNDER_REVIEW"
                     ? "Under Review"
-                    : profile.status === "CORRECTION_REQUIRED"
+                    : dashboardStatus === "CORRECTION_REQUIRED"
                     ? "Correction"
-                    : profile.status === "REJECTED"
+                    : dashboardStatus === "REJECTED"
                     ? "Rejected"
-                    : profile.status === "ON_HOLD"
+                    : dashboardStatus === "ON_HOLD"
                     ? "On Hold"
                     : "Pending"}
                 </strong>

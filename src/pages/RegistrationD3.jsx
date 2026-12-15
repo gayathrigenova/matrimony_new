@@ -558,8 +558,8 @@ export default function RegistrationStep3() {
 
     const familyWords = formData.aboutFamily.trim().split(/\s+/).filter(Boolean);
     const aboutWords = formData.about.trim().split(/\s+/).filter(Boolean);
-    const phoneLikeText = /(?:\+?\d[\d\s-]{9,}\d)/.test(formData.aboutFamily)
-      || /(?:\+?\d[\d\s-]{9,}\d)/.test(formData.about);
+    const phoneLikeText = /(?:\+?\d[\d\s-]{7,}\d)/.test(formData.aboutFamily)
+      || /(?:\+?\d[\d\s-]{7,}\d)/.test(formData.about);
     if (familyWords.length > 150 || aboutWords.length > 150) {
       setFamilyFieldError("About You and About Family must be 150 words or fewer.");
       return;

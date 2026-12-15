@@ -26,6 +26,7 @@ from .models import ProfileChange
 from notifications.emailing import (
     notify_client_approval,
     notify_client_decision,
+    notify_account_deactivation_approved,
 )
 from registrations.services import (
     CredentialsEmailDeliveryError,
@@ -36,6 +37,7 @@ from registrations.services import (
 )
 import logging
 from datetime import date
+from PIL import Image, UnidentifiedImageError
 
 from django.http import HttpResponse
 from django.contrib.auth import get_user_model
@@ -99,6 +101,109 @@ def pending_change(registration):
             ProfileChange.Status.CORRECTION_REQUIRED,
         ),
     ).first()
+
+
+def field_decision(change, field_name, slot_index=None):
+    for item in change.changed_fields:
+        if item.get("field_name") == field_name and item.get("slot_index") == slot_index:
+            return item.get("review_status")
+    return None
+
+
+def prepare_change_for_approval(change, registration, approve_all=False):
+    if not change.changed_fields:
+        change.changed_fields = [
+            {"field_name": field_name}
+            for field_name in change.pending_data
+        ]
+        if change.pending_profile_photo:
+            change.changed_fields.append({"field_name": "profile_photo"})
+        for field_name in (
+            "pending_identity_document",
+            "pending_additional_document",
+            "pending_horoscope_file",
+        ):
+            if getattr(change, field_name):
+                change.changed_fields.append({
+                    "field_name": field_name.removeprefix("pending_"),
+                })
+        change.changed_fields.extend(
+            {"field_name": "gallery_photo", "slot_index": photo.slot_index}
+            for photo in pending_gallery_photos(registration)
+        )
+
+    approved_fields = []
+    rejected_fields = []
+    for item in change.changed_fields:
+        status = "APPROVED" if approve_all else item.get("review_status")
+        if status == "APPROVED":
+            approved_fields.append(item)
+        elif status == "REJECTED":
+            rejected_fields.append(item)
+
+    approved_names = {
+        (item.get("field_name"), item.get("slot_index"))
+        for item in approved_fields
+    }
+    pending_data = {
+        field: value
+        for field, value in change.pending_data.items()
+        if (field, None) in approved_names
+    }
+    change.pending_data = pending_data
+    change.changed_fields = approved_fields
+
+    for item in rejected_fields:
+        field_name = item.get("field_name")
+        slot_index = item.get("slot_index")
+        if field_name == "profile_photo":
+            pending_file = change.pending_profile_photo
+            if pending_file:
+                transaction.on_commit(
+                    lambda file=pending_file: file.delete(save=False)
+                )
+            change.pending_profile_photo = None
+        elif field_name in (
+            "identity_document",
+            "additional_document",
+            "horoscope_file",
+        ):
+            pending_file = getattr(change, f"pending_{field_name}")
+            if pending_file:
+                transaction.on_commit(
+                    lambda file=pending_file: file.delete(save=False)
+                )
+            setattr(change, f"pending_{field_name}", None)
+        elif field_name == "gallery_photo":
+            photo = registration.photos.filter(slot_index=slot_index).first()
+            if photo:
+                pending_file = photo.pending_photo
+                if pending_file:
+                    transaction.on_commit(
+                        lambda file=pending_file: file.delete(save=False)
+                    )
+                photo.pending_photo = None
+                photo.pending_delete = False
+                photo.status = ClientPhoto.Status.APPROVED if photo.photo else ClientPhoto.Status.PENDING
+                photo.rejection_reason = ""
+                photo.save(update_fields=[
+                    "pending_photo",
+                    "pending_delete",
+                    "status",
+                    "rejection_reason",
+                    "updated_at",
+                ])
+
+    change.save(update_fields=[
+        "pending_data",
+        "changed_fields",
+        "pending_profile_photo",
+        "pending_identity_document",
+        "pending_additional_document",
+        "pending_horoscope_file",
+        "updated_at",
+    ])
+    return approved_fields
 
 
 def pending_gallery_photos(registration):
@@ -275,6 +380,14 @@ class AdminRegistrationListView(APIView):
                     "deactivation_requested_at": registration.user.deactivation_requested_at,
                 },
                 "has_pending_changes": bool(change),
+                "pending_photo_count": (
+                    (1 if change and change.pending_profile_photo else 0)
+                    + len([
+                        photo
+                        for photo in pending_gallery_photos(registration)
+                        if photo.pending_photo
+                    ])
+                ),
                 "pending_change_submitted_at": (
                     change.updated_at if change else None
                 ),
@@ -431,6 +544,9 @@ class AdminApproveDeactivationView(APIView):
             "deactivation_reason",
             "updated_at",
         ])
+        transaction.on_commit(
+            lambda: notify_account_deactivation_approved(user)
+        )
         return Response({
             "message": "Account deactivation approved.",
             "account_active": False,
@@ -532,6 +648,13 @@ class AdminApproveRegistrationView(APIView):
                 },
                 status=status.HTTP_409_CONFLICT,
             )
+        if change:
+            approved_fields = prepare_change_for_approval(change, registration, approve_all=True)
+            if not approved_fields:
+                return Response(
+                    {"detail": "No profile changes are approved."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
         pending_email = change.pending_data.get("email") if change else None
         if pending_email and registration.user.__class__.objects.filter(
             email__iexact=pending_email
@@ -726,6 +849,213 @@ class AdminApproveRegistrationView(APIView):
             "message": "Registration approved successfully.",
             "status": registration.status,
             "matrimony_id": registration.matrimony_id,
+        })
+
+
+class AdminReviewProfileFieldView(APIView):
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def post(self, request, pk):
+        action = request.data.get("action")
+        field_name = request.data.get("field_name")
+        slot_index = request.data.get("slot_index")
+        if action not in ("APPROVED", "REJECTED"):
+            return Response(
+                {"detail": "Choose APPROVED or REJECTED."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not field_name:
+            return Response(
+                {"detail": "A field name is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            registration = Registration.objects.get(pk=pk)
+        except Registration.DoesNotExist:
+            return Response(
+                {"detail": "Registration not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        change = pending_change(registration)
+        if not change:
+            return Response(
+                {"detail": "No pending profile changes were found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        matched = False
+        for item in change.changed_fields:
+            if (
+                item.get("field_name") == field_name
+                and item.get("slot_index") == slot_index
+            ):
+                item["review_status"] = action
+                item["reviewed_at"] = timezone.now().isoformat()
+                matched = True
+                break
+        if not matched:
+            return Response(
+                {"detail": "The requested profile field was not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        change.save(update_fields=["changed_fields", "updated_at"])
+        decisions = [
+            item.get("review_status")
+            for item in change.changed_fields
+            if item.get("review_status") in ("APPROVED", "REJECTED")
+        ]
+        if len(decisions) != len(change.changed_fields):
+            return Response({
+                "message": "Field decision saved.",
+                "status": "PENDING_REVIEW",
+                "changed_fields": change.changed_fields,
+            })
+
+        approved_fields = [
+            item for item in change.changed_fields
+            if item.get("review_status") == "APPROVED"
+        ]
+        if approved_fields:
+            prepare_change_for_approval(change, registration)
+            return AdminApproveRegistrationView()._approve_registration(request, pk)
+
+        clear_pending_gallery(registration)
+        for field_name in (
+            "pending_profile_photo",
+            "pending_identity_document",
+            "pending_additional_document",
+            "pending_horoscope_file",
+        ):
+            pending_file = getattr(change, field_name)
+            if pending_file:
+                transaction.on_commit(
+                    lambda file=pending_file: file.delete(save=False)
+                )
+            setattr(change, field_name, None)
+        change.status = ProfileChange.Status.REJECTED
+        change.rejection_reason = "One or more profile fields were rejected."
+        change.reviewed_by = request.user
+        change.reviewed_at = timezone.now()
+        change.record_review(
+            "REJECTED",
+            request.user,
+            change.rejection_reason,
+        )
+        change.save(update_fields=[
+            "status",
+            "rejection_reason",
+            "reviewed_by",
+            "reviewed_at",
+            "review_history",
+            "pending_profile_photo",
+            "pending_identity_document",
+            "pending_additional_document",
+            "pending_horoscope_file",
+            "updated_at",
+        ])
+        if registration.status not in (
+            Registration.Status.APPROVED,
+            Registration.Status.PUBLISHED,
+        ):
+            registration.status = Registration.Status.REJECTED
+            registration.save(update_fields=["status", "updated_at"])
+        return Response({
+            "message": "All profile fields were rejected.",
+            "status": change.status,
+            "changed_fields": change.changed_fields,
+        })
+
+
+class AdminReplacePendingPhotoView(APIView):
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def post(self, request, pk):
+        field_name = request.data.get("field_name")
+        slot_index = request.data.get("slot_index")
+        upload = request.FILES.get("photo")
+        if field_name not in ("profile_photo", "gallery_photo") or not upload:
+            return Response(
+                {"detail": "A pending photo field and image file are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if upload.size > 2 * 1024 * 1024:
+            return Response(
+                {"detail": "The replacement photo must be 2 MB or smaller."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            registration = Registration.objects.get(pk=pk)
+        except Registration.DoesNotExist:
+            return Response(
+                {"detail": "Registration not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        change = pending_change(registration)
+        if not change:
+            return Response(
+                {"detail": "No pending profile changes were found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        field_exists = any(
+            item.get("field_name") == field_name
+            and item.get("slot_index") == (
+                int(slot_index) if slot_index not in (None, "") else None
+            )
+            for item in change.changed_fields
+        )
+        if not field_exists:
+            return Response(
+                {"detail": "The pending photo field was not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        try:
+            image = Image.open(upload)
+            image.verify()
+        except (UnidentifiedImageError, OSError, ValueError, SyntaxError):
+            return Response(
+                {"detail": "Choose a valid image file."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        upload.seek(0)
+
+        if field_name == "profile_photo":
+            previous_file = change.pending_profile_photo
+            change.pending_profile_photo.save(upload.name, upload, save=False)
+            change.save(update_fields=["pending_profile_photo", "updated_at"])
+        else:
+            photo = registration.photos.filter(slot_index=int(slot_index)).first()
+            if not photo:
+                return Response(
+                    {"detail": "The gallery photo slot was not found."},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+            previous_file = photo.pending_photo
+            photo.pending_photo.save(upload.name, upload, save=False)
+            photo.pending_delete = False
+            photo.status = ClientPhoto.Status.PENDING
+            photo.rejection_reason = ""
+            photo.save(update_fields=[
+                "pending_photo",
+                "pending_delete",
+                "status",
+                "rejection_reason",
+                "updated_at",
+            ])
+
+        if previous_file:
+            transaction.on_commit(
+                lambda file=previous_file: file.delete(save=False)
+            )
+        return Response({
+            "message": "Pending photo replaced successfully.",
+            "status": "PENDING_REVIEW",
         })
 
 

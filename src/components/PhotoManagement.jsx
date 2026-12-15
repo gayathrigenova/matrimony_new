@@ -60,7 +60,7 @@ export default function PhotoManagement({ gender }) {
       return;
     }
     if (files.some((file) => file.size > MAX_FILE_SIZE)) {
-      setMessage({ type: "error", text: "Each image must be 2 MB or smaller." });
+      setMessage({ type: "error", text: "Photo upload rejected: each image must be 2 MB or smaller." });
       return;
     }
 
@@ -210,13 +210,14 @@ export default function PhotoManagement({ gender }) {
                 ? null
                 : slot.pending_photo_url || slot.photo_url;
               const busy = Boolean(uploadProgress) || workingSlot === slot.slot_index;
+              const isMain = Boolean(slot.is_main || slot.is_pending_main);
               return (
-                <div key={slot.slot_index} className={`photo-slot-card${slot.is_main ? " photo-slot-card--main" : ""}`}>
+                <div key={slot.slot_index} className={`photo-slot-card${isMain ? " photo-slot-card--main" : ""}`}>
                   <div className="photo-slot-header">
                     <span className="slot-title">
                       {slot.slot_index === 1 ? "Photo 1 - Main Photo" : `Photo ${slot.slot_index}`}
                     </span>
-                    {slot.is_main && <span className="badge-main">Main</span>}
+                    {isMain && <span className="badge-main">{slot.is_pending_main ? "Main Pending" : "Main"}</span>}
                   </div>
 
                   <div className="photo-display-area">
@@ -322,7 +323,7 @@ export default function PhotoManagement({ gender }) {
 
                     {displayPhoto && (
                       <div className="photo-secondary-actions">
-                        {!slot.is_main && slot.photo_url && (
+                        {!isMain && slot.photo_url && (
                           <button
                             type="button"
                             className="btn-slot-action"

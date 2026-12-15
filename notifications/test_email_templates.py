@@ -89,16 +89,60 @@ class RegistrationConfirmationTemplateTests(TestCase):
         self.assertNotIn("Temporary Password", html)
         self.assertNotIn("Login Credentials", html)
 
+
+class ProfileApprovalTemplateTests(TestCase):
+    def _render(self, updated=False):
+        return render_to_string(
+            "notifications/profile_approval_email.html",
+            {
+                "full_name": "Jinesh Vijay",
+                "detail": (
+                    "Your updated details and images have been reviewed and approved. "
+                    "The latest approved information is now published."
+                    if updated else
+                    "Your profile has been approved and published."
+                ),
+                "approval_heading": (
+                    "Your Updated Profile Has Been Approved"
+                    if updated else "Your Profile Has Been Approved"
+                ),
+                "dashboard_url": "https://example.com",
+            },
+        )
+
+    def test_template_contains_branded_approval_heading(self):
+        html = self._render()
+        self.assertIn("Keralakkara Matrimony", html)
+        self.assertIn("Profile Verification Completed", html)
+        self.assertIn("Your Profile Has Been Approved", html)
+
+    def test_template_contains_profile_status_and_login_link(self):
+        html = self._render()
+        self.assertIn("Profile Status", html)
+        self.assertIn("Published", html)
+        self.assertIn("https://example.com/login", html)
+        self.assertIn("View Your Profile", html)
+
+    def test_template_contains_support_details_and_footer(self):
+        html = self._render()
+        self.assertIn("+91 75590 80005", html)
+        self.assertIn("support@keralakkaramatrimony.com", html)
+        self.assertIn("2026 Keralakkara Matrimony", html)
+
+    def test_updated_profile_heading_is_specific(self):
+        html = self._render(updated=True)
+        self.assertIn("Your Updated Profile Has Been Approved", html)
+
     def test_template_has_green_header(self):
-        html = self._render({"full_name": "Priya", "matrimony_id": ""})
-        self.assertIn("#00733c", html)
+        html = self._render()
+        self.assertIn("#075b3a", html)
 
     def test_template_is_valid_html_with_doctype(self):
-        html = self._render({"full_name": "Priya", "matrimony_id": ""})
+        html = self._render()
         self.assertTrue(html.strip().lower().startswith("<!doctype html"))
 
     def test_template_has_responsive_viewport_meta(self):
-        html = self._render({"full_name": "Priya", "matrimony_id": ""})
+        html = self._render()
         self.assertIn("viewport", html)
         self.assertIn("width=device-width", html)
 

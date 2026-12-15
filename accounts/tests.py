@@ -387,6 +387,7 @@ class AccountDeletionTests(TestCase):
         self.assertTrue(Registration.objects.filter(pk=other_registration.pk).exists())
         self.assertTrue(ContactCreditBalance.objects.filter(pk=other_balance.pk).exists())
         self.assertTrue(RazorpayOrder.objects.filter(pk=other_order.pk).exists())
+        self.assertEqual(len(mail.outbox), 0)
 
         old_login_response = APIClient().post(
             "/api/accounts/login/",

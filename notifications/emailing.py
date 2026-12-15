@@ -222,6 +222,10 @@ def notify_client_approval(registration, updated=False):
             {
                 "full_name": registration.full_name,
                 "detail": detail,
+                "approval_heading": (
+                    "Your Updated Profile Has Been Approved"
+                    if updated else "Your Profile Has Been Approved"
+                ),
                 "dashboard_url": dashboard_url,
             },
         )
@@ -240,6 +244,42 @@ def notify_client_approval(registration, updated=False):
             safe_email_error(exc, (registration.user.email,)),
         )
         return send_profile_email(subject, text, registration.user.email)
+
+
+def notify_account_deactivation_approved(user):
+    subject = "Your Keralakkara Matrimony Account Has Been Deactivated"
+    text = (
+        f"Hello {user.full_name or 'Member'},\n\n"
+        "Your account deactivation request has been approved by our administration team. "
+        "Your profile and account data have been retained securely.\n\n"
+        "Support: support@keralakkaramatrimony.com"
+    )
+    if not user.email or not user.email.strip():
+        return send_profile_email(subject, text, user.email)
+    try:
+        html = render_to_string(
+            "notifications/account_deactivation_email.html",
+            {
+                "full_name": user.full_name or "Member",
+                "dashboard_url": settings.FRONTEND_URL,
+            },
+        )
+        email = EmailMultiAlternatives(
+            subject=subject,
+            body=text,
+            from_email="support@keralakkaramatrimony.com",
+            to=[user.email],
+        )
+        email.attach_alternative(html, "text/html")
+        email.send(fail_silently=False)
+    except Exception as exc:
+        logger.error(
+            "Deactivation approval delivery failed: exception=%s detail=%s",
+            type(exc).__name__,
+            safe_email_error(exc, (user.email,)),
+        )
+        return send_profile_email(subject, text, user.email)
+    return True
 
 
 def notify_client_decision(registration, status_label, message=""):

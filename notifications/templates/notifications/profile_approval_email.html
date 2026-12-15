@@ -6,27 +6,57 @@
     <title>Profile Approved</title>
   </head>
   <body style="margin:0;padding:24px 12px;background:#f3f7f4;font-family:Arial,Helvetica,sans-serif;color:#26352d;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;margin:0 auto;background:#fff;border:1px solid #dce8df;border-radius:12px;overflow:hidden;">
       <tr>
-        <td style="padding:28px 24px;text-align:center;background:#00733c;color:#fff;">
-          <p style="margin:0;font-size:13px;letter-spacing:2px;text-transform:uppercase;">Keralakkara Matrimony</p>
-          <h1 style="margin:10px 0 0;font-size:25px;">Profile Approved</h1>
+        <td style="padding:18px 24px;background:#075b3a;color:#fff;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+            <tr>
+              <td style="font-size:27px;color:#f2c96d;line-height:1;">&#9825;</td>
+              <td style="padding-left:10px;">
+                <div style="font-size:20px;font-weight:bold;line-height:1.2;">Keralakkara Matrimony</div>
+                <div style="margin-top:4px;font-size:11px;letter-spacing:1px;color:#dcebe3;">Find Your Perfect Life Partner</div>
+              </td>
+            </tr>
+          </table>
         </td>
       </tr>
       <tr>
-        <td style="padding:30px;font-size:16px;line-height:1.65;text-align:center;">
-          <div style="width:64px;height:64px;margin:0 auto 16px;border-radius:50%;background:#e8f7ef;color:#00ab5b;font-size:36px;line-height:64px;">&#10003;</div>
-          <p>Hello {{ full_name }},</p>
-          <p>{{ detail }}</p>
-          <p style="text-align:left;margin:20px 0;padding:14px;border-radius:8px;background:#f1faf5;"><strong>Profile status:</strong> PUBLISHED</p>
-          <p style="margin:24px 0;">
-            <a href="{{ dashboard_url }}/login" style="display:inline-block;padding:12px 24px;border-radius:8px;background:#00ab5b;color:#fff;text-decoration:none;font-weight:bold;">View My Profile</a>
-          </p>
-          <p>Need help? <a href="mailto:support@keralakkaramatrimony.com" style="color:#00733c;">support@keralakkaramatrimony.com</a></p>
+        <td style="padding:30px 34px 26px;text-align:center;">
+          <div style="width:72px;height:72px;margin:0 auto 14px;border-radius:50%;background:#198754;color:#fff;font-size:42px;font-weight:bold;line-height:72px;">&#10003;</div>
+          <h1 style="margin:0;color:#1f3b2c;font-size:27px;line-height:1.25;">Profile Verification Completed</h1>
+          <p style="margin:9px 0 22px;color:#198754;font-size:16px;font-weight:bold;">&#10003;&nbsp; {{ approval_heading }}</p>
+          <p style="margin:0;text-align:left;font-size:15px;line-height:1.65;">Hello {{ full_name }},</p>
+          <p style="margin:8px 0 20px;text-align:left;font-size:15px;line-height:1.65;">{{ detail }}</p>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 22px;background:#f4f8f5;border:1px solid #dce9df;border-radius:9px;">
+            <tr>
+              <td style="padding:14px 16px;text-align:left;font-size:14px;font-weight:bold;">Profile Status</td>
+              <td style="padding:14px 16px;text-align:right;">
+                <span style="display:inline-block;padding:7px 12px;border-radius:18px;background:#e0f3e7;color:#087442;font-size:13px;font-weight:bold;">&#10003;&nbsp; Published</span>
+              </td>
+            </tr>
+          </table>
+          <a href="{{ dashboard_url }}/login" style="display:inline-block;padding:13px 28px;border-radius:7px;background:#075b3a;color:#fff;text-decoration:none;font-weight:bold;">View Your Profile&nbsp; &#8594;</a>
+          <p style="margin:22px 0 0;font-size:14px;color:#526058;">Thank you for being a valued member of Keralakkara Matrimony.</p>
         </td>
       </tr>
       <tr>
-        <td style="padding:16px;text-align:center;background:#f7faf8;color:#718078;font-size:12px;">Keralakkara Matrimony</td>
+        <td style="padding:18px 24px;background:#f7faf8;border-top:1px solid #e5ece7;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+            <tr>
+              <td style="text-align:center;font-size:12px;color:#526058;">&#10003;&nbsp; Verified Profiles</td>
+              <td style="text-align:center;font-size:12px;color:#526058;">&#9786;&nbsp; Genuine Members</td>
+              <td style="text-align:center;font-size:12px;color:#526058;">&#128274;&nbsp; Safe &amp; Secure</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:16px 24px;text-align:center;background:#fff;color:#526058;font-size:12px;line-height:1.7;">
+          <strong>Need Assistance?</strong>
+          <span style="padding:0 8px;">&#9742; +91 75590 80005</span>
+          <a href="mailto:support@keralakkaramatrimony.com" style="color:#075b3a;text-decoration:none;">&#9993; support@keralakkaramatrimony.com</a>
+          <div style="margin-top:8px;color:#7a8580;">&copy; 2026 Keralakkara Matrimony. All Rights Reserved.</div>
+        </td>
       </tr>
     </table>
   </body>

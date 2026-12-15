@@ -1,9 +1,8 @@
 import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../../api.js";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import ProtectedImage from "../../components/ProtectedImage";
 import ProtectedFileLink from "../../components/ProtectedFileLink";
-import DefaultAvatar from "../../components/DefaultAvatar";
 
 const CHANGE_FIELD_LABELS = {
   full_name: "Full Name",
@@ -113,7 +112,7 @@ export default function RegistrationReview() {
     } finally {
       setLoading(false);
     }
-  }, [id, navigate, token]);
+  }, [id, token]);
 
   useEffect(() => {
     const timer = setTimeout(fetchRegistration, 0);
@@ -217,6 +216,39 @@ export default function RegistrationReview() {
     }
   };
 
+  const handleFieldReview = async (change, action) => {
+    try {
+      setActionLoading(true);
+      const response = await fetchWithTokenRefresh(
+        `${API_URL}/adminpanel/registrations/${id}/review-field/`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            field_name: change.field_name,
+            slot_index: change.slot_index ?? null,
+            action,
+          }),
+          authRedirect: "/admin0005/login",
+        }
+      );
+      const data = await readApiResponse(response);
+      if (!response.ok) {
+        alert(data.detail || "Unable to save the field decision.");
+        return;
+      }
+      await fetchRegistration();
+    } catch (error) {
+      console.error("Field review failed:", error);
+      alert("Unable to connect to the server.");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleHold = async () => {
     if (!holdReason.trim()) {
       alert("Please enter the hold reason.");
@@ -244,6 +276,7 @@ export default function RegistrationReview() {
       }
       setHoldModalOpen(false);
       setHoldReason("");
+      await fetchRegistration();
       await fetchRegistration();
     } catch {
       alert("Unable to connect.");
@@ -394,10 +427,11 @@ export default function RegistrationReview() {
     || !data.account_active
     || data.status === "REJECTED";
   const canApproveProfile = !requiresRecovery
-    && ["PENDING", "UNDER_REVIEW", "CORRECTION_REQUIRED", "ON_HOLD"].includes(data.status);
+    && ["PENDING", "UNDER_REVIEW", "CORRECTION_REQUIRED"].includes(data.status);
   const changedFields = registration.pending_change?.changed_fields || [];
   const canReviewProfileChanges = !requiresRecovery
-    && Boolean(registration.pending_change);
+    && Boolean(registration.pending_change)
+    && status !== "ON_HOLD";
   const profileChangeHistory = registration.profile_change_history || [];
   const hasProfileChangeAudit = profileChangeHistory.some((change) => (
     (change.submission_history || []).length > 1
@@ -425,9 +459,13 @@ export default function RegistrationReview() {
 
         <button
           style={styles.backButton}
-          onClick={() =>
-            navigate("/admin0005/dashboard")
-          }
+          onClick={() => {
+            if (window.history.state?.idx > 0) {
+              navigate(-1);
+              return;
+            }
+            navigate("/admin0005/dashboard");
+          }}
         >
           ← Back
         </button>
@@ -493,23 +531,54 @@ export default function RegistrationReview() {
       )}
 
       {changedFields.length > 0 && (
-        <Section title="Profile Changes Awaiting Review">
-          <div style={styles.changeNotice}>
-            The client's approved information remains unchanged until these proposed updates are approved.
+        <div style={styles.section}>
+          <div style={styles.changeSectionHeader}>
+            <div>
+              <h2 style={styles.changeSectionTitle}>Profile Update Review</h2>
+              <p style={styles.changeSubmissionTime}>
+                Submitted: {new Date(
+                  registration.pending_change.updated_at
+                    || registration.pending_change.created_at
+                ).toLocaleString()}
+              </p>
+            </div>
+            <div style={styles.changeBulkActions}>
+              <button
+                type="button"
+                style={styles.changeApproveButton}
+                disabled={actionLoading || status === "ON_HOLD"}
+                onClick={() => handleAction("approve")}
+              >
+                ✓ Approve All
+              </button>
+              <button
+                type="button"
+                style={styles.changeRejectButton}
+                disabled={actionLoading || status === "ON_HOLD"}
+                onClick={() => handleAction("reject")}
+              >
+                × Reject All
+              </button>
+            </div>
           </div>
-          <p>
-            Submitted: {new Date(
-              registration.pending_change.updated_at
-                || registration.pending_change.created_at
-            ).toLocaleString()}
-          </p>
-          {changedFields.map((change, index) => (
-            <ChangeComparison
-              key={`${change.field_name}-${change.slot_index ?? index}`}
-              change={change}
-            />
-          ))}
-        </Section>
+          <div style={styles.changeNotice}>
+            Review each change and approve or reject. You can also use Approve All or Reject All for bulk action.
+          </div>
+          <div style={styles.changeList}>
+            {changedFields.map((change, index) => (
+              <ChangeComparison
+                key={`${change.field_name}-${change.slot_index ?? index}`}
+                change={change}
+                actionLoading={actionLoading || status === "ON_HOLD"}
+                onApprove={() => handleFieldReview(change, "APPROVED")}
+                onReject={() => handleFieldReview(change, "REJECTED")}
+                registrationId={id}
+                token={token}
+                onPhotoReplaced={fetchRegistration}
+              />
+            ))}
+          </div>
+        </div>
       )}
 
       {hasProfileChangeAudit && (
@@ -770,17 +839,6 @@ export default function RegistrationReview() {
 
       </Section>
 
-      {data.profile_photo?.includes("/pending-files/profile-photo/") && (
-        <Section title="Profile Photo Awaiting Approval">
-          <ProtectedImage
-            src={data.profile_photo}
-            alt="Pending profile photo"
-            fallback={<DefaultAvatar gender={data.gender} size={96} />}
-            style={{ maxWidth: 260, borderRadius: 8 }}
-          />
-        </Section>
-      )}
-
       {/* ======================================
           ADMIN VERIFICATION
       ======================================= */}
@@ -854,7 +912,7 @@ export default function RegistrationReview() {
             </button>
           )}
 
-          {!requiresRecovery && (
+          {!requiresRecovery && status !== "ON_HOLD" && (
             <button
               style={{ ...styles.rejectButton, background: "#7c3aed" }}
               disabled={actionLoading}
@@ -963,7 +1021,15 @@ function Info({ label, value, full = false }) {
   );
 }
 
-function ChangeComparison({ change }) {
+function ChangeComparison({
+  change,
+  actionLoading,
+  onApprove,
+  onReject,
+  registrationId,
+  token,
+  onPhotoReplaced,
+}) {
   const fieldName = change.field_name;
   const label = fieldName === "gallery_photo"
     ? `${CHANGE_FIELD_LABELS.gallery_photo} ${change.slot_index}`
@@ -974,6 +1040,7 @@ function ChangeComparison({ change }) {
     "additional_document",
     "horoscope_file",
   ].includes(fieldName);
+  const decision = change.review_status;
 
   const value = (side) => {
     const text = change[`${side}_value`];
@@ -991,20 +1058,215 @@ function ChangeComparison({ change }) {
 
   return (
     <div style={styles.changeItem}>
-      <strong style={styles.changeLabel}>{label}</strong>
+      <div style={styles.changeFieldIdentity}>
+        <span style={styles.changeFieldIcon} aria-hidden="true">◎</span>
+        <strong style={styles.changeLabel}>{label}</strong>
+      </div>
       <div style={styles.changeValues}>
-        <div>
+        <div style={styles.changeValueBox}>
           <span style={styles.changeSideLabel}>Previous</span>
           <del>{value("old")}</del>
         </div>
         <span style={styles.changeArrow} aria-hidden="true">→</span>
-        <div>
+        <div style={{ ...styles.changeValueBox, ...styles.changeProposedBox }}>
           <span style={styles.changeSideLabel}>Proposed</span>
           <strong style={styles.changeProposed}>{value("new")}</strong>
         </div>
       </div>
-
+      <div style={styles.changeRowActions}>
+        {isImage && change.new_value_url ? (
+          <PendingPhotoEditor
+            change={change}
+            registrationId={registrationId}
+            token={token}
+            onReplaced={onPhotoReplaced}
+            disabled={actionLoading}
+          />
+        ) : null}
+        <button
+          type="button"
+          style={{
+            ...styles.changeApproveButton,
+            ...(decision === "APPROVED" ? styles.changeDecisionSelected : {}),
+          }}
+          disabled={actionLoading || Boolean(decision)}
+          onClick={onApprove}
+        >
+          ✓ Approve
+        </button>
+        <button
+          type="button"
+          style={{
+            ...styles.changeRejectButton,
+            ...(decision === "REJECTED" ? styles.changeDecisionSelected : {}),
+          }}
+          disabled={actionLoading || Boolean(decision)}
+          onClick={onReject}
+        >
+          × Reject
+        </button>
+      </div>
     </div>
+  );
+}
+
+function PendingPhotoEditor({ change, registrationId, token, onReplaced, disabled }) {
+  const canvasRef = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [source, setSource] = useState(null);
+  const [sourceName, setSourceName] = useState("pending-photo.jpg");
+  const [zoom, setZoom] = useState(1);
+  const [offsetX, setOffsetX] = useState(0);
+  const [offsetY, setOffsetY] = useState(0);
+  const [outputWidth, setOutputWidth] = useState(800);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open || !source) return undefined;
+    const image = new Image();
+    image.onload = () => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const context = canvas.getContext("2d");
+      const width = canvas.width;
+      const height = canvas.height;
+      const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight) * zoom;
+      const drawWidth = image.naturalWidth * scale;
+      const drawHeight = image.naturalHeight * scale;
+      const offsetWidth = (drawWidth - width) * (offsetX / 100);
+      const offsetHeight = (drawHeight - height) * (offsetY / 100);
+      context.clearRect(0, 0, width, height);
+      context.drawImage(
+        image,
+        (width - drawWidth) / 2 - offsetWidth,
+        (height - drawHeight) / 2 - offsetHeight,
+        drawWidth,
+        drawHeight,
+      );
+    };
+    image.src = source;
+    return () => {
+      image.onload = null;
+    };
+  }, [open, source, zoom, offsetX, offsetY, outputWidth]);
+
+  useEffect(() => () => {
+    if (source?.startsWith("blob:")) URL.revokeObjectURL(source);
+  }, [source]);
+
+  const openEditor = async () => {
+    setOpen(true);
+    try {
+      const response = await fetchWithTokenRefresh(change.new_value_url, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) throw new Error("Unable to load the pending photo.");
+      const blob = await response.blob();
+      setSource(URL.createObjectURL(blob));
+    } catch (error) {
+      alert(error.message || "Unable to load the pending photo.");
+      setOpen(false);
+    }
+  };
+
+  const selectReplacement = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      alert("Choose a valid image file.");
+      return;
+    }
+    setSource((current) => {
+      if (current?.startsWith("blob:")) URL.revokeObjectURL(current);
+      return URL.createObjectURL(file);
+    });
+    setSourceName(file.name);
+  };
+
+  const saveEditedPhoto = () => {
+    const canvas = canvasRef.current;
+    if (!canvas || !source) return;
+    setSaving(true);
+    canvas.toBlob(async (blob) => {
+      if (!blob) {
+        setSaving(false);
+        alert("Unable to prepare the edited photo.");
+        return;
+      }
+      try {
+        const formData = new FormData();
+        formData.append("field_name", change.field_name);
+        formData.append("slot_index", change.slot_index ?? "");
+        formData.append("photo", blob, sourceName.replace(/\.[^.]+$/, "") + ".jpg");
+        const response = await fetchWithTokenRefresh(
+          `${API_URL}/adminpanel/registrations/${registrationId}/replace-pending-photo/`,
+          { method: "POST", body: formData },
+        );
+        const data = await readApiResponse(response);
+        if (!response.ok) throw new Error(data.detail || "Unable to replace the pending photo.");
+        setOpen(false);
+        await onReplaced();
+      } catch (error) {
+        alert(error.message || "Unable to replace the pending photo.");
+      } finally {
+        setSaving(false);
+      }
+    }, "image/jpeg", 0.9);
+  };
+
+  return (
+    <>
+      <button type="button" style={styles.changeEditButton} disabled={disabled} onClick={openEditor}>
+        Crop / Replace
+      </button>
+      {open ? (
+        <div style={styles.photoEditorBackdrop} onClick={() => setOpen(false)}>
+          <div style={styles.photoEditorModal} onClick={(event) => event.stopPropagation()}>
+            <h3 style={{ margin: "0 0 12px" }}>Crop and Replace Pending Photo</h3>
+            <canvas
+              ref={canvasRef}
+              width={outputWidth}
+              height={Math.round(outputWidth * 0.7)}
+              style={styles.photoEditorCanvas}
+            />
+            <label style={styles.photoEditorControl}>
+              Output width ({outputWidth}px)
+              <input
+                type="range"
+                min="400"
+                max="1200"
+                step="100"
+                value={outputWidth}
+                onChange={(event) => setOutputWidth(Number(event.target.value))}
+              />
+            </label>
+            <label style={styles.photoEditorControl}>
+              Zoom
+              <input type="range" min="1" max="2.5" step="0.05" value={zoom} onChange={(event) => setZoom(Number(event.target.value))} />
+            </label>
+            <label style={styles.photoEditorControl}>
+              Horizontal position
+              <input type="range" min="-50" max="50" step="1" value={offsetX} onChange={(event) => setOffsetX(Number(event.target.value))} />
+            </label>
+            <label style={styles.photoEditorControl}>
+              Vertical position
+              <input type="range" min="-50" max="50" step="1" value={offsetY} onChange={(event) => setOffsetY(Number(event.target.value))} />
+            </label>
+            <label style={styles.changeEditButton}>
+              Choose replacement
+              <input type="file" accept="image/*" onChange={selectReplacement} style={{ display: "none" }} />
+            </label>
+            <div style={styles.photoEditorActions}>
+              <button type="button" style={styles.changeRejectButton} onClick={() => setOpen(false)}>Cancel</button>
+              <button type="button" style={styles.changeApproveButton} disabled={saving || !source} onClick={saveEditedPhoto}>
+                {saving ? "Saving..." : "Apply Corrected Photo"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -1109,13 +1371,13 @@ const styles = {
     marginBottom: "6px",
   },
   changeNotice: {
-    gridColumn: "1 / -1",
-    padding: "12px 14px",
-    marginBottom: 8,
-    borderRadius: 6,
+    padding: "11px 14px",
+    marginBottom: 14,
+    borderRadius: 8,
     background: "#f0fff7",
     color: "#075c35",
     fontSize: 13,
+    lineHeight: 1.5,
   },
   lifecycleHistory: {
     gridColumn: "1 / -1",
@@ -1132,23 +1394,78 @@ const styles = {
     gap: "5px",
   },
   changeItem: {
-    gridColumn: "1 / -1",
-    padding: 14,
+    display: "grid",
+    gridTemplateColumns: "minmax(150px, 0.9fr) minmax(400px, 2fr) auto",
+    alignItems: "center",
+    gap: 14,
+    padding: "14px 16px",
     border: "1px solid #dcebe2",
-    borderRadius: 6,
+    borderRadius: 9,
     background: "#fff",
+    boxShadow: "0 1px 4px rgba(15, 23, 42, 0.04)",
+  },
+  changeSectionHeader: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 16,
+    marginBottom: 14,
+  },
+  changeSectionTitle: {
+    margin: 0,
+    color: "#04273c",
+    fontSize: 20,
+  },
+  changeSubmissionTime: {
+    margin: "5px 0 0",
+    color: "#687580",
+    fontSize: 12,
+  },
+  changeBulkActions: {
+    display: "flex",
+    gap: 10,
+  },
+  changeList: {
+    display: "grid",
+    gap: 10,
+  },
+  changeFieldIdentity: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    minWidth: 0,
+  },
+  changeFieldIcon: {
+    display: "grid",
+    placeItems: "center",
+    width: 30,
+    height: 30,
+    flex: "0 0 30px",
+    borderRadius: "50%",
+    background: "#eaf7ef",
+    color: "#079455",
+    fontSize: 18,
   },
   changeLabel: {
-    display: "block",
-    marginBottom: 10,
     color: "#243b2e",
+    overflowWrap: "anywhere",
   },
   changeValues: {
     display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
+    gridTemplateColumns: "minmax(0, 1fr) 20px minmax(0, 1fr)",
     alignItems: "center",
-    gap: 12,
+    gap: 10,
     overflowWrap: "anywhere",
+  },
+  changeValueBox: {
+    minHeight: 58,
+    padding: "9px 11px",
+    borderRadius: 7,
+    background: "#f8faf9",
+    boxSizing: "border-box",
+  },
+  changeProposedBox: {
+    background: "#effbf4",
   },
   changeSideLabel: {
     display: "block",
@@ -1163,6 +1480,91 @@ const styles = {
   },
   changeProposed: {
     color: "#087442",
+  },
+  changeRowActions: {
+    display: "flex",
+    gap: 8,
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+  },
+  changeApproveButton: {
+    border: "1px solid #198754",
+    background: "#fff",
+    color: "#087442",
+    padding: "8px 12px",
+    borderRadius: 6,
+    cursor: "pointer",
+    fontWeight: 600,
+    whiteSpace: "nowrap",
+  },
+  changeRejectButton: {
+    border: "1px solid #dc3545",
+    background: "#fff",
+    color: "#c82333",
+    padding: "8px 12px",
+    borderRadius: 6,
+    cursor: "pointer",
+    fontWeight: 600,
+    whiteSpace: "nowrap",
+  },
+  changeDecisionSelected: {
+    background: "#f3f4f6",
+    cursor: "default",
+    opacity: 0.75,
+  },
+  changeEditButton: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    border: "1px solid #4f46e5",
+    background: "#fff",
+    color: "#4338ca",
+    padding: "8px 12px",
+    borderRadius: 6,
+    cursor: "pointer",
+    fontWeight: 600,
+    whiteSpace: "nowrap",
+  },
+  photoEditorBackdrop: {
+    position: "fixed",
+    inset: 0,
+    zIndex: 1400,
+    display: "grid",
+    placeItems: "center",
+    padding: 20,
+    background: "rgba(15, 23, 42, 0.72)",
+  },
+  photoEditorModal: {
+    width: "min(520px, 100%)",
+    maxHeight: "90vh",
+    overflowY: "auto",
+    padding: 20,
+    borderRadius: 12,
+    background: "#fff",
+    boxShadow: "0 24px 60px rgba(0, 0, 0, 0.28)",
+  },
+  photoEditorCanvas: {
+    display: "block",
+    width: "100%",
+    maxHeight: 280,
+    marginBottom: 14,
+    borderRadius: 8,
+    background: "#eef1ef",
+    objectFit: "contain",
+  },
+  photoEditorControl: {
+    display: "grid",
+    gap: 6,
+    marginBottom: 10,
+    color: "#374151",
+    fontSize: 13,
+    fontWeight: 600,
+  },
+  photoEditorActions: {
+    display: "flex",
+    justifyContent: "flex-end",
+    gap: 10,
+    marginTop: 14,
   },
   changeImage: {
     display: "block",

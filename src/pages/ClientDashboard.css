@@ -341,6 +341,10 @@
   margin-bottom: 24px;
 }
 
+.membership-status-panel {
+  margin-top: 8px;
+}
+
 .overview-card {
   min-height: 172px;
 
@@ -478,6 +482,11 @@
   background: #fae9e9;
 
   color: #c66767;
+}
+
+.small-status.on_hold {
+  background: #fff4df;
+  color: #9a6700;
 }
 
 

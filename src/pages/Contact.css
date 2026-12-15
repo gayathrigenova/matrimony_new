@@ -12,12 +12,11 @@
 background-size: cover;
 background-position: center;
 background-repeat: no-repeat;
-  min-height: 300px;
+  min-height: 500px;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  text-align: center;
-  padding: 7rem 1rem 3rem;
+  padding: 7rem 2rem 3rem;
   position: relative;
   overflow: hidden;
 }
@@ -40,7 +39,40 @@ background-repeat: no-repeat;
   background: rgba(255,255,255,0.04);
 }
 
-.contact-banner-content { color: #fff; max-width: 700px; z-index: 1; }
+.contact-banner-layout {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 1080px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 1fr);
+  grid-template-areas:
+    "title assistance"
+    "details assistance"
+    "register register";
+  gap: 1.25rem 2.5rem;
+  align-items: start;
+}
+
+.contact-banner-content {
+  grid-area: title;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: #fff;
+}
+
+.contact-banner-icon,
+.registration-help-icon {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  flex: 0 0 58px;
+  border-radius: 50%;
+  color: #a21d4b;
+  background: #fff;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+}
 
 .contact-tag {
   display: inline-block;
@@ -55,12 +87,46 @@ background-repeat: no-repeat;
 }
 
 .contact-banner-content h1 {
-  font-size: 2.6rem;
+  font-size: 2.2rem;
   font-weight: 700;
-  margin-bottom: 0.8rem;
+  margin: 0 0 0.25rem;
 }
 
-.contact-banner-content p { font-size: 1rem; opacity: 0.88; }
+.contact-banner-content p { margin: 0; font-size: 1rem; opacity: 0.88; }
+
+.contact-direct-details {
+  grid-area: details;
+  display: grid;
+  gap: 0.85rem;
+  width: min(100%, 420px);
+  padding: 1.1rem 1.25rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+}
+
+.contact-direct-details a,
+.contact-direct-details p {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  color: #3f2d34;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.contact-direct-details span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 50%;
+  color: #fff;
+  background: #e889a6;
+}
 
 /* ===== INFO CARDS STRIP ===== */
 .contact-info-strip {
@@ -142,24 +208,25 @@ background-repeat: no-repeat;
 }
 
 .registration-assistance-card {
-  max-width: 1000px;
-  margin: 0 auto 3rem;
-  padding: 1.25rem 1.5rem;
+  grid-area: assistance;
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.45rem 1.55rem;
   border: 1px solid #b7e4cc;
   border-radius: 12px;
   background: #f3fbf6;
-  text-align: center;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
 }
 
 .registration-assistance-card h2 {
   margin: 0 0 0.35rem;
   color: #00733c;
-  font-size: 1.2rem;
+  font-size: 1.15rem;
 }
 
 .registration-assistance-card p {
-  max-width: 760px;
-  margin: 0 auto 0.75rem;
+  margin: 0 0 0.75rem;
   color: #4b6356;
   line-height: 1.55;
 }
@@ -168,13 +235,39 @@ background-repeat: no-repeat;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 42px;
-  padding: 0.65rem 1.1rem;
+  min-height: 40px;
+  padding: 0.55rem 1rem;
   border-radius: 8px;
   background: #00ab5b;
   color: #fff;
   font-weight: 700;
   text-decoration: none;
+}
+
+.registration-assistance-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 50%;
+  color: #a21d4b;
+  background: #fff;
+}
+
+.contact-register-button {
+  grid-area: register;
+  justify-self: center;
+  min-width: 300px;
+  margin-top: 0.35rem;
+  padding: 0.8rem 2rem;
+  border-radius: 10px;
+  background: #a21d4b;
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.18);
 }
 
 /* ===== FORM CARD ===== */
@@ -303,24 +396,31 @@ background-repeat: no-repeat;
 }
 
 @media (max-width: 900px) {
-  .contact-info-strip { grid-template-columns: repeat(2, 1fr); margin: -1.5rem 1rem 0; }
+  .contact-banner-layout {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "title"
+      "details"
+      "assistance"
+      "register";
+  }
+  .contact-direct-details { width: 100%; box-sizing: border-box; }
+  .contact-register-button { grid-column: auto; }
 }
 
 @media (max-width: 768px) {
-  .contact-banner { padding: 6rem 1rem 2.5rem; min-height: 240px; }
+  .contact-banner { padding: 6rem 1rem 2.5rem; min-height: auto; }
   .contact-banner-content h1 { font-size: 1.9rem; }
   .contact-banner-content p { font-size: 0.9rem; }
   .contact-form-card { padding: 1.8rem 1.2rem; }
   .contact-form-card h2 { font-size: 1.4rem; }
   .cf-row { grid-template-columns: 1fr; }
   .contact-main-section { margin: 3rem auto; }
+  .registration-assistance-card { flex-direction: column; }
 }
 
 @media (max-width: 480px) {
   .contact-banner-content h1 { font-size: 1.5rem; }
-  .contact-info-strip { grid-template-columns: 1fr 1fr; margin: -1rem 0.5rem 0; border-radius: 10px; }
-  .contact-info-card { padding: 1.2rem 0.8rem; }
-  .contact-info-card h3 { font-size: 0.85rem; }
-  .contact-info-card p { font-size: 0.75rem; }
   .contact-main-section { padding: 0 0.75rem; margin: 2rem auto; }
+  .contact-register-button { min-width: 0; width: 100%; box-sizing: border-box; }
 }

@@ -1,7 +1,8 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import './Contact.css';
 import { API_URL, readApiResponse } from '../api.js';
-import { Clock3, Mail, MapPin, Phone } from 'lucide-react';
+import { Headphones, Mail, MapPin, MessageCircle, Phone, UserRoundPlus } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 export default function Contact() {
   const [formData, setFormData] = useState({ name: '', email: '', phone: '', subject: '', message: '' });
@@ -45,48 +46,57 @@ export default function Contact() {
     <>
       {/* Banner */}
       <div className="contact-banner">
-        <div className="contact-banner-content">
-          <span className="contact-tag">We're Here to Help</span>
-          <h1>Get in Touch With Us</h1>
-          <p>Have questions about profiles, memberships, or need assistance? We're available 24/7.</p>
-        </div>
-
-        <div className="registration-assistance-card">
-          <h2>Registration Assistance</h2>
-          <p>
-            Send your profile details and horoscope to WhatsApp +91 75590 80005.
-            Our team can assist with registration and provide your User ID and secure password setup instructions.
-          </p>
-          <a
-            href="https://wa.me/917559080005"
-            target="_blank"
-            rel="noreferrer"
-          >
-            WhatsApp +91 75590 80005
-          </a>
-        </div>
-      </div>
-
-      {/* Info Cards */}
-      <div className="contact-info-strip">
-        {[
-          { icon: MapPin, title: "Our Office", lines: ["Kozhikode, Kerala"] },
-          { icon: Phone, title: "Phone Support", lines: ["+91 75590 80005"] },
-          { icon: Mail, title: "Email Us", lines: ["support@keralakkaramatrimony.com"] },
-          { icon: Clock3, title: "Working Hours", lines: ["Mon – Sat: 9:00 AM – 8:00 PM", "Sunday: 10:00 AM – 4:00 PM"] },
-        ].map(c => (
-          <div className="contact-info-card" key={c.title}>
-            <div className="contact-info-icon"><c.icon aria-hidden="true" size={30} strokeWidth={1.8} /></div>
-            <h3>{c.title}</h3>
-            {c.lines.map(l => (
-              <p key={l}>
-                {c.title === "Phone Support" ? <a href={`tel:${l.replace(/[^+\d]/g, "")}`}>{l}</a>
-                  : c.title === "Email Us" ? <a href={`mailto:${l}`}>{l}</a>
-                    : l}
-              </p>
-            ))}
+        <div className="contact-banner-layout">
+          <div className="contact-banner-content">
+            <span className="contact-banner-icon" aria-hidden="true">
+              <Headphones size={34} strokeWidth={1.8} />
+            </span>
+            <div>
+              <h1>Contact Us</h1>
+              <p>We're here to help you.</p>
+            </div>
           </div>
-        ))}
+
+          <div className="contact-direct-details">
+            <a href="tel:+917559080005">
+              <span><Phone size={18} aria-hidden="true" /></span>
+              +91 75590 80005
+            </a>
+            <a href="mailto:support@keralakkaramatrimony.com">
+              <span><Mail size={18} aria-hidden="true" /></span>
+              support@keralakkaramatrimony.com
+            </a>
+            <p>
+              <span><MapPin size={18} aria-hidden="true" /></span>
+              Kozhikode, Kerala, India
+            </p>
+          </div>
+
+          <div className="registration-assistance-card">
+            <span className="registration-assistance-icon" aria-hidden="true">
+              <UserRoundPlus size={30} strokeWidth={1.8} />
+            </span>
+            <div>
+              <h2>Need Help with Registration?</h2>
+              <p>
+                If you are facing any difficulty in registering, please send your horoscope and details to our WhatsApp.
+                Our team will complete the registration for you and share your User ID and Password.
+              </p>
+              <a
+                href="https://wa.me/917559080005"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <MessageCircle size={20} aria-hidden="true" />
+                +91 75590 80005
+              </a>
+            </div>
+          </div>
+
+          <Link className="contact-register-button" to="/registration">
+            Register Now
+          </Link>
+        </div>
       </div>
 
       {/* Contact Form */}

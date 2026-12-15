@@ -1,4 +1,5 @@
-import { Routes, Route, useLocation, Navigate } from "react-router-dom";
+import { Routes, Route, useLocation, useNavigate, Navigate } from "react-router-dom";
+import { useEffect, useRef } from "react";
 
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
@@ -43,6 +44,40 @@ import "./App.css";
 
 function AppLayout() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const idleTimerRef = useRef(null);
+
+  useEffect(() => {
+    const hasSession = Boolean(localStorage.getItem("access_token"));
+    if (!hasSession) return undefined;
+
+    const resetIdleTimer = () => {
+      if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = window.setTimeout(() => {
+        let role = "";
+        try {
+          role = JSON.parse(localStorage.getItem("user") || "null")?.role || "";
+        } catch {
+          role = "";
+        }
+        localStorage.removeItem("access_token");
+        localStorage.removeItem("refresh_token");
+        localStorage.removeItem("admin_user");
+        localStorage.removeItem("user");
+        window.dispatchEvent(new Event("auth-change"));
+        navigate(role === "ADMIN" ? "/admin0005/login" : "/login", { replace: true });
+      }, 30 * 60 * 1000);
+    };
+
+    const activityEvents = ["mousemove", "mousedown", "keydown", "touchstart", "scroll"];
+    activityEvents.forEach((eventName) => window.addEventListener(eventName, resetIdleTimer, { passive: true }));
+    resetIdleTimer();
+
+    return () => {
+      if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
+      activityEvents.forEach((eventName) => window.removeEventListener(eventName, resetIdleTimer));
+    };
+  }, [navigate, location.pathname]);
 
   const clientRoutes = [
     "/dashboard",

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import { EDUCATION_LEVEL_OPTIONS } from "../constants.js";
 import "./RegistrationDetails1.css";
 
@@ -20,6 +21,7 @@ export default function RegistrationDetails1() {
     highestEducation: "",
     occupationLevel: "",
     occupation: "",
+    company: "",
     annualIncome: "",
     workLocation: "",
     workingPlace: "",
@@ -62,6 +64,7 @@ export default function RegistrationDetails1() {
       // Occupation
       occupation_level: formData.occupationLevel,
       occupation: formData.occupation,
+      company: formData.company,
       income: formData.annualIncome,
       work_location: formData.workLocation,
       working_place: formData.workingPlace,
@@ -218,6 +221,19 @@ export default function RegistrationDetails1() {
               />
             </div>
 
+            {/* Company */}
+            <div className="rd1-field">
+              <label htmlFor="company">Company / Organization</label>
+              <input
+                type="text"
+                id="company"
+                name="company"
+                placeholder="Enter Company or Organization"
+                value={formData.company}
+                onChange={handleChange}
+              />
+            </div>
+
             {/* Annual Income */}
             <div className="rd1-field">
               <label htmlFor="annualIncome">Annual Income</label>
@@ -328,7 +344,8 @@ export default function RegistrationDetails1() {
               </button>
 
               <button type="submit" className="rd1-next-btn">
-                NEXT
+                <span>NEXT</span>
+                <ArrowRight size={22} strokeWidth={2.4} aria-hidden="true" />
               </button>
             </div>
 

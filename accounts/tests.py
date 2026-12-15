@@ -360,8 +360,9 @@ class AccountDeletionTests(TestCase):
         user.refresh_from_db()
         registration.refresh_from_db()
         self.assertTrue(User.objects.filter(pk=user.pk).exists())
-        self.assertFalse(user.is_active)
-        self.assertEqual(registration.status, Registration.Status.ARCHIVED)
+        self.assertTrue(user.is_active)
+        self.assertTrue(user.deactivation_requested)
+        self.assertEqual(registration.status, Registration.Status.PENDING)
         self.assertEqual(registration.matrimony_id, original_matrimony_id)
         self.assertTrue(Registration.objects.filter(pk=registration.pk).exists())
         self.assertTrue(ClientPhoto.objects.filter(pk=photo.pk).exists())
@@ -376,16 +377,8 @@ class AccountDeletionTests(TestCase):
         self.assertTrue(
             ProfileLifecycleEvent.objects.filter(
                 user=user,
-                registration=registration,
-                action=ProfileLifecycleEvent.Action.PROFILE_ARCHIVED,
-                performed_by=user,
-            ).exists()
-        )
-        self.assertTrue(
-            ProfileLifecycleEvent.objects.filter(
-                user=user,
                 registration__isnull=True,
-                action=ProfileLifecycleEvent.Action.ACCOUNT_DEACTIVATED,
+                action=ProfileLifecycleEvent.Action.ACCOUNT_DEACTIVATION_REQUESTED,
                 performed_by=user,
             ).exists()
         )
@@ -416,7 +409,7 @@ class AccountDeletionTests(TestCase):
             {"password": "current-password"},
             format="json",
         )
-        self.assertEqual(old_token_response.status_code, 401)
+        self.assertEqual(old_token_response.status_code, 200)
 
 
 @override_settings(

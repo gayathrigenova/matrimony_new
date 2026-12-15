@@ -110,6 +110,21 @@
 }
 .reg3-phone-row { display: flex; gap: .65rem; min-width: 0; }
 .reg3-phone-row select { flex: 0 0 165px; width: 165px; }
+.reg3-fixed-country-code {
+  flex: 0 0 76px;
+  width: 76px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #d7e1db;
+  border-radius: 9px;
+  background: #fbfdfc;
+  color: #26362e;
+  font: inherit;
+  font-size: .94rem;
+  font-weight: 650;
+}
 .reg3-phone-row input { flex: 1; }
 .reg3-section-divider { height: 1px; margin: 1.8rem 0; border: 0; background: #e8efeb; }
 .reg3-checkbox-row {
@@ -147,13 +162,16 @@
   cursor: pointer;
 }
 .reg3-register-btn {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
   width: min(100%, 360px);
   min-height: 54px;
   margin: 0;
   border: 0;
   border-radius: 10px;
-  background: linear-gradient(110deg, #147b4b, #9b0b54);
+  background: #00ab5b;
   color: #fff;
   font: inherit;
   font-size: .98rem;
@@ -186,6 +204,7 @@
   .reg3-step-line { min-width: 15px; margin-top: 19px; }
   .reg3-phone-row { flex-direction: column; }
   .reg3-phone-row select { flex-basis: 48px; width: 100%; }
+  .reg3-fixed-country-code { flex-basis: 48px; width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

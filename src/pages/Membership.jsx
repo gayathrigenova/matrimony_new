@@ -14,11 +14,8 @@ const plans = [
       "Create Profile",
       "View Matches",
       "Basic Search",
-      "✗ Send Messages",
-      "✗ View Contacts",
-      "✗ Horoscope Viewing Access",
     ],
-    btn: "Current Plan",
+    btn: "Free Plan Subscribe",
     featured: false,
   },
   {
@@ -28,13 +25,11 @@ const plans = [
     period: "/3 months",
     features: [
       "View up to 20 Contact Numbers",
-      
       "Highlight Profile",
       "Priority Search",
-      "Dedicated Manager",
-      "Horoscope Viewing Access",
+      "Unlimited Horoscope Viewing Access",
     ],
-    btn: "Choose Gold Plan",
+    btn: "Subscribe",
     featured: true,
     badge: "Most Popular",
   },
@@ -45,15 +40,13 @@ const plans = [
     period: "/6 months",
     features: [
       "View up to 50 Contact Numbers",
-      
       "Highlight Profile",
       "Priority Search",
-      "Dedicated Relationship Manager",
       "Top Priority Placement",
       "Premium Membership Badge",
       "Horoscope Viewing Access",
     ],
-    btn: "Choose Diamond Plan",
+    btn: "Subscribe",
     featured: false,
     badge: "Premium",
   },
@@ -311,7 +304,9 @@ export default function Membership() {
                   disabled={isFreeDisabled || isCurrentActive || purchasing}
                 >
                   {isGuest
-                    ? "Free Plan"
+                    ? plan.key === "free"
+                      ? "Free Plan Subscribe"
+                      : plan.btn
                     : isBusyThisPlan
                     ? "Starting checkout…"
                     : isCurrentActive

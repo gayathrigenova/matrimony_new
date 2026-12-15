@@ -249,31 +249,6 @@ export default function Settings() {
           </form>
         </div>
 
-        {/* PRIVACY SECTION */}
-        <div className="settings-card">
-          <h3 className="settings-card-title">🛡️ Privacy & Session</h3>
-
-          <div className="privacy-toggle-row">
-            <div className="privacy-info">
-              <h4>Public Profile Status</h4>
-              <p>Your profile is managed under the admin verification workflow.</p>
-            </div>
-            <span style={{ fontSize: "12px", color: "var(--primary)", fontWeight: "600" }}>
-              Verified by Admin
-            </span>
-          </div>
-
-          <div className="privacy-toggle-row">
-            <div className="privacy-info">
-              <h4>Log Out of Session</h4>
-              <p>End your current session on this device.</p>
-            </div>
-            <button className="btn-logout-danger" onClick={() => setShowLogoutModal(true)}>
-              Logout
-            </button>
-          </div>
-        </div>
-
         <section className="settings-card settings-danger-zone">
           <div className="danger-zone-copy">
             <h3 className="settings-card-title">Account Deactivation</h3>

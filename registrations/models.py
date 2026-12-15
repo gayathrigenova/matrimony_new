@@ -314,6 +314,11 @@ class Registration(models.Model):
         related_name="held_registrations",
     )
     held_at = models.DateTimeField(null=True, blank=True)
+    hold_previous_status = models.CharField(
+        max_length=30,
+        blank=True,
+        default=""
+    )
     archived_at = models.DateTimeField(null=True, blank=True)
     archived_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -537,6 +542,7 @@ class ProfileLifecycleEvent(models.Model):
         PROFILE_ARCHIVED = "PROFILE_ARCHIVED", "Profile archived"
         PROFILE_RECOVERED = "PROFILE_RECOVERED", "Profile recovered"
         ACCOUNT_DEACTIVATED = "ACCOUNT_DEACTIVATED", "Account deactivated"
+        ACCOUNT_DEACTIVATION_REQUESTED = "ACCOUNT_DEACTIVATION_REQUESTED", "Account deactivation requested"
         ACCOUNT_REACTIVATED = "ACCOUNT_REACTIVATED", "Account reactivated"
 
     user = models.ForeignKey(

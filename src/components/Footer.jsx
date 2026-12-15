@@ -23,11 +23,11 @@ export default function Footer() {
         <div className="km-footer-contact">
           <a href="https://wa.me/917559080005" target="_blank" rel="noreferrer" className="km-footer-contact-row">
             <MessageCircle size={22} className="km-footer-icon km-footer-icon-wa" />
-            <span>+91 755 908 0005</span>
+            <span>+91 75590 80005</span>
           </a>
           <a href="tel:+917559080005" className="km-footer-contact-row">
             <Phone size={22} className="km-footer-icon km-footer-icon-phone" />
-            <span>+91 755 908 0005</span>
+            <span>+91 75590 80005</span>
           </a>
         </div>
       </div>

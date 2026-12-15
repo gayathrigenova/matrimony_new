@@ -1,5 +1,4 @@
 export const TERMS_TEXT = `Terms of Use – Keralakkara Matrimony
-Last Updated: 26 November 2026
 Welcome to Keralakkara Matrimony (www.keralakkaramatrimony.com). By accessing, registering with or using our website, mobile applications or related services, you agree to comply with the following Terms of Use.
 1. Acceptance of Terms
 By using Keralakkara Matrimony, you acknowledge that you have read, understood and agreed to these Terms of Use and our Privacy Policy. If you do not agree with these terms, please discontinue using our services.
@@ -109,18 +108,15 @@ Disputes shall be subject to the jurisdiction of competent courts in Kerala, Ind
 For questions, complaints, account-related assistance or concerns regarding these Terms of Use, please contact:
 Keralakkara Matrimony
 Website: https://keralakkaramatrimony.com
-Email: [Official Support Email]
-Customer Care: [Official Contact Number]
-Grievance Officer: [Name and Contact Details]
-Registered Office: [Official Business Address]
+Email: support@keralakkaramatrimony.com
+Customer Care: +91 75590 80005
 By registering with or continuing to use Keralakkara Matrimony, you acknowledge and agree to these Terms of Use.
 © 2026 Keralakkara Matrimony. All Rights Reserved.
 `;
 
 export const PRIVACY_TEXT = `Privacy Policy
 Keralakkara Matrimony | https://keralakkaramatrimony.com
-Last updated: 26 November 2026
-This Privacy Policy explains how Keralakkara Matrimony (operated by [legal entity name], referred to as “we”, “us” or “our”) collects, uses, shares and protects personal information when you use our website, mobile applications and matrimonial services.
+This Privacy Policy explains how Keralakkara Matrimony, referred to as “we”, “us” or “our”, collects, uses, shares and protects personal information when you use our website, mobile applications and matrimonial services.
 1. Information we collect
 We may collect your name, date of birth, gender, contact details, photographs, marital status, education, occupation, income range, location, family details, partner preferences and other information you choose to provide. Optional profile information may include religion, community, caste, horoscope or disability information. Provide such information only if you wish to share it for matrimonial purposes.
 2. Registration and verification
@@ -154,11 +150,8 @@ We may update this policy to reflect changes in services, practices or legal req
 15. Contact and grievance redressal
 For privacy questions, consent withdrawal, account deletion or complaints, contact:
 Keralakkara Matrimony
-Legal entity: [Registered business name]
-Email: [Official privacy/support email]
-Customer care: [Official phone number]
-Grievance officer: [Name and contact details]
-Registered office: [Full business address]
+Email: support@keralakkaramatrimony.com
+Customer care: +91 75590 80005
 Website: https://keralakkaramatrimony.com
 We will respond to requests and grievances within applicable legal timelines. You may approach the appropriate statutory authority where applicable.
 `;

@@ -170,6 +170,10 @@ export default function EditProfile() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    if (name === "about" || name === "about_family") {
+      const words = value.trim().split(/\s+/).filter(Boolean);
+      if (words.length > 150 || /(?:\+?\d[\d\s-]{9,}\d)/.test(value)) return;
+    }
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
@@ -257,7 +261,7 @@ export default function EditProfile() {
         )}
 
         <form onSubmit={handleSubmit}>
-          <div className="edit-form-card">
+          <div className="edit-form-card" id="photos">
             <h3 className="edit-form-title">Profile photo and documents</h3>
             <div className="details-grid">
               {review.identityDocument && <p>Identity document saved: <ProtectedFileLink href={review.identityDocument}>View document</ProtectedFileLink></p>}
@@ -515,6 +519,16 @@ export default function EditProfile() {
               <div className="form-group">
                 <label>Financial Level</label>
                 <input type="text" name="financial_level" value={formData.financial_level} onChange={handleChange} placeholder="e.g. Middle Class, Upper Middle Class" />
+              </div>
+              <div className="form-group full-width">
+                <label>About Family</label>
+                <textarea
+                  name="about_family"
+                  value={formData.about_family}
+                  onChange={handleChange}
+                  rows={4}
+                  placeholder="Maximum 150 words"
+                />
               </div>
             </div>
           </div>

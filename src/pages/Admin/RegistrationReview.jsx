@@ -89,7 +89,7 @@ export default function RegistrationReview() {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
           },
-          authRedirect: "/admin/login",
+          authRedirect: "/admin0005/login",
         }
       );
 
@@ -177,7 +177,7 @@ export default function RegistrationReview() {
           "Content-Type": "application/json",
         },
         body,
-        authRedirect: "/admin/login",
+        authRedirect: "/admin0005/login",
       });
 
       if (response.status === 401) {
@@ -233,7 +233,7 @@ export default function RegistrationReview() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({ hold_reason: holdReason.trim() }),
-          authRedirect: "/admin/login",
+          authRedirect: "/admin0005/login",
         }
       );
       if (response.status === 401) return;
@@ -264,7 +264,7 @@ export default function RegistrationReview() {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
           },
-          authRedirect: "/admin/login",
+          authRedirect: "/admin0005/login",
         }
       );
       const data = await readApiResponse(response);
@@ -294,7 +294,7 @@ export default function RegistrationReview() {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
           },
-          authRedirect: "/admin/login",
+          authRedirect: "/admin0005/login",
         }
       );
       const data = await readApiResponse(response);
@@ -325,7 +325,7 @@ export default function RegistrationReview() {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
           },
-          authRedirect: "/admin/login",
+          authRedirect: "/admin0005/login",
         }
       );
       if (response.status === 401) return;
@@ -362,7 +362,7 @@ export default function RegistrationReview() {
 
         <button
           style={styles.backButton}
-          onClick={() => navigate("/admin/dashboard")}
+          onClick={() => navigate("/admin0005/dashboard")}
         >
           Back to Dashboard
         </button>
@@ -426,7 +426,7 @@ export default function RegistrationReview() {
         <button
           style={styles.backButton}
           onClick={() =>
-            navigate("/admin/dashboard")
+            navigate("/admin0005/dashboard")
           }
         >
           ← Back
@@ -778,24 +778,6 @@ export default function RegistrationReview() {
             fallback={<DefaultAvatar gender={data.gender} size={96} />}
             style={{ maxWidth: 260, borderRadius: 8 }}
           />
-        </Section>
-      )}
-
-      {registration.pending_photos?.length > 0 && (
-        <Section title="Photos Awaiting Approval">
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
-            {registration.pending_photos.map((photo) => (
-              <figure key={photo.slot_index} style={{ margin: 0, width: 180 }}>
-                <ProtectedImage
-                  src={photo.url}
-                  alt={`Pending photo ${photo.slot_index}`}
-                  fallback={<DefaultAvatar gender={data.gender} size={96} />}
-                  style={{ width: "100%", borderRadius: 8 }}
-                />
-                <figcaption>Photo {photo.slot_index} · Pending review</figcaption>
-              </figure>
-            ))}
-          </div>
         </Section>
       )}
 

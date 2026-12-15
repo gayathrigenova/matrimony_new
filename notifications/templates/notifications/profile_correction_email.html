@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Profile Correction Required</title>
+  </head>
+  <body style="margin:0;padding:24px 12px;background:#f3f7f4;font-family:Arial,Helvetica,sans-serif;color:#26352d;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;">
+      <tr>
+        <td style="padding:28px 24px;text-align:center;background:#8a104f;color:#fff;">
+          <p style="margin:0;font-size:13px;letter-spacing:2px;text-transform:uppercase;">Keralakkara Matrimony</p>
+          <h1 style="margin:10px 0 0;font-size:25px;">Corrections Required</h1>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:30px;font-size:16px;line-height:1.65;">
+          <p>Hello {{ full_name }},</p>
+          <p>Your profile status is now <strong>{{ status_label }}</strong>.</p>
+          {% if message %}
+          <div style="margin:20px 0;padding:16px;border-left:4px solid #8a104f;background:#fff7fb;">
+            <strong>Admin review message</strong>
+            <p style="margin:8px 0 0;">{{ message }}</p>
+          </div>
+          {% endif %}
+          <p>Please sign in and update the requested information before submitting it again for review.</p>
+          <p style="text-align:center;margin:28px 0;">
+            <a href="{{ dashboard_url }}/login" style="display:inline-block;padding:12px 22px;border-radius:8px;background:#00ab5b;color:#fff;text-decoration:none;font-weight:bold;">Review My Profile</a>
+          </p>
+          <p>Need assistance? Email <a href="mailto:support@keralakkaramatrimony.com" style="color:#00733c;">support@keralakkaramatrimony.com</a>.</p>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:16px;text-align:center;background:#f7faf8;color:#718078;font-size:12px;">Keralakkara Matrimony</td>
+      </tr>
+    </table>
+  </body>
+</html>

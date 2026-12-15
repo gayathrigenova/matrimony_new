@@ -5,6 +5,7 @@ const ALERT_EVENT = "app-alert";
 
 export default function AlertToast() {
   const [notice, setNotice] = useState(null);
+  const [isFadingOut, setIsFadingOut] = useState(false);
 
   useEffect(() => {
     const originalAlert = window.alert;
@@ -14,11 +15,13 @@ export default function AlertToast() {
       }));
     };
     const receiveAlert = (event) => setNotice({ message: event.detail });
-    const receiveLogoutSuccess = (event) => setNotice({
-      message: "Logged out successfully!",
-      onClose: event.detail?.onClose,
-      waitForClose: true,
-    });
+    const receiveLogoutSuccess = (event) => {
+      setNotice({
+        message: "Logged out successfully!",
+        onClose: event.detail?.onClose,
+        isLogoutSuccess: true,
+      });
+    };
 
     window.alert = showAlert;
     window.addEventListener(ALERT_EVENT, receiveAlert);
@@ -32,14 +35,30 @@ export default function AlertToast() {
   }, []);
 
   useEffect(() => {
-    if (!notice || notice.waitForClose) return undefined;
+    if (!notice) {
+      setIsFadingOut(false);
+      return undefined;
+    }
+    if (notice.isLogoutSuccess) {
+      const fadeTimer = window.setTimeout(() => setIsFadingOut(true), 2700);
+      const removeTimer = window.setTimeout(() => {
+        setNotice(null);
+        setIsFadingOut(false);
+        notice.onClose?.();
+      }, 3000);
+      return () => {
+        window.clearTimeout(fadeTimer);
+        window.clearTimeout(removeTimer);
+      };
+    }
+    if (notice.waitForClose) return undefined;
     const timeout = window.setTimeout(() => setNotice(null), notice.message.length > 220 ? 9000 : 6000);
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
   if (!notice) return null;
 
-  const duration = notice.message.length > 220 ? 9000 : 6000;
+  const duration = notice.isLogoutSuccess ? 3000 : (notice.message.length > 220 ? 9000 : 6000);
   const [title, ...details] = notice.message.split("\n").filter((line) => line.trim());
   const isError = /failed|unable|error|invalid|please/i.test(title);
   const closeNotice = () => {
@@ -48,7 +67,7 @@ export default function AlertToast() {
   };
 
   return (
-    <div className={`app-alert-toast ${isError ? "is-error" : "is-success"}`} style={{ "--alert-duration": `${duration}ms` }} role="alert" aria-live="assertive">
+    <div className={`app-alert-toast ${isError ? "is-error" : "is-success"}${isFadingOut ? " is-fading-out" : ""}`} style={{ "--alert-duration": `${duration}ms` }} role="alert" aria-live="assertive">
       <span className="app-alert-icon" aria-hidden="true">{isError ? "!" : "✓"}</span>
       <div className="app-alert-content">
         <strong>{title || "Notice"}</strong>

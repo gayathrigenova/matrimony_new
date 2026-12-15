@@ -199,6 +199,9 @@ export default function AdminDashboard() {
   const pendingProfileChangesCount = registrations.filter(
     (item) => item.has_pending_changes
   ).length;
+  const pendingDeactivationCount = registrations.filter(
+    (item) => item.deactivation_requested
+  ).length;
 
   // =====================================================
   // FILTER
@@ -209,6 +212,7 @@ export default function AdminDashboard() {
       || (filter === "INACTIVE" && !registration.account_active)
       || (filter === "ARCHIVED" && registration.status === "ARCHIVED")
       || (filter === "PENDING_PROFILE_CHANGES" && registration.has_pending_changes)
+      || (filter === "PENDING_DEACTIVATION" && registration.deactivation_requested)
       || registration.dashboard_status === filter;
     const query = searchTerm.trim().toLowerCase();
     const matchesSearch = !query || [
@@ -226,14 +230,21 @@ export default function AdminDashboard() {
   // LOGOUT
   // =====================================================
 
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
   const logout = () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
     localStorage.removeItem("access_token");
     localStorage.removeItem("refresh_token");
     localStorage.removeItem("admin_user");
     localStorage.removeItem("user");
     window.dispatchEvent(new Event("auth-change"));
 
-    showLogoutSuccess(() => navigate("/admin0005/login", { replace: true }));
+    showLogoutSuccess(() => {
+      setIsLoggingOut(false);
+      navigate("/admin0005/login", { replace: true });
+    });
   };
 
   // =====================================================
@@ -245,7 +256,7 @@ export default function AdminDashboard() {
     try {
       const approveRes = await fetchWithTokenRefresh(
         `${API_URL}/adminpanel/registrations/${registration.id}/approve/`,
-        { method: "POST", headers: { "Content-Type": "application/json" }, authRedirect: "/admin/login" }
+        { method: "POST", headers: { "Content-Type": "application/json" }, authRedirect: "/admin0005/login" }
       );
       if (!approveRes.ok) {
         const d = await readApiResponse(approveRes);
@@ -254,7 +265,7 @@ export default function AdminDashboard() {
       }
       const publishRes = await fetchWithTokenRefresh(
         `${API_URL}/adminpanel/registrations/${registration.id}/publish/`,
-        { method: "POST", headers: { "Content-Type": "application/json" }, authRedirect: "/admin/login" }
+        { method: "POST", headers: { "Content-Type": "application/json" }, authRedirect: "/admin0005/login" }
       );
       if (!publishRes.ok) {
         const d = await readApiResponse(publishRes);
@@ -543,6 +554,13 @@ export default function AdminDashboard() {
             onClick={() => setFilter("PENDING_PROFILE_CHANGES")}
           >
             Pending Profile Changes ({pendingProfileChangesCount})
+          </button>
+          <button
+            type="button"
+            className={filter === "PENDING_DEACTIVATION" ? "active" : ""}
+            onClick={() => setFilter("PENDING_DEACTIVATION")}
+          >
+            Pending Deactivation ({pendingDeactivationCount})
           </button>
 
           <button

@@ -141,6 +141,42 @@ background-repeat: no-repeat;
   align-items: start;
 }
 
+.registration-assistance-card {
+  max-width: 1000px;
+  margin: 0 auto 3rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid #b7e4cc;
+  border-radius: 12px;
+  background: #f3fbf6;
+  text-align: center;
+}
+
+.registration-assistance-card h2 {
+  margin: 0 0 0.35rem;
+  color: #00733c;
+  font-size: 1.2rem;
+}
+
+.registration-assistance-card p {
+  max-width: 760px;
+  margin: 0 auto 0.75rem;
+  color: #4b6356;
+  line-height: 1.55;
+}
+
+.registration-assistance-card a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0.65rem 1.1rem;
+  border-radius: 8px;
+  background: #00ab5b;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
 /* ===== FORM CARD ===== */
 .contact-form-card {
   background: #fff;
@@ -217,7 +253,7 @@ background-repeat: no-repeat;
 .cf-submit-btn{
   padding: 0.75rem 2rem;
   border-radius: 8px;
-  background: linear-gradient(135deg, #00733c, #00ab5b);
+  background: #00ab5b;
   color: #fff;
    
 }

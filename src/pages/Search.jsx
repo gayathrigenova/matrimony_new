@@ -31,6 +31,7 @@ export default function Search() {
   const [hasSearched, setHasSearched] = useState(false);
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState('');
+  const [filterErrors, setFilterErrors] = useState({ caste: '', states: '' });
   const navigate = useNavigate();
 
   const isGuest = !hasAuthenticatedSession();
@@ -42,10 +43,20 @@ export default function Search() {
   const handleFilterChange = (event) => {
     const { name, value } = event.target;
     setFilters((f) => ({ ...f, [name]: value }));
+    if (name === 'caste') {
+      setFilterErrors((errors) => ({
+        ...errors,
+        caste: value ? '' : 'Please select a caste.',
+      }));
+    }
   };
 
   const handleMultiSelectChange = (name, values) => {
     if (name === 'states') {
+      setFilterErrors((errors) => ({
+        ...errors,
+        states: values.length ? '' : 'Please select at least one state.',
+      }));
       setFilters((current) => {
         const currentDistrictOptions = getDistrictOptions(current.states);
         const hadAllDistrictsSelected = currentDistrictOptions.length > 0
@@ -64,6 +75,17 @@ export default function Search() {
 
   const handleSearch = async (event) => {
     event.preventDefault();
+    const nextErrors = {
+      caste: filters.caste ? '' : 'Please select a caste.',
+      states: filters.states.length ? '' : 'Please select at least one state.',
+    };
+    setFilterErrors(nextErrors);
+    if (nextErrors.caste || nextErrors.states) {
+      setHasSearched(false);
+      setProfiles([]);
+      setSearchError('');
+      return;
+    }
     setHasSearched(true);
     setSearchError('');
     setProfiles([]);
@@ -130,11 +152,19 @@ export default function Search() {
                 </select>
               </div>
               <div className="filter-group">
-                <label>Caste</label>
-                <select name="caste" value={filters.caste} onChange={handleFilterChange}>
+                <label>Caste <span aria-hidden="true">*</span></label>
+                <select
+                  name="caste"
+                  value={filters.caste}
+                  onChange={handleFilterChange}
+                  className={filterErrors.caste ? 'is-invalid' : ''}
+                  aria-invalid={Boolean(filterErrors.caste)}
+                  aria-describedby={filterErrors.caste ? 'search-caste-error' : undefined}
+                >
                   <option value="">Select Caste</option>
                   {CASTE_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
+                {filterErrors.caste ? <span id="search-caste-error" className="filter-validation-error">{filterErrors.caste}</span> : null}
               </div>
               <MultiSelectDropdown
                 id="search-state"
@@ -145,6 +175,10 @@ export default function Search() {
                 placeholder="Select State"
                 selectAllLabel="Select All"
                 clearLabel="Clear"
+                required
+                invalid={Boolean(filterErrors.states)}
+                errorId="search-state-error"
+                errorMessage={filterErrors.states}
               />
             </div>
 
@@ -242,6 +276,10 @@ function MultiSelectDropdown({
   allOptionLabel,
   clearLabel,
   disabled = false,
+  required = false,
+  invalid = false,
+  errorId,
+  errorMessage,
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [placement, setPlacement] = useState('down');
@@ -311,15 +349,19 @@ function MultiSelectDropdown({
 
   return (
     <div className="filter-group filter-multi-group">
-      <label id={`${id}-label`} htmlFor={`${id}-toggle`}>{label}</label>
+      <label id={`${id}-label`} htmlFor={`${id}-toggle`}>
+        {label} {required ? <span aria-hidden="true">*</span> : null}
+      </label>
       <div className={`filter-multi-select${isOpen ? ' is-open' : ''}`} ref={dropdownRef}>
         <button
           id={`${id}-toggle`}
           type="button"
-          className="filter-multi-trigger"
+          className={`filter-multi-trigger${invalid ? ' is-invalid' : ''}`}
           aria-labelledby={`${id}-label ${id}-summary`}
           aria-expanded={isOpen}
           aria-controls={`${id}-options`}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? errorId : undefined}
           disabled={disabled}
           onClick={() => {
             if (!isOpen) updatePlacement();
@@ -373,6 +415,9 @@ function MultiSelectDropdown({
           </div>
         ) : null}
       </div>
+      {invalid && errorMessage ? (
+        <span id={errorId} className="filter-validation-error">{errorMessage}</span>
+      ) : null}
     </div>
   );
 }
@@ -392,7 +437,7 @@ function GuestProfileCard({ profile, navigate }) {
         <button
           type="button"
           className="guest-view-btn"
-          onClick={() => navigate('/registration', { state: { profileId: profile.id } })}
+          onClick={() => navigate('/login', { state: { returnTo: `/profiles/${profile.id}` } })}
         >
           View Profile
         </button>

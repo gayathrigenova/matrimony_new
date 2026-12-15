@@ -193,7 +193,6 @@ def notify_client_profile_update(registration, changed_fields):
 
 
 def notify_profile_update(registration, changed_fields):
-    notify_client_profile_update(registration, changed_fields)
     notify_admin_profile_change(registration, changed_fields)
 
 
@@ -209,20 +208,72 @@ def notify_client_approval(registration, updated=False):
         if updated else
         "Your profile has been approved and published."
     )
-    send_profile_email(
-        subject,
+    text = (
         f"Hello {registration.full_name},\n\n{detail}\n"
-        f"Profile status: PUBLISHED\nView your profile or log in: {dashboard_url}/login",
-        registration.user.email,
+        f"Profile status: PUBLISHED\n"
+        f"View your profile or log in: {dashboard_url}/login\n"
+        "Support: support@keralakkaramatrimony.com"
     )
+    if not registration.user.email or not registration.user.email.strip():
+        return send_profile_email(subject, text, registration.user.email)
+    try:
+        html = render_to_string(
+            "notifications/profile_approval_email.html",
+            {
+                "full_name": registration.full_name,
+                "detail": detail,
+                "dashboard_url": dashboard_url,
+            },
+        )
+        email = EmailMultiAlternatives(
+            subject=subject,
+            body=text,
+            from_email="support@keralakkaramatrimony.com",
+            to=[registration.user.email],
+        )
+        email.attach_alternative(html, "text/html")
+        email.send(fail_silently=False)
+    except Exception as exc:
+        logger.error(
+            "Approval notification delivery failed: exception=%s detail=%s",
+            type(exc).__name__,
+            safe_email_error(exc, (registration.user.email,)),
+        )
+        return send_profile_email(subject, text, registration.user.email)
 
 
 def notify_client_decision(registration, status_label, message=""):
     text = f"Your Matrimony profile status is now {status_label}."
     if message:
         text += f"\n\nAdmin message: {message}"
-    text += "\n\nPlease log in to review your profile: " + settings.FRONTEND_URL + "/login"
-    send_profile_email("Update about your Matrimony profile", text, registration.user.email)
+    text += (
+        "\n\nPlease log in to review your profile: "
+        + settings.FRONTEND_URL
+        + "/login\nSupport: support@keralakkaramatrimony.com"
+    )
+    subject = (
+        "Update about your Matrimony profile"
+    )
+    try:
+        html = render_to_string(
+            "notifications/profile_correction_email.html",
+            {
+                "full_name": registration.full_name,
+                "status_label": status_label,
+                "message": message,
+                "dashboard_url": settings.FRONTEND_URL,
+            },
+        )
+        email = EmailMultiAlternatives(
+            subject=subject,
+            body=text,
+            from_email="support@keralakkaramatrimony.com",
+            to=[registration.user.email],
+        )
+        email.attach_alternative(html, "text/html")
+        email.send(fail_silently=False)
+    except Exception:
+        send_profile_email(subject, text, registration.user.email)
 
 
 def notify_client_credentials(registration, temp_password):

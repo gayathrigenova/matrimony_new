@@ -82,7 +82,7 @@ class ProfileReviewWorkflowTests(TestCase):
         )
         self.assertEqual(release_response.status_code, 200, release_response.data)
         self.registration.refresh_from_db()
-        self.assertEqual(self.registration.status, Registration.Status.UNDER_REVIEW)
+        self.assertEqual(self.registration.status, Registration.Status.PUBLISHED)
         self.assertEqual(self.registration.hold_reason, reason)
 
     def test_non_admin_cannot_hold_or_release_profile(self):
@@ -128,15 +128,11 @@ class ProfileReviewWorkflowTests(TestCase):
 
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data["status"], Registration.Status.PUBLISHED)
-        self.assertEqual(len(mail.outbox), 2)
-        self.assertEqual(mail.outbox[0].subject, "Your Matrimony profile has been updated")
-        self.assertEqual(mail.outbox[1].subject, "Matrimony profile update requires review")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].subject, "Matrimony profile update requires review")
         self.assertIn("About", mail.outbox[0].body)
         self.assertIn("Phone", mail.outbox[0].body)
         self.assertIn("Profile Photo", mail.outbox[0].body)
-        self.assertIn("About", mail.outbox[1].body)
-        self.assertIn("Phone", mail.outbox[1].body)
-        self.assertIn("Profile Photo", mail.outbox[1].body)
         self.assertIn("re-approval", mail.outbox[0].body)
         self.registration.refresh_from_db()
         self.assertEqual(self.registration.status, Registration.Status.PUBLISHED)
@@ -160,7 +156,7 @@ class ProfileReviewWorkflowTests(TestCase):
 
         self.assertEqual(first.status_code, 200, first.data)
         self.assertEqual(second.status_code, 200, second.data)
-        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(len(mail.outbox), 1)
 
     def test_client_edit_is_staged_until_admin_approval(self):
         image_bytes = BytesIO()
@@ -687,7 +683,7 @@ class ProfileReviewWorkflowTests(TestCase):
         )
 
         with patch(
-            "notifications.emailing.send_mail",
+            "notifications.emailing.EmailMultiAlternatives.send",
             side_effect=SMTPServerDisconnected("please run connect() first"),
         ):
             with self.assertLogs("notifications.emailing", level="ERROR") as captured:

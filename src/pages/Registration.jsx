@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import { BIRTH_STAR_OPTIONS, CASTE_OPTIONS } from "../constants.js";
 import "./Registration.css";
 import "../components/CommonPageBanner.css";
@@ -22,6 +23,7 @@ export default function Registration() {
     birth_star: previousFormData.birth_star || prefill.registration?.birth_star || "",
     maritalStatus: previousFormData.maritalStatus || "",
     caste: previousFormData.caste || "",
+    religion: previousFormData.religion || "",
     source: previousFormData.source || "",
   });
 
@@ -51,6 +53,7 @@ export default function Registration() {
       birth_star: formData.birth_star,
       marital_status: formData.maritalStatus,
       caste: formData.caste,
+      religion: formData.religion,
       source: formData.source,
     };
 
@@ -140,6 +143,19 @@ export default function Registration() {
                 <option value="Male">Male</option>
                 <option value="Female">Female</option>
               </select>
+            </div>
+
+            {/* RELIGION */}
+            <div className="registration-form-group">
+              <label>Religion *</label>
+              <input
+                type="text"
+                name="religion"
+                placeholder="Enter Religion"
+                value={formData.religion}
+                onChange={handleChange}
+                required
+              />
             </div>
 
             {/* DATE OF BIRTH */}
@@ -233,7 +249,8 @@ export default function Registration() {
             </div>
 
             <button type="submit" className="registration-submit-btn">
-              CONTINUE
+              <span>CONTINUE</span>
+              <ArrowRight size={26} strokeWidth={2.4} aria-hidden="true" />
             </button>
 
           </form>

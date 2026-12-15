@@ -50,14 +50,29 @@ export default function Contact() {
           <h1>Get in Touch With Us</h1>
           <p>Have questions about profiles, memberships, or need assistance? We're available 24/7.</p>
         </div>
+
+        <div className="registration-assistance-card">
+          <h2>Registration Assistance</h2>
+          <p>
+            Send your profile details and horoscope to WhatsApp +91 75590 80005.
+            Our team can assist with registration and provide your User ID and secure password setup instructions.
+          </p>
+          <a
+            href="https://wa.me/917559080005"
+            target="_blank"
+            rel="noreferrer"
+          >
+            WhatsApp +91 75590 80005
+          </a>
+        </div>
       </div>
 
       {/* Info Cards */}
       <div className="contact-info-strip">
         {[
-          { icon: MapPin, title: "Our Office", lines: ["westhill", "kozhikode Kerala "] },
-          { icon: Phone, title: "Phone Support", lines: ["+91 755 908 0005"] },
-          { icon: Mail, title: "Email Us", lines: ["keralakkaramatrimony@gmail.com"] },
+          { icon: MapPin, title: "Our Office", lines: ["Kozhikode, Kerala"] },
+          { icon: Phone, title: "Phone Support", lines: ["+91 75590 80005"] },
+          { icon: Mail, title: "Email Us", lines: ["support@keralakkaramatrimony.com"] },
           { icon: Clock3, title: "Working Hours", lines: ["Mon – Sat: 9:00 AM – 8:00 PM", "Sunday: 10:00 AM – 4:00 PM"] },
         ].map(c => (
           <div className="contact-info-card" key={c.title}>

@@ -109,7 +109,7 @@
 }
 .rd1-back-btn { border-color: #d7e1db; background: #fff; color: #536259; }
 .rd1-back-btn:hover { transform: translateY(-1px); background: #f6faf7; }
-.rd1-next-btn { margin-left: auto; background: linear-gradient(110deg, #147b4b, #9b0b54); color: #fff; box-shadow: 0 8px 18px rgba(87, 32, 62, .17); }
+.rd1-next-btn { gap: .65rem; margin-left: auto; background: #00ab5b; color: #fff; box-shadow: 0 8px 18px rgba(0, 171, 91, .17); }
 .rd1-next-btn:hover { transform: translateY(-2px); box-shadow: 0 11px 22px rgba(87, 32, 62, .2); }
 .rd1-back-btn:focus-visible, .rd1-next-btn:focus-visible { outline: 3px solid rgba(22, 134, 80, .32); outline-offset: 3px; }
 

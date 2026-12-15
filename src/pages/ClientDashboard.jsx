@@ -32,6 +32,8 @@ export default function ClientDashboard() {
   const [horoscopeBusy, setHoroscopeBusy] = useState(false);
   const [horoscopeMessage, setHoroscopeMessage] = useState("");
   const [membershipStatus, setMembershipStatus] = useState(null);
+  const [interestCount, setInterestCount] = useState(0);
+  const [shortlistCount, setShortlistCount] = useState(0);
 
   const token = localStorage.getItem("access_token");
 
@@ -112,6 +114,36 @@ export default function ClientDashboard() {
       window.removeEventListener("membership-change", handleMembershipChange);
     };
   }, [fetchMembershipStatus]);
+
+  useEffect(() => {
+    let active = true;
+    if (!token) return undefined;
+    Promise.all([
+      fetchWithTokenRefresh(`${API_URL}/registrations/interests/received/`),
+      fetchWithTokenRefresh(`${API_URL}/registrations/shortlist/`),
+    ])
+      .then(async ([interestResponse, shortlistResponse]) => {
+        const [interestData, shortlistData] = await Promise.all([
+          readApiResponse(interestResponse),
+          readApiResponse(shortlistResponse),
+        ]);
+        if (!active) return;
+        setInterestCount(
+          interestResponse.ok
+            ? (Array.isArray(interestData) ? interestData.length : (interestData.results?.length || 0))
+            : 0,
+        );
+        setShortlistCount(
+          shortlistResponse.ok
+            ? (Array.isArray(shortlistData) ? shortlistData.length : (shortlistData.results?.length || 0))
+            : 0,
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [token]);
 
   const fetchPhotoSlots = useCallback(async () => {
     const response = await fetchWithTokenRefresh(`${API_URL}/registrations/photos/`);
@@ -243,6 +275,9 @@ export default function ClientDashboard() {
 
       case "REJECTED":
         return "Your profile has been rejected. Please contact us.";
+
+      case "ON_HOLD":
+        return "Your profile is on hold pending further review.";
 
       default:
         return "Your profile is waiting for admin verification.";
@@ -441,7 +476,7 @@ export default function ClientDashboard() {
                 </h4>
 
                 <strong>
-                  0
+                  {interestCount}
                 </strong>
 
                 <p>
@@ -480,7 +515,7 @@ export default function ClientDashboard() {
                 </h4>
 
                 <strong>
-                  0
+                  {shortlistCount}
                 </strong>
 
                 <p>
@@ -525,6 +560,8 @@ export default function ClientDashboard() {
                     ? "Correction"
                     : profile.status === "REJECTED"
                     ? "Rejected"
+                    : profile.status === "ON_HOLD"
+                    ? "On Hold"
                     : "Pending"}
                 </strong>
 
@@ -635,7 +672,7 @@ export default function ClientDashboard() {
                 <button
                   type="button"
                   className="panel-action"
-                  onClick={() => navigate("/profile/edit")}
+                  onClick={() => navigate("/profile/edit#photos")}
                 >
                   Manage Photos
                 </button>

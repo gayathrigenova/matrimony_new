@@ -132,7 +132,11 @@
   .app-alert-content pre { font-size: 13px; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .app-alert-toast,
-  .app-alert-progress { animation-duration: 1ms; }
+.app-alert-toast.is-fading-out {
+  animation: app-alert-fade-out 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes app-alert-fade-out {
+  from { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  to { opacity: 0; transform: translate(-50%, 32px) scale(0.96); }
 }

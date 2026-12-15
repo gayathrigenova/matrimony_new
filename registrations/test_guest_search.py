@@ -570,6 +570,16 @@ class AuthenticatedSearchUnchangedTests(TestCase):
             date_of_birth=date(1996, 6, 6),
             status=Registration.Status.PUBLISHED,
         )
+        peer_user = User.objects.create_user(
+            email="gs-peer@example.com", password="pass", role=User.Role.CLIENT
+        )
+        Registration.objects.create(
+            user=peer_user,
+            full_name="Peer Search Profile",
+            gender="Male",
+            date_of_birth=date(1994, 4, 4),
+            status=Registration.Status.PUBLISHED,
+        )
 
     def test_published_endpoint_still_requires_authentication(self):
         response = self.client.get("/api/registrations/published/")
@@ -581,6 +591,7 @@ class AuthenticatedSearchUnchangedTests(TestCase):
         self.assertEqual(response.status_code, 200)
         results = response.data if isinstance(response.data, list) else response.data.get("results", [])
         self.assertTrue(len(results) > 0)
+        self.assertFalse(any(profile["full_name"] == "Auth Search Profile" for profile in results))
         profile = results[0]
         # Full profile has matrimony_id and profile_photo_url
         self.assertIn("matrimony_id", profile)

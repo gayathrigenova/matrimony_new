@@ -6,7 +6,7 @@ import DefaultAvatar from "./DefaultAvatar";
 import ProfileImage from "./ProfileImage";
 import "./PhotoManagement.css";
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const MAX_FILE_SIZE = 2 * 1024 * 1024;
 
 function errorMessage(data, statusCode) {
   return data?.detail || data?.message || `Request failed (HTTP ${statusCode}).`;
@@ -60,7 +60,7 @@ export default function PhotoManagement({ gender }) {
       return;
     }
     if (files.some((file) => file.size > MAX_FILE_SIZE)) {
-      setMessage({ type: "error", text: "Each image must be smaller than 5 MB." });
+      setMessage({ type: "error", text: "Each image must be 2 MB or smaller." });
       return;
     }
 
@@ -165,7 +165,7 @@ export default function PhotoManagement({ gender }) {
         <div className="photos-notice">
           📸 <strong>Photo Guidelines & Verification:</strong>
           <ul>
-            <li>You can upload up to 4 high quality profile photos (Max 5MB each).</li>
+            <li>You can upload up to 4 high quality profile photos (Max 2MB each).</li>
             <li>Photo 1 is set as your Primary Main Profile Photo.</li>
             <li>Photo uploads, replacements, and removals are sent for admin review. Existing approved photos remain visible until approval.</li>
           </ul>
@@ -211,7 +211,7 @@ export default function PhotoManagement({ gender }) {
                 : slot.pending_photo_url || slot.photo_url;
               const busy = Boolean(uploadProgress) || workingSlot === slot.slot_index;
               return (
-                <div key={slot.slot_index} className="photo-slot-card">
+                <div key={slot.slot_index} className={`photo-slot-card${slot.is_main ? " photo-slot-card--main" : ""}`}>
                   <div className="photo-slot-header">
                     <span className="slot-title">
                       {slot.slot_index === 1 ? "Photo 1 - Main Photo" : `Photo ${slot.slot_index}`}

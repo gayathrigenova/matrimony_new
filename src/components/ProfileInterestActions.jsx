@@ -14,6 +14,8 @@ export default function ProfileInterestActions({ profileId, className = "" }) {
   const [busy, setBusy] = useState("");
   const [feedback, setFeedback] = useState(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [sendInterestConfirmOpen, setSendInterestConfirmOpen] = useState(false);
+  const [shortlistConfirmOpen, setShortlistConfirmOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -122,8 +124,13 @@ export default function ProfileInterestActions({ profileId, className = "" }) {
     if (currentState.interest?.status === "PENDING") {
       setConfirmOpen(true);
     } else if (!currentState.interest) {
-      handleSendInterest();
+      setSendInterestConfirmOpen(true);
     }
+  };
+
+  const handleSendInterestConfirmed = async () => {
+    setSendInterestConfirmOpen(false);
+    await handleSendInterest();
   };
 
   const handleCancelInterest = async () => {
@@ -156,6 +163,21 @@ export default function ProfileInterestActions({ profileId, className = "" }) {
     } finally {
       setBusy("");
     }
+  };
+
+  const handleShortlistClick = () => {
+    if (!token) return requireLogin();
+    if (busy || !currentState || currentState.isSelf) return;
+    if (!currentState.shortlisted) {
+      setShortlistConfirmOpen(true);
+    } else {
+      handleShortlist();
+    }
+  };
+
+  const handleShortlistConfirmed = async () => {
+    setShortlistConfirmOpen(false);
+    await handleShortlist();
   };
 
   const handleShortlist = async () => {
@@ -234,7 +256,7 @@ export default function ProfileInterestActions({ profileId, className = "" }) {
         ) : (
           <>
             <button
-              className="btn-action-primary"
+              className={`btn-action-primary${currentState.interest?.status === "PENDING" ? " is-selected" : ""}`}
               type="button"
               onClick={handleInterestClick}
               disabled={
@@ -261,9 +283,9 @@ export default function ProfileInterestActions({ profileId, className = "" }) {
               </span>
             </button>
             <button
-              className="btn-action-secondary"
+              className={`btn-action-secondary${currentState.shortlisted ? " is-selected" : ""}`}
               type="button"
-              onClick={handleShortlist}
+              onClick={handleShortlistClick}
               disabled={Boolean(busy)}
             >
               <span className="profile-action-button-content">
@@ -291,13 +313,13 @@ export default function ProfileInterestActions({ profileId, className = "" }) {
           </p>
         )}
       </div>
-      {confirmOpen && createPortal(
+      {sendInterestConfirmOpen && createPortal(
         <div
           className="interest-confirm-overlay"
           role="presentation"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget && busy !== "cancel") {
-              setConfirmOpen(false);
+            if (event.target === event.currentTarget && !busy) {
+              setSendInterestConfirmOpen(false);
             }
           }}
         >
@@ -305,26 +327,89 @@ export default function ProfileInterestActions({ profileId, className = "" }) {
             className="interest-confirm-dialog"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="cancel-interest-title"
+            aria-labelledby="send-interest-title"
           >
-            <h2 id="cancel-interest-title">Are you sure you want to cancel this interest?</h2>
+            <h2 id="send-interest-title">Do you want to send interest? An SMS notification will be sent to the member.</h2>
             <div className="interest-confirm-actions">
               <button
                 type="button"
                 className="btn-action-secondary"
-                onClick={() => setConfirmOpen(false)}
-                disabled={busy === "cancel"}
+                onClick={() => setSendInterestConfirmOpen(false)}
+                disabled={busy === "interest"}
               >
-                Keep Interest
+                Cancel
               </button>
               <button
                 type="button"
                 className="btn-action-primary"
-                onClick={handleCancelInterest}
-                disabled={busy === "cancel"}
+                onClick={handleSendInterestConfirmed}
+                disabled={busy === "interest"}
               >
-                {busy === "cancel" ? "Cancelling..." : "Cancel Interest"}
+                {busy === "interest" ? "Sending..." : "Confirm"}
               </button>
+            </div>
+          </section>
+        </div>,
+        document.body,
+      )}
+      {shortlistConfirmOpen && createPortal(
+        <div
+          className="interest-confirm-overlay"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && busy !== "shortlist") {
+              setShortlistConfirmOpen(false);
+            }
+          }}
+        >
+          <section
+            className="interest-confirm-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="shortlist-title"
+          >
+            <h2 id="shortlist-title">Do you want to shortlist this profile? An SMS notification will be sent to the member.</h2>
+            <div className="interest-confirm-actions">
+              <button
+                type="button"
+                className="btn-action-secondary"
+                onClick={() => setShortlistConfirmOpen(false)}
+                disabled={busy === "shortlist"}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-action-primary"
+                onClick={handleShortlistConfirmed}
+                disabled={busy === "shortlist"}
+              >
+                {busy === "shortlist" ? "Updating..." : "Confirm"}
+              </button>
+            </div>
+          </section>
+        </div>,
+        document.body,
+      )}
+      {sendInterestConfirmOpen && createPortal(
+        <div className="interest-confirm-overlay" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && busy !== 'interest') setSendInterestConfirmOpen(false); }}>
+          <section className="interest-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="si-title">
+            <h2 id="si-title">Do you want to send interest? An SMS notification will be sent to the member.</h2>
+            <div className="interest-confirm-actions">
+              <button type="button" className="btn-action-secondary" onClick={() => setSendInterestConfirmOpen(false)} disabled={busy === 'interest'}>Cancel</button>
+              <button type="button" className="btn-action-primary" onClick={handleSendInterestConfirmed} disabled={busy === 'interest'}>{busy === 'interest' ? 'Sending...' : 'Confirm'}</button>
+            </div>
+          </section>
+        </div>,
+        document.body,
+      )}
+      {shortlistConfirmOpen && createPortal(
+        <div className="interest-confirm-overlay" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && busy !== 'shortlist') setShortlistConfirmOpen(false); }}>
+          <section className="interest-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="sl-title">
+            <h2 id="sl-title">Do you want to shortlist this profile? An SMS notification will be sent to the member.</h2>
+            <div className="interest-confirm-actions">
+              <button type="button" className="btn-action-secondary" onClick={() => setShortlistConfirmOpen(false)} disabled={busy === 'shortlist'}>Cancel</button>
+              <button type="button" className="btn-action-primary" onClick={handleShortlistConfirmed} disabled={busy === 'shortlist'}>{busy === 'shortlist' ? 'Updating...' : 'Confirm'}</button>
             </div>
           </section>
         </div>,

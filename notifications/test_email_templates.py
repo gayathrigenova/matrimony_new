@@ -435,7 +435,7 @@ class RegistrationEmailFlowTests(TestCase):
         future = now + timedelta(hours=1)
         self.challenge = VerificationChallenge.objects.create(
             email="flow@example.com",
-            phone="+919900112233",
+            phone="9900112233",
             email_otp_hash="x",
             phone_otp_hash="x",
             email_verified=True,
@@ -455,31 +455,28 @@ class RegistrationEmailFlowTests(TestCase):
                 "gender": "Male",
                 "date_of_birth": "1994-06-15",
                 "email": "flow@example.com",
-                "phone": "+919900112233",
+                "phone": "9900112233",
+                "phone_country_code": "+91",
                 "verification_token": str(self.challenge.pk),
             },
             format="json",
         )
 
-    def test_registration_email_subject_is_under_verification(self):
+    def test_registration_does_not_email_the_user_on_submission(self):
         with self.captureOnCommitCallbacks(execute=True):
             response = self._post_registration()
         self.assertEqual(response.status_code, 201, response.data)
-        subjects = [m.subject for m in mail.outbox]
-        self.assertIn(
+        self.assertFalse(
+            any("flow@example.com" in recipient for recipient in
+                [message.to for message in mail.outbox])
+        )
+
+    def test_registration_submission_does_not_send_confirmation_content_to_user(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self._post_registration()
+        self.assertEqual(response.status_code, 201, response.data)
+        subjects = [message.subject for message in mail.outbox]
+        self.assertNotIn(
             "Your Keralakkara Matrimony Profile is Under Verification",
             subjects,
         )
-
-    def test_registration_email_does_not_say_welcome(self):
-        with self.captureOnCommitCallbacks(execute=True):
-            self._post_registration()
-        client_email = next(m for m in mail.outbox if "flow@example.com" in m.to)
-        self.assertNotIn("Welcome to Keralakkara Matrimony!", client_email.subject)
-
-    def test_registration_email_html_has_no_nest_id(self):
-        with self.captureOnCommitCallbacks(execute=True):
-            self._post_registration()
-        client_email = next(m for m in mail.outbox if "flow@example.com" in m.to)
-        html = client_email.alternatives[0][0]
-        self.assertNotIn("Nest ID", html)

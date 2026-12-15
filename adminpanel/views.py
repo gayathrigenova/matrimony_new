@@ -38,6 +38,8 @@ import logging
 from datetime import date
 
 from django.http import HttpResponse
+from django.contrib.auth import get_user_model
+from registrations.services import deactivate_client_account
 
 from .reports import build_excel, payment_rows, registration_rows, summary_data
 
@@ -143,6 +145,8 @@ def registration_payload(registration, request, change=None):
     data = RegistrationCheckingSerializer(registration, context={"request": request}).data
     data["email"] = registration.user.email
     data["account_active"] = registration.user.is_active
+    data["deactivation_requested"] = registration.user.deactivation_requested
+    data["deactivation_requested_at"] = registration.user.deactivation_requested_at
     for field in ("identity_document", "additional_document"):
         if getattr(registration, field):
             kind = "client-" + field.replace("_", "-")
@@ -267,6 +271,8 @@ class AdminRegistrationListView(APIView):
                     **RegistrationCheckingSerializer(registration).data,
                     "email": registration.user.email,
                     "account_active": registration.user.is_active,
+                    "deactivation_requested": registration.user.deactivation_requested,
+                    "deactivation_requested_at": registration.user.deactivation_requested_at,
                 },
                 "has_pending_changes": bool(change),
                 "pending_change_submitted_at": (
@@ -395,6 +401,39 @@ class AdminRegistrationDetailView(APIView):
                 if archived else "Profile is already archived."
             ),
             "status": registration.status,
+        })
+
+
+class AdminApproveDeactivationView(APIView):
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def post(self, request, pk):
+        try:
+            registration = Registration.objects.select_related("user").get(pk=pk)
+        except Registration.DoesNotExist:
+            return Response({"detail": "Registration not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        user = registration.user
+        if not user.deactivation_requested:
+            return Response({"detail": "No pending deactivation request exists."}, status=status.HTTP_400_BAD_REQUEST)
+
+        deactivate_client_account(
+            user.pk,
+            performed_by=request.user,
+            reason=user.deactivation_reason or "Account deactivation approved by an administrator.",
+        )
+        user.deactivation_requested = False
+        user.deactivation_requested_at = None
+        user.deactivation_reason = ""
+        user.save(update_fields=[
+            "deactivation_requested",
+            "deactivation_requested_at",
+            "deactivation_reason",
+            "updated_at",
+        ])
+        return Response({
+            "message": "Account deactivation approved.",
+            "account_active": False,
         })
 
 

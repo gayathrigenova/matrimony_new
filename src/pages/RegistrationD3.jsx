@@ -1,6 +1,7 @@
 import { API_URL, readApiResponse } from "../api.js";
 import { useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { Check } from "lucide-react";
 import "./RegistrationD3.css";
 import { TERMS_TEXT, PRIVACY_TEXT } from "../data/legalTexts";
 import { INDIAN_STATES } from "../data/indianStatesCities";
@@ -57,6 +58,7 @@ export default function RegistrationStep3() {
     sisters: "0",
     marriedSisters: "0",
     financialLevel: "",
+    about: "",
     aboutFamily: "",
 
     // Permanent / Native Address
@@ -117,6 +119,7 @@ export default function RegistrationStep3() {
   const [resendMessages, setResendMessages] = useState({ email: null, mobile: null });
   const [otpErrors, setOtpErrors] = useState({ email: "", mobile: "" });
   const [verificationMessage, setVerificationMessage] = useState({ type: "", text: "" });
+  const [familyFieldError, setFamilyFieldError] = useState("");
   const [currentTime, setCurrentTime] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
@@ -401,14 +404,12 @@ export default function RegistrationStep3() {
       };
       setVerificationReference(acceptedReference);
       const startedVerification = createVerificationState(result, Date.now());
-      startedVerification.emailVerified = Boolean(
-        result.email_verified && currentEmail === acceptedReference.email,
-      );
-      startedVerification.mobileVerified = Boolean(
-        result.mobile_verified
-        && currentPhone === acceptedReference.phone
-        && loginData.loginCountryCode === acceptedReference.phoneCountryCode,
-      );
+      startedVerification.emailVerified = channel === "email"
+        ? Boolean(result.email_verified && currentEmail === acceptedReference.email)
+        : (verification?.emailVerified || false);
+      startedVerification.mobileVerified = channel === "mobile"
+        ? Boolean(result.mobile_verified && currentPhone === acceptedReference.phone && loginData.loginCountryCode === acceptedReference.phoneCountryCode)
+        : (verification?.mobileVerified || false);
       setVerification(startedVerification);
       setVerificationToken(
         startedVerification.emailVerified && startedVerification.mobileVerified
@@ -459,13 +460,22 @@ export default function RegistrationStep3() {
         && loginData.loginCountryCode === verificationReference?.phoneCountryCode;
       setVerification((cur) => ({
         ...cur,
-        emailVerified: Boolean(result.email_verified && emailMatches),
-        mobileVerified: Boolean(result.mobile_verified && mobileMatches),
+        emailVerified: channel === "email"
+          ? Boolean(result.email_verified && emailMatches)
+          : (cur?.emailVerified || false),
+        mobileVerified: channel === "mobile"
+          ? Boolean(result.mobile_verified && mobileMatches)
+          : (cur?.mobileVerified || false),
       }));
       setVerificationToken(
-        result.email_verified && emailMatches && result.mobile_verified && mobileMatches
-          ? result.verification_token || ""
-          : "",
+        (channel === "email"
+          ? Boolean(result.email_verified && emailMatches)
+          : (verification?.emailVerified || false))
+        && (channel === "mobile"
+          ? Boolean(result.mobile_verified && mobileMatches)
+          : (verification?.mobileVerified || false))
+        ? result.verification_token || verificationToken || ""
+        : "",
       );
       setChannelMessages((c) => ({ ...c, [channel]: { type: "success", text: `${channel === "email" ? "Email" : "Mobile number"} verified successfully.` } }));
     } catch (err) {
@@ -521,10 +531,20 @@ export default function RegistrationStep3() {
   // =========================
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
+    if (name === "about" || name === "aboutFamily") setFamilyFieldError("");
+    if ((name === "about" || name === "aboutFamily")
+      && value.trim().split(/\s+/).filter(Boolean).length > 150) {
+      return;
+    }
+    const nextValue = name === "phone" || name === "extraPhone"
+      ? value.replace(/\D/g, "").slice(0, 10)
+      : type === "checkbox"
+        ? checked
+        : value;
 
     setFormData((prev) => ({
       ...prev,
-      [name]: type === "checkbox" ? checked : value,
+      [name]: nextValue,
       ...(name === "state" ? { district: "", city: "" } : {}),
       ...(name === "district" ? { city: "" } : {}),
     }));
@@ -535,6 +555,19 @@ export default function RegistrationStep3() {
   // =========================
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    const familyWords = formData.aboutFamily.trim().split(/\s+/).filter(Boolean);
+    const aboutWords = formData.about.trim().split(/\s+/).filter(Boolean);
+    const phoneLikeText = /(?:\+?\d[\d\s-]{9,}\d)/.test(formData.aboutFamily)
+      || /(?:\+?\d[\d\s-]{9,}\d)/.test(formData.about);
+    if (familyWords.length > 150 || aboutWords.length > 150) {
+      setFamilyFieldError("About You and About Family must be 150 words or fewer.");
+      return;
+    }
+    if (phoneLikeText) {
+      setFamilyFieldError("Do not include phone numbers in About You & Family.");
+      return;
+    }
 
     if (!registration) {
       alert("Registration data is missing. Please start again.");
@@ -604,6 +637,7 @@ export default function RegistrationStep3() {
         sisters: Number(formData.sisters),
         married_sisters: Number(formData.marriedSisters),
         financial_level: formData.financialLevel,
+        about: formData.about,
         about_family: formData.aboutFamily,
         // Permanent Address
         address: registration.address || [
@@ -915,10 +949,22 @@ export default function RegistrationStep3() {
               </select>
             </div>
 
+            {/* About You */}
+            <div className="reg3-form-group">
+              <label>About You</label>
+              <textarea
+                rows="4"
+                name="about"
+                placeholder="Maximum 150 words"
+                value={formData.about}
+                onChange={handleChange}
+              />
+            </div>
+
             {/* About Family */}
             <div className="reg3-form-group">
               <label>
-                About You & Family
+                About Family
               </label>
 
               <textarea
@@ -927,7 +973,14 @@ export default function RegistrationStep3() {
                 placeholder="Maximum 150 words"
                 value={formData.aboutFamily}
                 onChange={handleChange}
+                aria-invalid={Boolean(familyFieldError)}
+                aria-describedby={familyFieldError ? "about-family-error" : undefined}
               />
+              {familyFieldError ? (
+                <small id="about-family-error" className="reg3-field-error" role="alert">
+                  {familyFieldError}
+                </small>
+              ) : null}
             </div>
 
             <hr className="reg3-section-divider" />
@@ -1096,19 +1149,7 @@ export default function RegistrationStep3() {
               </label>
 
               <div className="reg3-phone-row">
-
-                <select
-                  name="countryCode"
-                  value={formData.countryCode}
-                  onChange={handleChange}
-                  required
-                >
-                  <option value="+91">+91</option>
-                  <option value="+971">+971</option>
-                  <option value="+966">+966</option>
-                  <option value="+1">+1</option>
-                  <option value="+44">+44</option>
-                </select>
+                <span className="reg3-fixed-country-code" aria-label="Country code +91">+91</span>
 
                 <input
                   type="tel"
@@ -1116,6 +1157,10 @@ export default function RegistrationStep3() {
                   placeholder="Phone Number"
                   value={formData.phone}
                   onChange={handleChange}
+                  inputMode="numeric"
+                  pattern="[0-9]{10}"
+                  maxLength={10}
+                  title="Enter a 10-digit Indian mobile number"
                   required
                 />
               </div>
@@ -1133,6 +1178,10 @@ export default function RegistrationStep3() {
                 placeholder="Optional"
                 value={formData.extraPhone}
                 onChange={handleChange}
+                inputMode="numeric"
+                pattern="[0-9]{10}"
+                maxLength={10}
+                title="Enter a 10-digit Indian mobile number"
               />
             </div>
 
@@ -1333,7 +1382,12 @@ export default function RegistrationStep3() {
                 BACK
               </button>
               <button type="submit" className="reg3-register-btn" disabled={submitting}>
-                {submitting ? "Submitting..." : "REGISTER NOW"}
+                {submitting ? "Submitting..." : (
+                  <>
+                    <span>REGISTER NOW</span>
+                    <Check size={21} strokeWidth={3} aria-hidden="true" />
+                  </>
+                )}
               </button>
             </div>
 
@@ -1346,7 +1400,6 @@ export default function RegistrationStep3() {
           <div className="reg3-legal-modal" onClick={(e) => e.stopPropagation()}>
             <div className="reg3-legal-header">
               <h2>{legalModal === "terms" ? "Terms of Use – Keralakkara Matrimony" : "Privacy Policy – Keralakkara Matrimony"}</h2>
-              <span className="reg3-legal-updated">Last Updated: January 1, 2025</span>
               <button className="reg3-legal-close" onClick={() => setLegalModal(null)} aria-label="Close">&times;</button>
             </div>
             <div className="reg3-legal-content">

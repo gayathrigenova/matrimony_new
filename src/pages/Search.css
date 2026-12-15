@@ -125,7 +125,9 @@
 
 .filter-group select {
   width: 100%;
-  padding: 0.75rem 1rem;
+  min-height: 46px;
+  height: 46px;
+  padding: 0 1rem;
   border: 1px solid #e0e0e0;
   border-radius: 8px;
   font-size: 0.95rem;
@@ -136,6 +138,18 @@
 }
 
 .filter-group select:focus { outline: none; border-color: #00ab5b; }
+.filter-group select.is-invalid,
+.filter-multi-trigger.is-invalid {
+  border: 2px solid #dc2626;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.08);
+}
+.filter-validation-error {
+  display: block;
+  margin-top: 0.35rem;
+  color: #b42318;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
 .filter-group select:disabled {
   background: #f5f5f5;
   color: #888;
@@ -162,7 +176,9 @@
   gap: 0.75rem;
   width: 100%;
   min-width: 0;
-  padding: 0.75rem 1rem;
+  height: 46px;
+  min-height: 46px;
+  padding: 0 1rem;
   border: 1px solid #e0e0e0;
   border-radius: 8px;
   color: #333;
@@ -441,18 +457,22 @@
 
 .featured-profiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 1.5rem;
-  max-width: 1000px;
+  max-width: 1400px;
   margin: 0 auto;
 }
 
 .profile-card {
+  min-width: 0;
+  min-height: 390px;
   background: #fff;
   border-radius: 14px;
   overflow: hidden;
   box-shadow: 0 4px 15px rgba(0,0,0,0.08);
   transition: transform 0.3s;
+  display: flex;
+  flex-direction: column;
 }
 
 .profile-card:hover { transform: translateY(-5px); }
@@ -461,17 +481,32 @@
   width: 100%;
   height: 200px;
   object-fit: cover;
+  display: block;
 }
 
 .profile-info {
+  min-width: 0;
+  flex: 1;
   padding: 1rem;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 0.3rem;
 }
 
-.profile-info h4 { color: #333; font-size: 1rem; margin: 0; }
-.profile-info span { color: #888; font-size: 0.85rem; }
+.profile-info h4 {
+  min-width: 0;
+  color: #333;
+  font-size: 1rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.profile-info span {
+  min-width: 0;
+  color: #888;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
 
 .profile-info .search-result-id {
   color: #075c35;
@@ -490,7 +525,7 @@
 }
 
 .profile-info button {
-  margin-top: 0.6rem;
+  margin-top: auto;
   padding: 0.5rem;
   background: #00ab5b;
   color: #fff;
@@ -505,7 +540,7 @@
 .profile-info button:hover { background: #008244; }
 
 .guest-view-btn {
-  margin-top: 0.6rem;
+  margin-top: auto;
   padding: 0.5rem;
   background: #00ab5b;
   color: #fff;

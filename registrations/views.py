@@ -1126,10 +1126,22 @@ class FeaturedRegistrationListView(generics.ListAPIView):
     permission_classes = [AllowAny]
 
     def get_queryset(self):
-        return Registration.objects.filter(
+        queryset = Registration.objects.filter(
             status=Registration.Status.PUBLISHED,
             user__is_active=True,
-        ).prefetch_related(
+        )
+        if self.request.user.is_authenticated:
+            own_profile = Registration.objects.filter(user=self.request.user).order_by("-created_at").first()
+            queryset = queryset.exclude(user=self.request.user)
+            if own_profile and own_profile.gender:
+                desired_gender = (
+                    "Female" if str(own_profile.gender).casefold() == "male"
+                    else "Male" if str(own_profile.gender).casefold() == "female"
+                    else ""
+                )
+                if desired_gender:
+                    queryset = queryset.filter(gender__iexact=desired_gender)
+        return queryset.prefetch_related(
             Prefetch(
                 "photos",
                 queryset=ClientPhoto.objects.filter(
@@ -1324,7 +1336,17 @@ class PublishedRegistrationListView(generics.ListAPIView):
         queryset = Registration.objects.filter(
             status=Registration.Status.PUBLISHED,
             user__is_active=True,
-        ).annotate(
+        ).exclude(user=self.request.user)
+        own_profile = Registration.objects.filter(user=self.request.user).order_by("-created_at").first()
+        if own_profile and own_profile.gender:
+            desired_gender = (
+                "Female" if str(own_profile.gender).casefold() == "male"
+                else "Male" if str(own_profile.gender).casefold() == "female"
+                else ""
+            )
+            if desired_gender:
+                queryset = queryset.filter(gender__iexact=desired_gender)
+        queryset = queryset.annotate(
             membership_priority=Coalesce(
                 Max(
                     Case(
@@ -2764,8 +2786,8 @@ class ClientPhotoUploadView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        if photo_file.size > 5 * 1024 * 1024 or not photo_file.name.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
-            return Response({"detail": "Choose a JPG, PNG, or WebP image smaller than 5 MB."}, status=status.HTTP_400_BAD_REQUEST)
+        if photo_file.size > 2 * 1024 * 1024 or not photo_file.name.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+            return Response({"detail": "Choose a JPG, PNG, or WebP image that is 2 MB or smaller."}, status=status.HTTP_400_BAD_REQUEST)
         try:
             image = Image.open(photo_file)
             image.verify()
@@ -3512,11 +3534,21 @@ class RegistrationHoldView(APIView):
         if not reason:
             return Response({"detail": "Hold reason is required."}, status=status.HTTP_400_BAD_REQUEST)
 
+        registration.hold_previous_status = (
+            "" if registration.status == Registration.Status.ON_HOLD
+            else registration.status
+        )
         registration.status = Registration.Status.ON_HOLD
         registration.hold_reason = reason
         registration.held_by = request.user
         registration.held_at = timezone.now()
-        registration.save(update_fields=["status", "hold_reason", "held_by", "held_at"])
+        registration.save(update_fields=[
+            "status",
+            "hold_reason",
+            "held_by",
+            "held_at",
+            "hold_previous_status",
+        ])
         return Response({"message": "Profile put on hold.", "status": registration.status}, status=status.HTTP_200_OK)
 
 
@@ -3552,6 +3584,13 @@ class RegistrationReleaseHoldView(APIView):
         if registration.status != Registration.Status.ON_HOLD:
             return Response({"detail": "Only on-hold profiles can be released."}, status=status.HTTP_400_BAD_REQUEST)
 
-        registration.status = Registration.Status.UNDER_REVIEW
-        registration.save(update_fields=["status"])
+        restored_status = registration.hold_previous_status or Registration.Status.UNDER_REVIEW
+        if restored_status not in dict(Registration.Status.choices):
+            restored_status = Registration.Status.UNDER_REVIEW
+        registration.status = restored_status
+        registration.hold_previous_status = ""
+        registration.save(update_fields=[
+            "status",
+            "hold_previous_status",
+        ])
         return Response({"message": "Hold released.", "status": registration.status}, status=status.HTTP_200_OK)

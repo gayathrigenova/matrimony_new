@@ -11,6 +11,7 @@ from django.db import transaction
 from django.template.loader import render_to_string
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.utils import timezone
 from anymail.exceptions import AnymailError
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -30,7 +31,7 @@ from .serializers import (
 )
 from notifications.emailing import notify_profile_update, safe_email_error
 from adminpanel.models import ProfileChange
-from registrations.models import Registration
+from registrations.models import Registration, ProfileLifecycleEvent
 from registrations.services import deactivate_client_account
 
 
@@ -436,18 +437,28 @@ class DeleteAccountView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            deactivate_client_account(
-                user.pk,
+            user.deactivation_requested = True
+            user.deactivation_requested_at = timezone.now()
+            user.deactivation_reason = "Account deactivation request submitted."
+            user.save(update_fields=[
+                "deactivation_requested",
+                "deactivation_requested_at",
+                "deactivation_reason",
+                "updated_at",
+            ])
+            ProfileLifecycleEvent.objects.create(
+                user=user,
                 performed_by=user,
-                reason="Account deactivated at the client's request.",
+                action=ProfileLifecycleEvent.Action.ACCOUNT_DEACTIVATION_REQUESTED,
+                reason="Account deactivation request submitted.",
             )
 
         return Response(
             {
                 "detail": (
-                    "Your account has been deactivated. Your profile, Matrimony "
-                    "ID, documents, photos, and related records have been retained. "
-                    "Contact support to request recovery."
+                    "Your account deactivation request has been submitted. "
+                    "Your profile remains active until an administrator approves "
+                    "the request."
                 )
             },
             status=status.HTTP_200_OK,

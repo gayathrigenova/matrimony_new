@@ -1,4 +1,5 @@
 import hashlib
+import re
 
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
@@ -25,7 +26,6 @@ from .phone_utils import (
 )
 from notifications.emailing import (
     notify_admin_new_registration,
-    notify_registration_completed,
 )
 
 
@@ -176,6 +176,46 @@ class RegistrationSerializer(serializers.ModelSerializer):
         validate_upload(value, image=False, max_bytes=10 * 1024 * 1024)
         return value
 
+    def validate_about_family(self, value):
+        words = value.strip().split()
+        if len(words) > 150:
+            raise serializers.ValidationError(
+                "About You & Family must be 150 words or fewer."
+            )
+        if re.search(r"(?:\+?\d[\d\s-]{9,}\d)", value):
+            raise serializers.ValidationError(
+                "Do not include phone numbers in About You & Family."
+            )
+        return value
+
+    def validate_about(self, value):
+        words = value.strip().split()
+        if len(words) > 150:
+            raise serializers.ValidationError(
+                "About You must be 150 words or fewer."
+            )
+        if re.search(r"(?:\+?\d[\d\s-]{9,}\d)", value):
+            raise serializers.ValidationError(
+                "Do not include phone numbers in About You."
+            )
+        return value
+
+    def validate_contact_phone(self, value):
+        digits = re.sub(r"\D", "", str(value or ""))
+        if digits and len(digits) != 10:
+            raise serializers.ValidationError(
+                "Contact phone number must contain exactly 10 digits."
+            )
+        return digits
+
+    def validate_extra_phone(self, value):
+        digits = re.sub(r"\D", "", str(value or ""))
+        if digits and len(digits) != 10:
+            raise serializers.ValidationError(
+                "Additional phone number must contain exactly 10 digits."
+            )
+        return digits
+
     def validate_email(self, value):
         value = value.strip().lower()
         if User.objects.matching_email(value).exists():
@@ -279,7 +319,6 @@ class RegistrationSerializer(serializers.ModelSerializer):
                 challenge.save(update_fields=["consumed_at"])
                 transaction.on_commit(
                     lambda registration=registration: (
-                        notify_registration_completed(registration),
                         notify_admin_new_registration(registration),
                     )
                 )

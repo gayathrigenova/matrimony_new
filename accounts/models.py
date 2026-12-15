@@ -87,6 +87,10 @@ class User(AbstractBaseUser, PermissionsMixin):
         default=True
     )
 
+    deactivation_requested = models.BooleanField(default=False)
+    deactivation_requested_at = models.DateTimeField(null=True, blank=True)
+    deactivation_reason = models.CharField(max_length=255, blank=True, default="")
+
     is_staff = models.BooleanField(
         default=False
     )

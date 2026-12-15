@@ -7,6 +7,7 @@ from .views import (
     AdminRegistrationListView,
     AdminRegistrationDetailView,
     AdminRecoverRegistrationView,
+    AdminApproveDeactivationView,
     AdminApproveRegistrationView,
     AdminCorrectionRegistrationView,
     AdminRejectRegistrationView,
@@ -41,6 +42,11 @@ urlpatterns = [
         "registrations/<int:pk>/recover/",
         AdminRecoverRegistrationView.as_view(),
         name="admin-registration-recover",
+    ),
+    path(
+        "registrations/<int:pk>/deactivation/approve/",
+        AdminApproveDeactivationView.as_view(),
+        name="admin-registration-deactivation-approve",
     ),
 
     path(

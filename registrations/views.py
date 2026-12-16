@@ -2661,6 +2661,13 @@ class ClientPhotoListView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
+        change = _active_profile_change(registration, request.user)
+        pending_main_name = (
+            change.pending_profile_photo.name.rsplit("/", 1)[-1]
+            if change and change.pending_profile_photo
+            else ""
+        )
+
         # -------------------------------------------------
         # GET EXISTING PHOTOS
         # -------------------------------------------------

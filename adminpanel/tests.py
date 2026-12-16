@@ -346,6 +346,16 @@ class ProfileReviewWorkflowTests(TestCase):
         self.assertFalse(photo.pending_photo)
         self.assertNotIn("pending_gallery", photo.photo.name)
 
+    def test_photo_gallery_loads_when_no_profile_change_exists(self):
+        response = self.client_api.get("/api/registrations/photos/")
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(len(response.data), 4)
+        self.assertEqual(
+            [photo["status"] for photo in response.data],
+            ["EMPTY"] * 4,
+        )
+
     def test_gallery_photo_uploads_do_not_send_email_for_single_or_multiple_photos(self):
         def upload(slot_index):
             image_bytes = BytesIO()

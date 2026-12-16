@@ -31,6 +31,45 @@ from notifications.emailing import (
 
 User = get_user_model()
 
+# These are the required registration fields; profile text and file uploads
+# not marked required by the registration flow are intentionally excluded.
+PROFILE_COMPLETION_REQUIRED_FIELDS = (
+    "full_name",
+    "gender",
+    "date_of_birth",
+    "religion",
+    "caste",
+    "marital_status",
+    "source",
+    "education",
+    "highest_education",
+    "occupation_level",
+    "occupation",
+    "work_location",
+    "working_place",
+    "height",
+    "father_name",
+    "father_occupation",
+    "mother_name",
+    "mother_occupation",
+    "brothers",
+    "married_brothers",
+    "sisters",
+    "married_sisters",
+    "financial_level",
+    "state",
+    "district",
+    "house_name",
+    "bus_stop",
+    "post_office",
+    "city",
+    "contact_name",
+    "relationship",
+    "contact_phone",
+    "phone",
+    "email",
+)
+
 
 def validate_upload(value, image, max_bytes):
     if value is None:
@@ -590,6 +629,7 @@ class ClientProfileSerializer(serializers.ModelSerializer):
     contacts_remaining = serializers.SerializerMethodField()
     membership = serializers.SerializerMethodField()
     age = serializers.SerializerMethodField()
+    profile_completion = serializers.SerializerMethodField()
     profile_photo_url = serializers.SerializerMethodField()
     horoscope_file_url = serializers.SerializerMethodField()
     identity_document_url = serializers.SerializerMethodField()
@@ -625,6 +665,7 @@ class ClientProfileSerializer(serializers.ModelSerializer):
             "gender",
             "date_of_birth",
             "age",
+            "profile_completion",
             "religion",
             "caste",
             "birth_star",
@@ -701,6 +742,7 @@ class ClientProfileSerializer(serializers.ModelSerializer):
             "id",
             "matrimony_id",
             "age",
+            "profile_completion",
             "contacts_remaining",
             "membership",
             "profile_photo_url",
@@ -732,6 +774,22 @@ class ClientProfileSerializer(serializers.ModelSerializer):
             - obj.date_of_birth.year
             - ((today.month, today.day) < (obj.date_of_birth.month, obj.date_of_birth.day))
         )
+
+    def get_profile_completion(self, obj):
+        change = self._pending_change(obj)
+        pending_data = change.pending_data if change else {}
+        completed = 0
+
+        for field in PROFILE_COMPLETION_REQUIRED_FIELDS:
+            value = (
+                pending_data.get(field, obj.user.email)
+                if field == "email"
+                else pending_data.get(field, getattr(obj, field, None))
+            )
+            if value is not None and (not isinstance(value, str) or value.strip()):
+                completed += 1
+
+        return round(completed / len(PROFILE_COMPLETION_REQUIRED_FIELDS) * 100)
 
     def get_contacts_remaining(self, obj):
         from memberships.services import get_remaining_contacts

@@ -45,7 +45,6 @@ export default function Contact() {
 
   return (
     <>
-      {/* Banner */}
       <div className="contact-banner">
         <div className="contact-banner-layout">
           <div className="contact-banner-content">
@@ -74,14 +73,12 @@ export default function Contact() {
           </div>
 
           <RegistrationAssistance variant="compact" />
-
-          <Link className="contact-register-button" to="/registration">
-            Register Now
-          </Link>
         </div>
-      </div>
 
-      <RegistrationAssistance />
+        <Link className="contact-register-button" to="/registration">
+          Register Now
+        </Link>
+      </div>
 
       {/* Contact Form */}
       <div className="contact-main-section">
@@ -132,6 +129,7 @@ export default function Contact() {
 
       </div>
 
+      <RegistrationAssistance variant="inline" />
     </>
   );
 }

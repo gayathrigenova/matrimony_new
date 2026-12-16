@@ -292,37 +292,6 @@ export default function ClientDashboard() {
   };
 
   /* =========================================================
-     PROFILE COMPLETION
-  ========================================================= */
-
-  const calculateProfileCompletion = () => {
-    if (!profile) return 0;
-
-    const fields = [
-      profile.full_name,
-      profile.gender,
-      profile.date_of_birth,
-      profile.religion,
-      profile.caste,
-      profile.height,
-      profile.education,
-      profile.occupation,
-      profile.city,
-      profile.district,
-      profile.about,
-      profile.profile_photo_url,
-    ];
-
-    const completed = fields.filter(
-      (field) => field
-    ).length;
-
-    return Math.round(
-      (completed / fields.length) * 100
-    );
-  };
-
-  /* =========================================================
      LOADING
   ========================================================= */
 
@@ -356,7 +325,7 @@ export default function ClientDashboard() {
     );
   }
 
-  const completion = calculateProfileCompletion();
+  const completion = profile.profile_completion;
   const membership = membershipStatus || profile.membership || null;
   const dashboardStatus = profile.profile_change_status === "PENDING_REVIEW"
     ? "UNDER_REVIEW"

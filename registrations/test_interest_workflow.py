@@ -138,6 +138,23 @@ class InterestWorkflowTests(TestCase):
         self.assertTrue(Interest.objects.filter(pk=interest_id).exists())
         self.assertTrue(Interest.objects.get(pk=interest_id).is_read)
 
+    def test_profile_interest_status_is_scoped_to_the_logged_in_sender(self):
+        interest = Interest.objects.create(
+            sender=self.sender,
+            receiver=self.receiver,
+            status=Interest.Status.PENDING,
+        )
+        profile_url = f"/api/registrations/{self.receiver_profile.pk}/interest/"
+
+        own_status = self.client.get(profile_url)
+        self.assertEqual(own_status.data["interest_id"], interest.pk)
+        self.assertEqual(own_status.data["status"], Interest.Status.PENDING)
+
+        self.client.force_authenticate(self.other_client)
+        other_status = self.client.get(profile_url)
+        self.assertIsNone(other_status.data["interest_id"])
+        self.assertIsNone(other_status.data["status"])
+
     def test_withdrawn_interest_allows_a_new_request_without_erasing_history(self):
         profile_url = f"/api/registrations/{self.receiver_profile.pk}/interest/"
         original = self.client.post(profile_url, format="json")

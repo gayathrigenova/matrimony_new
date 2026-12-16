@@ -43,7 +43,13 @@ export default function ProfileInterestActions({ profileId, className = "" }) {
         if (active) {
           setProfileState({
             profileId,
-            interest: interestData.interest || null,
+            interest: interestData.interest_id
+              ? {
+                  id: interestData.interest_id,
+                  status: interestData.status,
+                  is_read: interestData.is_read,
+                }
+              : null,
             isSelf: Boolean(interestData.is_self),
             shortlisted: Boolean(shortlistData.is_shortlisted),
           });
@@ -79,7 +85,7 @@ export default function ProfileInterestActions({ profileId, className = "" }) {
 
   const handleSendInterest = async () => {
     if (!token) return requireLogin();
-    if (busy || !currentState || currentState.isSelf) return;
+    if (busy || !currentState || currentState.isSelf || currentState.interest) return;
     setBusy("interest");
     setFeedback(null);
     try {

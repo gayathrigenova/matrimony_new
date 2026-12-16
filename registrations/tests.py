@@ -1996,6 +1996,60 @@ class AuthenticatedProfileApiTests(TestCase):
         self.media_override.disable()
         self.media_dir.cleanup()
 
+    def test_profile_completion_uses_required_fields_and_saved_pending_updates(self):
+        required_values = {
+            "religion": "Hindu",
+            "caste": "Thiyya",
+            "marital_status": "Unmarried",
+            "source": "Referral",
+            "education": "Graduate",
+            "highest_education": "Bachelor's degree",
+            "occupation_level": "Private",
+            "occupation": "Engineer",
+            "work_location": "India",
+            "working_place": "Kozhikode",
+            "height": "5'5\"",
+            "father_name": "Father",
+            "father_occupation": "Teacher",
+            "mother_name": "Mother",
+            "mother_occupation": "Homemaker",
+            "brothers": 0,
+            "married_brothers": 0,
+            "sisters": 0,
+            "married_sisters": 0,
+            "financial_level": "Middle Class",
+            "state": "Kerala",
+            "district": "Kozhikode",
+            "house_name": "Sample House",
+            "bus_stop": "Main Stop",
+            "post_office": "Kozhikode",
+            "city": "Kozhikode",
+            "contact_name": "Parent",
+            "relationship": "Father",
+            "contact_phone": "9876500000",
+            "phone": "9876500001",
+        }
+        Registration.objects.filter(pk=self.registration.pk).update(**required_values)
+        self.client.force_authenticate(self.user)
+
+        complete_profile = self.client.get("/api/registrations/my-profile/")
+        self.assertEqual(complete_profile.status_code, 200, complete_profile.data)
+        self.assertEqual(complete_profile.data["profile_completion"], 100)
+        self.assertIsNone(complete_profile.data["profile_photo_url"])
+        self.assertIsNone(complete_profile.data["horoscope_file_url"])
+
+        Registration.objects.filter(pk=self.registration.pk).update(source="")
+        incomplete_profile = self.client.get("/api/registrations/my-profile/")
+        self.assertLess(incomplete_profile.data["profile_completion"], 100)
+
+        updated_profile = self.client.patch(
+            "/api/registrations/my-profile/",
+            {"source": "Referral"},
+            format="json",
+        )
+        self.assertEqual(updated_profile.status_code, 200, updated_profile.data)
+        self.assertEqual(updated_profile.data["profile_completion"], 100)
+
     @override_settings(
         EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
         DEFAULT_FROM_EMAIL="no-reply@example.com",

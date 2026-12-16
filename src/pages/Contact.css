@@ -42,15 +42,15 @@ background-repeat: no-repeat;
 .contact-banner-layout {
   position: relative;
   z-index: 1;
-  width: min(100%, 1080px);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(360px, 1fr);
   grid-template-areas:
     "title assistance"
     "details assistance"
     "register register";
-  gap: 1.25rem 2.5rem;
   align-items: start;
+  gap: 1.25rem 2.5rem;
+  width: min(100%, 1080px);
 }
 
 .contact-banner-content {
@@ -61,38 +61,28 @@ background-repeat: no-repeat;
   color: #fff;
 }
 
-.contact-banner-icon,
-.registration-help-icon {
+.contact-banner-icon {
   display: grid;
   place-items: center;
+  flex: 0 0 58px;
   width: 58px;
   height: 58px;
-  flex: 0 0 58px;
   border-radius: 50%;
-  color: #a21d4b;
   background: #fff;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
-}
-
-.contact-tag {
-  display: inline-block;
-  padding: 6px 18px;
-  border-radius: 30px;
-  background: rgba(255,255,255,0.15);
-  border: 1px solid rgba(255,255,255,0.3);
-  font-size: 0.8rem;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  margin-bottom: 1rem;
+  color: #a21d4b;
 }
 
 .contact-banner-content h1 {
+  margin: 0 0 0.25rem;
   font-size: 2.2rem;
   font-weight: 700;
-  margin: 0 0 0.25rem;
 }
 
-.contact-banner-content p { margin: 0; font-size: 1rem; opacity: 0.88; }
+.contact-banner-content p {
+  margin: 0;
+  font-size: 1rem;
+  opacity: 0.9;
+}
 
 .contact-direct-details {
   grid-area: details;
@@ -103,6 +93,7 @@ background-repeat: no-repeat;
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.96);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+  box-sizing: border-box;
 }
 
 .contact-direct-details a,
@@ -115,144 +106,18 @@ background-repeat: no-repeat;
   font-size: 0.92rem;
   font-weight: 600;
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
 .contact-direct-details span {
   display: grid;
   place-items: center;
+  flex: 0 0 34px;
   width: 34px;
   height: 34px;
-  flex: 0 0 34px;
   border-radius: 50%;
-  color: #fff;
   background: #e889a6;
-}
-
-/* ===== INFO CARDS STRIP ===== */
-.contact-info-strip {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0;
-  background: #fff;
-  box-shadow: 0 8px 30px rgba(0,0,0,0.1);
-  margin: -2rem 3rem 0;
-  border-radius: 16px;
-  overflow: hidden;
-  position: relative;
-  z-index: 10;
-}
-
-.contact-info-card {
-  border-right: 1px solid #e2f5ec;
-  padding: 1rem 0;
-  transition: all 0.3s ease;
-  text-align: center;
-}
-
-.contact-info-card:last-child {
-  border-right: none;
-}
-
-.contact-info-card:hover {
-  background: linear-gradient(135deg, #00733c, #00ab5b);
-  transform: translateY(-5px);
-  border-radius: 8px;
-  box-shadow: 0 10px 20px rgba(0,0,0,0.1);
-}
-
-.contact-info-card:hover h3,
-.contact-info-card:hover p { color: #fff; }
-
-.contact-info-icon {
-  font-size: 2.2rem;
-  color: #00ab5b;
-  margin-bottom: 1rem;
-  display: block;
-}
-
-.contact-info-card h3 {
-  color: #00ab5b;
-  font-size: 1rem;
-  margin-bottom: 0.5rem;
-  font-weight: 700;
-  transition: color 0.3s;
-}
-
-.contact-info-card p {
-  color: #666;
-  font-size: 0.85rem;
-  line-height: 1.5;
-  margin: 0;
-  transition: color 0.3s;
-}
-
-.contact-info-card p a,
-.contact-info-card p a:visited {
-  color: #000;
-  text-decoration: none;
-}
-
-.contact-info-card:hover p a,
-.contact-info-card:hover p a:visited {
   color: #fff;
-}
-
-/* ===== MAIN SECTION ===== */
-.contact-main-section {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 1000px;
-  margin: 3rem auto;
-  padding: 0 2rem;
-  align-items: start;
-}
-
-.registration-assistance-card {
-  grid-area: assistance;
-  display: flex;
-  align-items: flex-start;
-  gap: 1rem;
-  padding: 1.45rem 1.55rem;
-  border: 1px solid #b7e4cc;
-  border-radius: 12px;
-  background: #f3fbf6;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
-}
-
-.registration-assistance-card h2 {
-  margin: 0 0 0.35rem;
-  color: #00733c;
-  font-size: 1.15rem;
-}
-
-.registration-assistance-card p {
-  margin: 0 0 0.75rem;
-  color: #4b6356;
-  line-height: 1.55;
-}
-
-.registration-assistance-card a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  padding: 0.55rem 1rem;
-  border-radius: 8px;
-  background: #00ab5b;
-  color: #fff;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.registration-assistance-icon {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  flex: 0 0 42px;
-  border-radius: 50%;
-  color: #a21d4b;
-  background: #fff;
 }
 
 .contact-register-button {
@@ -268,6 +133,16 @@ background-repeat: no-repeat;
   text-align: center;
   text-decoration: none;
   box-shadow: 0 10px 22px rgba(0, 0, 0, 0.18);
+}
+
+/* ===== MAIN SECTION ===== */
+.contact-main-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 1000px;
+  margin: 3rem auto;
+  padding: 0 2rem;
+  align-items: start;
 }
 
 /* ===== FORM CARD ===== */
@@ -396,16 +271,22 @@ background-repeat: no-repeat;
 }
 
 @media (max-width: 900px) {
+  .contact-banner {
+    min-height: auto;
+  }
+
   .contact-banner-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "title"
       "details"
       "assistance"
       "register";
   }
-  .contact-direct-details { width: 100%; box-sizing: border-box; }
-  .contact-register-button { grid-column: auto; }
+
+  .contact-direct-details {
+    width: 100%;
+  }
 }
 
 @media (max-width: 768px) {
@@ -416,7 +297,6 @@ background-repeat: no-repeat;
   .contact-form-card h2 { font-size: 1.4rem; }
   .cf-row { grid-template-columns: 1fr; }
   .contact-main-section { margin: 3rem auto; }
-  .registration-assistance-card { flex-direction: column; }
 }
 
 @media (max-width: 480px) {

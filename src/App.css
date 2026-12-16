@@ -59,3 +59,161 @@ body {
   white-space: nowrap;
   color: #000000 !important;
 }
+
+/* Shared responsive rules for every public, admin, and client page. */
+html {
+  width: 100%;
+  min-width: 0;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body,
+#root,
+.App {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.App {
+  overflow-x: hidden;
+}
+
+.App main,
+.dashboard-main,
+.dashboard-content,
+.admin-main,
+.admin-content {
+  min-width: 0;
+  max-width: 100%;
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+input,
+select,
+textarea,
+button {
+  max-width: 100%;
+  font: inherit;
+}
+
+table {
+  max-width: 100%;
+}
+
+@media (max-width: 1200px) {
+  .App main {
+    min-width: 0;
+  }
+
+  [class*="-container"],
+  [class*="-wrapper"],
+  [class*="-content"] {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 992px) {
+  [class*="-grid"] {
+    min-width: 0;
+  }
+
+  [class*="-row"] {
+    min-width: 0;
+  }
+
+  .table-wrapper,
+  .data-table-wrapper,
+  .admin-table-wrapper,
+  .faq-table-wrapper,
+  .reports-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 768px) {
+  .App main {
+    width: 100%;
+  }
+
+  [class*="-container"],
+  [class*="-wrapper"],
+  [class*="-section"],
+  [class*="-content"],
+  [class*="-banner"] {
+    min-width: 0;
+  }
+
+  [class*="-grid"] {
+    max-width: 100%;
+  }
+
+  [class*="-form-row"],
+  [class*="-field-row"],
+  [class*="-action-row"],
+  [class*="-button-row"] {
+    width: 100%;
+  }
+
+  [class*="-modal"],
+  [class*="-dialog"],
+  [class*="-popup"] {
+    max-width: calc(100vw - 24px);
+  }
+
+  .table-wrapper,
+  .data-table-wrapper,
+  .admin-table-wrapper,
+  .faq-table-wrapper,
+  .reports-table-wrapper,
+  .table-container {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .dashboard-mobile-menu {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 480px) {
+  body {
+    font-size: 15px;
+  }
+
+  [class*="-container"],
+  [class*="-wrapper"],
+  [class*="-section"],
+  [class*="-content"] {
+    padding-inline: 12px;
+  }
+
+  [class*="-grid"],
+  [class*="-cards"],
+  [class*="-list"] {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  input,
+  select,
+  textarea {
+    width: 100%;
+  }
+
+  button,
+  .button,
+  [role="button"] {
+    min-height: 44px;
+  }
+}

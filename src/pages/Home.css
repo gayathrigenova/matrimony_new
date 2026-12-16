@@ -21,12 +21,12 @@
 /* LOGGED OUT BANNER */
 
 .home-hero:not(:has(.hero-content-wrapper.authenticated)) {
-  height: 430px;
+  height: 450px;
 }
 
 .home-hero:not(:has(.hero-content-wrapper.authenticated)) .home-hero-image {
   width: 100%;
-  height: 430px;
+  height: 450px;
   object-fit: cover;
   object-position: center 46%;
 }
@@ -191,6 +191,7 @@
   width: 350px;
   max-width: 350px;
   padding: 0;
+  margin-top:20px !important;
   margin: 0 5vw 0 auto;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.98);
@@ -346,7 +347,7 @@
 .phone-input-group {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr);
-  grid-template-rows: 35px;
+  grid-template-rows: minmax(40px, auto);
   align-items: stretch;
   flex: 1;
   min-width: 0;
@@ -383,8 +384,9 @@
   grid-column: 2;
   grid-row: 1;
   width: 100%;
+  height: 100%;
   min-width: 0;
-  min-height: 40px;
+  min-height: 0;
   border: 1px solid #dedede;
   border-radius: 0 12px 12px 0;
   padding: 0.55rem 0.75rem;
@@ -855,7 +857,7 @@
 }
 
 .filter-tab.active {
-  background: #a21d4b;
+  background: #1da240;
   color: #fff;
   box-shadow: 0 4px 12px rgba(162, 29, 75, 0.2);
 }
@@ -955,6 +957,7 @@
   text-decoration: none;
   cursor: pointer;
   font: inherit;
+  min-height: 0;
   padding: 0;
 }
 
@@ -988,7 +991,7 @@
 }
 
 .hero-legal-header {
-  background: #80143a;
+  background: #155d39;
   color: #fff;
   padding: 1.25rem 1.75rem;
   position: relative;
@@ -1025,8 +1028,8 @@
   white-space: pre-wrap;
   font-size: 0.95rem;
   line-height: 1.7;
-  color: #222;
-  background: #faf7f2;
+  color: #333;
+  background: #fff;
 }
 
 .hero-legal-content pre {
@@ -1078,7 +1081,7 @@
   }
 
   .home-hero:not(:has(.hero-content-wrapper.authenticated)) .home-hero-image {
-    height: 220px;
+    height: 240px;
     object-fit: cover;
   }
 

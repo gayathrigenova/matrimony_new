@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { BIRTH_STAR_OPTIONS, CASTE_OPTIONS } from "../constants.js";
 import "./Registration.css";
 import "../components/CommonPageBanner.css";
+import RegistrationAssistance from "../components/RegistrationAssistance";
 
 export default function Registration() {
   const navigate = useNavigate();
@@ -256,6 +257,8 @@ export default function Registration() {
           </form>
         </div>
       </section>
+
+      <RegistrationAssistance />
 
     </div>
   );

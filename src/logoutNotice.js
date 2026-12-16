@@ -1,5 +1,4 @@
-export function showLogoutSuccess(onClose) {
-  window.dispatchEvent(new CustomEvent("app-logout-success", {
-    detail: { onClose },
-  }));
+export function showLogoutSuccess(afterLogout) {
+  window.dispatchEvent(new CustomEvent("app-logout-success"));
+  afterLogout?.();
 }

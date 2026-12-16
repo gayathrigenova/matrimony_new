@@ -1,7 +1,10 @@
+import base64
 import logging
 import os
 import re
 import smtplib
+from email.mime.image import MIMEImage
+from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
@@ -196,47 +199,98 @@ def notify_profile_update(registration, changed_fields):
     notify_admin_profile_change(registration, changed_fields)
 
 
-def notify_client_approval(registration, updated=False):
+def profile_approval_email_context(full_name, updated=False):
     dashboard_url = settings.FRONTEND_URL
+    detail = (
+        "Your updated details and images have been reviewed and approved by our "
+        "verification team. The latest approved information is now published on "
+        "your profile."
+        if updated else
+        "Your profile has been approved and published."
+    )
+    return {
+        "full_name": full_name or "Member",
+        "detail": detail,
+        "approval_heading": (
+            "Your Updated Profile Has Been Approved"
+            if updated else "Your Profile Has Been Approved"
+        ),
+        "profile_url": f"{dashboard_url}/login",
+        "logo_cid": "keralakkara-matrimony-logo",
+    }
+
+
+def profile_approval_email_text(context):
+    return (
+        f"Hello {context['full_name']},\n\n"
+        f"{context['detail']}\n\n"
+        "Profile Status: Published\n"
+        f"View Your Profile: {context['profile_url']}\n\n"
+        "Need Assistance? +91 75590 80005\n"
+        "support@keralakkaramatrimony.com\n\n"
+        "Keralakkara Matrimony"
+    )
+
+
+def profile_approval_logo_path():
+    return Path(settings.BASE_DIR) / "src" / "assets" / "logo_km1.png"
+
+
+def profile_approval_logo_data_uri():
+    encoded_logo = base64.b64encode(profile_approval_logo_path().read_bytes()).decode("ascii")
+    return f"data:image/png;base64,{encoded_logo}"
+
+
+def build_profile_approval_email(full_name, recipient, updated=False):
+    context = profile_approval_email_context(full_name, updated)
     subject = (
         "Your Updated Matrimony Profile Has Been Approved"
         if updated else "Your Matrimony Profile Has Been Approved"
     )
-    detail = (
-        "Your updated details and images have been reviewed and approved. "
-        "The latest approved information is now published."
-        if updated else
-        "Your profile has been approved and published."
+    html = render_to_string(
+        "notifications/profile_approval_email.html",
+        context,
     )
-    text = (
-        f"Hello {registration.full_name},\n\n{detail}\n"
-        f"Profile status: PUBLISHED\n"
-        f"View your profile or log in: {dashboard_url}/login\n"
-        "Support: support@keralakkaramatrimony.com"
+    email = EmailMultiAlternatives(
+        subject=subject,
+        body=profile_approval_email_text(context),
+        from_email="support@keralakkaramatrimony.com",
+        to=[recipient.strip()],
     )
+    email.attach_alternative(html, "text/html")
+    logo = MIMEImage(profile_approval_logo_path().read_bytes(), _subtype="png")
+    logo.add_header("Content-ID", f"<{context['logo_cid']}>")
+    logo.add_header(
+        "Content-Disposition",
+        "inline",
+        filename="keralakkara-matrimony-logo.png",
+    )
+    email.attach(logo)
+    return email
+
+
+def notify_client_approval(registration, updated=False):
+    context = profile_approval_email_context(registration.full_name, updated)
+    subject = (
+        "Your Updated Matrimony Profile Has Been Approved"
+        if updated else "Your Matrimony Profile Has Been Approved"
+    )
+    text = profile_approval_email_text(context)
     if not registration.user.email or not registration.user.email.strip():
         return send_profile_email(subject, text, registration.user.email)
     try:
-        html = render_to_string(
-            "notifications/profile_approval_email.html",
-            {
-                "full_name": registration.full_name,
-                "detail": detail,
-                "approval_heading": (
-                    "Your Updated Profile Has Been Approved"
-                    if updated else "Your Profile Has Been Approved"
-                ),
-                "dashboard_url": dashboard_url,
-            },
+        email = build_profile_approval_email(
+            registration.full_name,
+            registration.user.email,
+            updated=updated,
         )
-        email = EmailMultiAlternatives(
-            subject=subject,
-            body=text,
-            from_email="support@keralakkaramatrimony.com",
-            to=[registration.user.email],
-        )
-        email.attach_alternative(html, "text/html")
-        email.send(fail_silently=False)
+        sent_count = email.send(fail_silently=False)
+        if sent_count != 1:
+            logger.error(
+                "Approval notification was not accepted by the configured email backend."
+            )
+            return False
+        return True
     except Exception as exc:
         logger.error(
             "Approval notification delivery failed: exception=%s detail=%s",

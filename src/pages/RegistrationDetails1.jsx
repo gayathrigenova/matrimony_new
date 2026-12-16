@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { EDUCATION_LEVEL_OPTIONS } from "../constants.js";
 import "./RegistrationDetails1.css";
+import "../components/CommonPageBanner.css";
 
 const HEIGHT_OPTIONS = Array.from({ length: 37 }, (_, index) => {
   const totalInches = 48 + index;
@@ -92,7 +93,7 @@ export default function RegistrationDetails1() {
   return (
     <>
       {/* Banner */}
-      <section className="rd1-banner">
+      <section className="rd1-banner common-page-banner registration-banner">
         <div className="rd1-banner-content">
           <h1>Find Your Perfect Match</h1>
           <p>

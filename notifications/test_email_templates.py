@@ -8,16 +8,21 @@ Covers:
   correct subject, HTML renders correctly, no Nest ID label).
 """
 
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from datetime import date, timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.core.management import call_command
 from django.template.loader import render_to_string
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from notifications.emailing import profile_approval_email_context
 from registrations.models import Registration, VerificationChallenge
 
 User = get_user_model()
@@ -90,24 +95,12 @@ class RegistrationConfirmationTemplateTests(TestCase):
         self.assertNotIn("Login Credentials", html)
 
 
+@override_settings(FRONTEND_URL="https://example.com")
 class ProfileApprovalTemplateTests(TestCase):
     def _render(self, updated=False):
         return render_to_string(
             "notifications/profile_approval_email.html",
-            {
-                "full_name": "Jinesh Vijay",
-                "detail": (
-                    "Your updated details and images have been reviewed and approved. "
-                    "The latest approved information is now published."
-                    if updated else
-                    "Your profile has been approved and published."
-                ),
-                "approval_heading": (
-                    "Your Updated Profile Has Been Approved"
-                    if updated else "Your Profile Has Been Approved"
-                ),
-                "dashboard_url": "https://example.com",
-            },
+            profile_approval_email_context("Jinesh Vijay", updated=updated),
         )
 
     def test_template_contains_branded_approval_heading(self):
@@ -132,6 +125,14 @@ class ProfileApprovalTemplateTests(TestCase):
     def test_updated_profile_heading_is_specific(self):
         html = self._render(updated=True)
         self.assertIn("Your Updated Profile Has Been Approved", html)
+        self.assertIn("reviewed and approved by our verification team", html)
+        self.assertIn("published on your profile.", html)
+
+    def test_template_uses_inline_brand_logo_and_dynamic_profile_url(self):
+        html = self._render(updated=True)
+        self.assertIn('src="cid:keralakkara-matrimony-logo"', html)
+        self.assertIn('href="https://example.com/login"', html)
+        self.assertIn("Find Your Perfect Life Partner", html)
 
     def test_template_has_green_header(self):
         html = self._render()
@@ -145,6 +146,48 @@ class ProfileApprovalTemplateTests(TestCase):
         html = self._render()
         self.assertIn("viewport", html)
         self.assertIn("width=device-width", html)
+
+    def test_preview_command_writes_browser_preview_with_embedded_logo(self):
+        with TemporaryDirectory() as temp_dir:
+            output_path = Path(temp_dir) / "approval-preview.html"
+            call_command(
+                "preview_profile_approval_email",
+                "--name",
+                "Jinesh Vijay",
+                "--output",
+                str(output_path),
+                stdout=StringIO(),
+            )
+
+            preview = output_path.read_text(encoding="utf-8")
+
+        self.assertIn("Jinesh Vijay", preview)
+        self.assertIn("data:image/png;base64,", preview)
+        self.assertNotIn("cid:keralakkara-matrimony-logo", preview)
+        self.assertIn('href="https://example.com/login"', preview)
+
+    @override_settings(**EMAIL_SETTINGS)
+    def test_preview_command_can_send_a_test_email(self):
+        with TemporaryDirectory() as temp_dir:
+            call_command(
+                "preview_profile_approval_email",
+                "--name",
+                "Jinesh Vijay",
+                "--output",
+                str(Path(temp_dir) / "approval-preview.html"),
+                "--send-to",
+                "test@example.com",
+                stdout=StringIO(),
+            )
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["test@example.com"])
+        self.assertEqual(len(mail.outbox[0].alternatives), 1)
+        self.assertIn("Your Updated Profile Has Been Approved", mail.outbox[0].alternatives[0][0])
+        self.assertEqual(
+            mail.outbox[0].attachments[0].get("Content-ID"),
+            "<keralakkara-matrimony-logo>",
+        )
 
 
 # ─────────────────────────────────────────────────────────────

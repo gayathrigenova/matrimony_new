@@ -206,6 +206,21 @@ export default function Home() {
                 </div>
               </div>
 
+              <div className="terms-row">
+                <input type="checkbox" id="homeAcceptTerms" required />
+                <span>
+                  <label htmlFor="homeAcceptTerms">I agree to the </label>
+                  <button type="button" className="hero-legal-link" onClick={() => setLegalModal('terms')}>
+                    Terms &amp; Conditions
+                  </button>
+                  {" "}and{" "}
+                  <button type="button" className="hero-legal-link" onClick={() => setLegalModal('privacy')}>
+                    Privacy Policy
+                  </button>
+                  .
+                </span>
+              </div>
+
               <button type="submit" className="hero-register-btn" disabled={checkingPhone}>
                 {checkingPhone ? "Checking..." : "Register Free"}
               </button>

@@ -673,6 +673,10 @@ class ProfileReviewWorkflowTests(TestCase):
             mail.outbox[0].subject,
             "Your Updated Matrimony Profile Has Been Approved",
         )
+        html_body = mail.outbox[0].alternatives[0][0]
+        self.assertIn("Hello Approved Client,", html_body)
+        self.assertIn("published on your profile.", html_body)
+        self.assertIn("View Your Profile", html_body)
         self.registration.refresh_from_db()
         change.refresh_from_db()
         self.assertEqual(self.registration.full_name, "Approved Client")

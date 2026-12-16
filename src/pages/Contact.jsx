@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import './Contact.css';
 import { API_URL, readApiResponse } from '../api.js';
-import { Headphones, Mail, MapPin, MessageCircle, Phone, UserRoundPlus } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Headphones, Mail, MapPin, Phone } from 'lucide-react';
+import RegistrationAssistance from "../components/RegistrationAssistance";
+import { Link } from "react-router-dom";
 
 export default function Contact() {
   const [formData, setFormData] = useState({ name: '', email: '', phone: '', subject: '', message: '' });
@@ -72,32 +73,15 @@ export default function Contact() {
             </p>
           </div>
 
-          <div className="registration-assistance-card">
-            <span className="registration-assistance-icon" aria-hidden="true">
-              <UserRoundPlus size={30} strokeWidth={1.8} />
-            </span>
-            <div>
-              <h2>Need Help with Registration?</h2>
-              <p>
-                If you are facing any difficulty in registering, please send your horoscope and details to our WhatsApp.
-                Our team will complete the registration for you and share your User ID and Password.
-              </p>
-              <a
-                href="https://wa.me/917559080005"
-                target="_blank"
-                rel="noreferrer"
-              >
-                <MessageCircle size={20} aria-hidden="true" />
-                +91 75590 80005
-              </a>
-            </div>
-          </div>
+          <RegistrationAssistance variant="compact" />
 
           <Link className="contact-register-button" to="/registration">
             Register Now
           </Link>
         </div>
       </div>
+
+      <RegistrationAssistance />
 
       {/* Contact Form */}
       <div className="contact-main-section">

@@ -15,10 +15,9 @@ export default function AlertToast() {
       }));
     };
     const receiveAlert = (event) => setNotice({ message: event.detail });
-    const receiveLogoutSuccess = (event) => {
+    const receiveLogoutSuccess = () => {
       setNotice({
         message: "Logged out successfully!",
-        onClose: event.detail?.onClose,
         isLogoutSuccess: true,
       });
     };
@@ -44,7 +43,6 @@ export default function AlertToast() {
       const removeTimer = window.setTimeout(() => {
         setNotice(null);
         setIsFadingOut(false);
-        notice.onClose?.();
       }, 3000);
       return () => {
         window.clearTimeout(fadeTimer);
@@ -63,7 +61,6 @@ export default function AlertToast() {
   const isError = /failed|unable|error|invalid|please/i.test(title);
   const closeNotice = () => {
     setNotice(null);
-    notice.onClose?.();
   };
 
   return (

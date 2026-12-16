@@ -18,8 +18,15 @@
 
 .common-page-banner .search-banner-content,
 .common-page-banner .mem-banner-content,
-.common-page-banner .registration-banner-overlay {
+.common-page-banner .registration-banner-overlay,
+.common-page-banner .rd1-banner-content,
+.common-page-banner .reg3-banner-content {
   color: #155d39;
+}
+
+.common-page-banner .rd1-banner-content p,
+.common-page-banner .reg3-banner-content p {
+  color: #042d05;
 }
 
 .common-page-banner .search-back-btn {

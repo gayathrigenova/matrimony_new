@@ -365,38 +365,6 @@
   transform: translateY(0);
 }
 
-.registration-assistance {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
-  margin-top: 1.25rem;
-  padding: 1rem;
-  border: 1px solid #f1b7d2;
-  border-radius: 10px;
-  background: #fff7fb;
-  color: #4b2637;
-  text-align: center;
-  font-size: 0.92rem;
-}
-
-.registration-assistance strong {
-  color: #8a104f;
-  font-size: 1.05rem;
-}
-
-.registration-assistance a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 38px;
-  padding: 0.55rem 1rem;
-  border-radius: 7px;
-  background: #00ab5b;
-  color: #fff;
-  font-weight: 700;
-  text-decoration: none;
-}
-
 .registration-verification {
   margin: 2rem 0 1.25rem;
   padding: 1.25rem;

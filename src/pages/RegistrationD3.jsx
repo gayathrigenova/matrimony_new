@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Check } from "lucide-react";
 import "./RegistrationD3.css";
+import "../components/CommonPageBanner.css";
 import { TERMS_TEXT, PRIVACY_TEXT } from "../data/legalTexts";
 import { INDIAN_STATES } from "../data/indianStatesCities";
 import indianLocationData from "../../registrations/data/indian_locations.json";
@@ -710,7 +711,7 @@ export default function RegistrationStep3() {
       {/* =====================================
           BANNER
       ====================================== */}
-      <div className="reg3-banner">
+      <section className="reg3-banner common-page-banner registration-banner">
         <div className="reg3-banner-content">
           <h1>Family & Contact Details</h1>
 
@@ -719,7 +720,7 @@ export default function RegistrationStep3() {
             to complete registration.
           </p>
         </div>
-      </div>
+      </section>
 
       {/* =====================================
           STEP PROGRESS

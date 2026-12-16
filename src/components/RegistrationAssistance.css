@@ -1,0 +1,81 @@
+.registration-assistance {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: min(calc(100% - 2rem), 1000px);
+  margin: 1.75rem auto;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid #f1d4e4;
+  border-radius: 14px;
+  background: #fff7fb;
+  color: #4b2637;
+  box-shadow: 0 8px 24px rgba(72, 24, 50, 0.08);
+  box-sizing: border-box;
+}
+
+.registration-assistance--compact {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 1.1rem 1.25rem;
+  box-shadow: 0 12px 30px rgba(72, 24, 50, 0.12);
+}
+
+.registration-assistance-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #fce8f1;
+  color: #8a104f;
+}
+
+.registration-assistance-content {
+  min-width: 0;
+}
+
+.registration-assistance-content strong {
+  display: block;
+  margin-bottom: 0.35rem;
+  color: #8a104f;
+  font-size: 1.05rem;
+}
+
+.registration-assistance-content p {
+  margin: 0 0 0.75rem;
+  line-height: 1.55;
+}
+
+.registration-assistance-content a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 42px;
+  padding: 0.55rem 1rem;
+  border-radius: 8px;
+  background: #00ab5b;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.registration-assistance-content a:hover {
+  background: #008244;
+}
+
+@media (max-width: 600px) {
+  .registration-assistance {
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 1rem;
+  }
+
+  .registration-assistance-icon {
+    flex-basis: 40px;
+    width: 40px;
+    height: 40px;
+  }
+}

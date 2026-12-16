@@ -3,59 +3,113 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Profile Approved</title>
+    <title>Profile Verification Completed</title>
+    <style type="text/css">
+      @media only screen and (max-width:480px) {
+        .approval-header-column {
+          display:block !important;
+          width:100% !important;
+          box-sizing:border-box !important;
+          text-align:center !important;
+        }
+        .approval-header-logo {
+          width:128px !important;
+          max-width:100% !important;
+          margin:0 auto !important;
+        }
+        .approval-header-tagline {
+          padding:9px 4px 0 !important;
+          text-align:center !important;
+        }
+        .approval-header-decoration {
+          display:none !important;
+        }
+        .approval-main-content {
+          padding:22px 16px 20px !important;
+        }
+        .approval-footer {
+          padding-right:10px !important;
+          padding-left:10px !important;
+        }
+        .approval-support-line {
+          display:block !important;
+          padding:0 !important;
+        }
+      }
+    </style>
   </head>
-  <body style="margin:0;padding:24px 12px;background:#f3f7f4;font-family:Arial,Helvetica,sans-serif;color:#26352d;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;margin:0 auto;background:#fff;border:1px solid #dce8df;border-radius:12px;overflow:hidden;">
+  <body style="margin:0;padding:16px 8px;background-color:#f1f6f2;font-family:Arial,Helvetica,sans-serif;color:#26352d;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:620px;margin:0 auto;border:1px solid #dce8df;border-radius:14px;border-spacing:0;background-color:#ffffff;overflow:hidden;">
       <tr>
-        <td style="padding:18px 24px;background:#075b3a;color:#fff;">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+        <td style="padding:16px 20px;background-color:#075b3a;border-bottom:4px solid #d8b456;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-spacing:0;">
             <tr>
-              <td style="font-size:27px;color:#f2c96d;line-height:1;">&#9825;</td>
-              <td style="padding-left:10px;">
-                <div style="font-size:20px;font-weight:bold;line-height:1.2;">Keralakkara Matrimony</div>
-                <div style="margin-top:4px;font-size:11px;letter-spacing:1px;color:#dcebe3;">Find Your Perfect Life Partner</div>
+              <td class="approval-header-column" width="170" valign="middle" style="width:170px;padding:5px 8px;border-radius:7px;background-color:#ffffff;">
+                <img class="approval-header-logo" src="cid:{{ logo_cid }}" width="154" alt="Keralakkara Matrimony" style="display:block;width:154px;max-width:100%;height:auto;border:0;">
+              </td>
+              <td class="approval-header-column approval-header-tagline" valign="middle" style="padding:0 12px;color:#ffffff;">
+                <p style="margin:0;font-size:16px;font-weight:bold;line-height:1.35;color:#ffffff;">Find Your Perfect Life Partner</p>
+                <p style="margin:6px 0 0;font-size:11px;letter-spacing:1px;color:#e8d18c;">TRUSTED. VERIFIED. GENUINE.</p>
+              </td>
+              <td class="approval-header-decoration" width="28" align="right" valign="top" style="width:28px;color:#e8c86d;font-size:27px;line-height:1;">&#9825;</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+      <tr>
+        <td class="approval-main-content" style="padding:28px 30px 24px;text-align:center;">
+          <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto 12px;border-spacing:0;">
+            <tr>
+              <td valign="middle" style="padding-right:7px;color:#d0aa4f;font-size:20px;">&#10022;</td>
+              <td width="62" height="62" align="center" valign="middle" style="width:62px;height:62px;border-radius:50%;background-color:#159653;color:#ffffff;font-size:38px;font-weight:bold;line-height:62px;">&#10003;</td>
+              <td valign="middle" style="padding-left:7px;color:#d0aa4f;font-size:20px;">&#10022;</td>
+            </tr>
+          </table>
+          <h1 style="margin:0;color:#155d39;font-size:25px;line-height:1.25;">Profile Verification Completed</h1>
+          <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:12px auto 22px;border-spacing:0;">
+            <tr>
+              <td style="padding:9px 15px;border-radius:20px;background-color:#eaf6ed;color:#155d39;font-size:14px;font-weight:bold;line-height:1.4;">
+                <span style="color:#159653;">&#10003;</span>&nbsp; {{ approval_heading }}
               </td>
             </tr>
           </table>
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:30px 34px 26px;text-align:center;">
-          <div style="width:72px;height:72px;margin:0 auto 14px;border-radius:50%;background:#198754;color:#fff;font-size:42px;font-weight:bold;line-height:72px;">&#10003;</div>
-          <h1 style="margin:0;color:#1f3b2c;font-size:27px;line-height:1.25;">Profile Verification Completed</h1>
-          <p style="margin:9px 0 22px;color:#198754;font-size:16px;font-weight:bold;">&#10003;&nbsp; {{ approval_heading }}</p>
-          <p style="margin:0;text-align:left;font-size:15px;line-height:1.65;">Hello {{ full_name }},</p>
-          <p style="margin:8px 0 20px;text-align:left;font-size:15px;line-height:1.65;">{{ detail }}</p>
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 22px;background:#f4f8f5;border:1px solid #dce9df;border-radius:9px;">
+          <p style="margin:0 0 10px;text-align:left;font-size:15px;line-height:1.6;">Hello {{ full_name }},</p>
+          <p style="margin:0 0 20px;text-align:left;font-size:14px;line-height:1.65;color:#3e4942;">{{ detail }}</p>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0 0 22px;border:1px solid #dce9df;border-radius:9px;border-spacing:0;background-color:#f7faf8;">
             <tr>
-              <td style="padding:14px 16px;text-align:left;font-size:14px;font-weight:bold;">Profile Status</td>
-              <td style="padding:14px 16px;text-align:right;">
-                <span style="display:inline-block;padding:7px 12px;border-radius:18px;background:#e0f3e7;color:#087442;font-size:13px;font-weight:bold;">&#10003;&nbsp; Published</span>
+              <td width="50%" style="width:50%;padding:13px 15px;text-align:left;font-size:14px;font-weight:bold;color:#264333;">Profile Status</td>
+              <td width="50%" align="right" style="width:50%;padding:13px 15px;text-align:right;">
+                <span style="display:inline-block;padding:7px 12px;border-radius:18px;background-color:#e0f3e7;color:#087442;font-size:13px;font-weight:bold;white-space:nowrap;">&#10003;&nbsp; Published</span>
               </td>
             </tr>
           </table>
-          <a href="{{ dashboard_url }}/login" style="display:inline-block;padding:13px 28px;border-radius:7px;background:#075b3a;color:#fff;text-decoration:none;font-weight:bold;">View Your Profile&nbsp; &#8594;</a>
-          <p style="margin:22px 0 0;font-size:14px;color:#526058;">Thank you for being a valued member of Keralakkara Matrimony.</p>
+          <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto;border-spacing:0;">
+            <tr>
+              <td align="center" bgcolor="#075b3a" style="border-radius:8px;background-color:#075b3a;">
+                <a href="{{ profile_url }}" style="display:inline-block;padding:13px 26px;border:1px solid #075b3a;border-radius:8px;color:#ffffff;font-size:14px;font-weight:bold;line-height:1.3;text-decoration:none;">View Your Profile &rarr;</a>
+              </td>
+            </tr>
+          </table>
+          <p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#526058;">Thank you for being a valued member of Keralakkara Matrimony.</p>
         </td>
       </tr>
       <tr>
-        <td style="padding:18px 24px;background:#f7faf8;border-top:1px solid #e5ece7;">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+        <td style="padding:16px 12px;background-color:#f0f8f2;border-top:1px solid #e1ece4;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-spacing:0;">
             <tr>
-              <td style="text-align:center;font-size:12px;color:#526058;">&#10003;&nbsp; Verified Profiles</td>
-              <td style="text-align:center;font-size:12px;color:#526058;">&#9786;&nbsp; Genuine Members</td>
-              <td style="text-align:center;font-size:12px;color:#526058;">&#128274;&nbsp; Safe &amp; Secure</td>
+              <td width="33%" align="center" style="width:33%;padding:5px 3px;color:#315342;font-size:11px;font-weight:bold;line-height:1.4;">&#10003;&nbsp; Verified Profiles</td>
+              <td width="34%" align="center" style="width:34%;padding:5px 3px;border-right:1px solid #cfdfd3;border-left:1px solid #cfdfd3;color:#315342;font-size:11px;font-weight:bold;line-height:1.4;">&#9825;&nbsp; Genuine Members</td>
+              <td width="33%" align="center" style="width:33%;padding:5px 3px;color:#315342;font-size:11px;font-weight:bold;line-height:1.4;">&#128274;&nbsp; Safe &amp; Secure</td>
             </tr>
           </table>
         </td>
       </tr>
       <tr>
-        <td style="padding:16px 24px;text-align:center;background:#fff;color:#526058;font-size:12px;line-height:1.7;">
-          <strong>Need Assistance?</strong>
-          <span style="padding:0 8px;">&#9742; +91 75590 80005</span>
-          <a href="mailto:support@keralakkaramatrimony.com" style="color:#075b3a;text-decoration:none;">&#9993; support@keralakkaramatrimony.com</a>
-          <div style="margin-top:8px;color:#7a8580;">&copy; 2026 Keralakkara Matrimony. All Rights Reserved.</div>
+        <td class="approval-footer" style="padding:15px 20px;text-align:center;background-color:#ffffff;color:#526058;font-size:12px;line-height:1.8;">
+          <strong style="color:#264333;">Need Assistance?</strong>
+          <span class="approval-support-line" style="padding:0 6px;">Phone: <a href="tel:+917559080005" style="color:#075b3a;text-decoration:none;">+91 75590 80005</a></span>
+          <span class="approval-support-line" style="padding:0 6px;">Email: <a href="mailto:support@keralakkaramatrimony.com" style="color:#075b3a;text-decoration:none;overflow-wrap:anywhere;">support@keralakkaramatrimony.com</a></span>
+          <p style="margin:7px 0 0;color:#7a8580;font-size:11px;">&copy; 2026 Keralakkara Matrimony. All Rights Reserved.</p>
         </td>
       </tr>
     </table>

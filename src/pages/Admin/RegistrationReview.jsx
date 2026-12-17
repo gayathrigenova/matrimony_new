@@ -1083,8 +1083,22 @@ function ChangeComparison({
             disabled={actionLoading}
           />
         ) : null}
+        {decision ? (
+          <span
+            style={{
+              ...styles.changeDecisionStatus,
+              ...(decision === "APPROVED"
+                ? styles.changeApprovedStatus
+                : styles.changeRejectedStatus),
+            }}
+          >
+            {decision === "APPROVED" ? "✓ Approved" : "× Rejected"}
+          </span>
+        ) : null}
         <button
           type="button"
+          aria-label={`Approve ${label}`}
+          title={`Approve ${label}`}
           style={{
             ...styles.changeApproveButton,
             ...(decision === "APPROVED" ? styles.changeDecisionSelected : {}),
@@ -1096,6 +1110,8 @@ function ChangeComparison({
         </button>
         <button
           type="button"
+          aria-label={`Reject ${label}`}
+          title={`Reject ${label}`}
           style={{
             ...styles.changeRejectButton,
             ...(decision === "REJECTED" ? styles.changeDecisionSelected : {}),
@@ -1511,6 +1527,26 @@ const styles = {
     background: "#f3f4f6",
     cursor: "default",
     opacity: 0.75,
+  },
+  changeDecisionStatus: {
+    display: "inline-flex",
+    alignItems: "center",
+    minHeight: 32,
+    padding: "0 10px",
+    borderRadius: 6,
+    boxSizing: "border-box",
+    fontSize: 12,
+    fontWeight: 700,
+  },
+  changeApprovedStatus: {
+    border: "1px solid #198754",
+    background: "#edf8f1",
+    color: "#087442",
+  },
+  changeRejectedStatus: {
+    border: "1px solid #dc3545",
+    background: "#fff1f2",
+    color: "#c82333",
   },
   changeEditButton: {
     display: "inline-flex",

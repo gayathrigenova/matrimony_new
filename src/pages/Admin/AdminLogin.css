@@ -18,7 +18,7 @@
   padding: 40px 35px;
   border-radius: 18px;
   box-shadow: 0 10px 35px rgba(0, 0, 0, 0.12);
-  border: 1px solid #e8e8e8;
+  border: 2px solid #323131;
 }
 
 /* Heading */
@@ -58,9 +58,9 @@
   box-sizing: border-box;
   min-height: 48px;
   padding: 13px 14px;
-  border: 2px solid #748276;
+  border: 2px solid #282727 !important;
   border-radius: 8px;
-  outline: none;
+  outline: 2px solid transparent;
   background-color: #fcfefd;
   color: #26352d;
   font-size: 15px;
@@ -68,12 +68,13 @@
 }
 
 .admin-login-card input:hover {
-  border-color: #536b5c;
+  border-color: #000000 !important;
 }
 
 .admin-login-card input:focus {
-  border-color: #00ab5b;
-  box-shadow: 0 0 0 3px rgba(0, 171, 91, 0.18);
+  border: 2px solid #000000 !important;
+  outline: 2px solid transparent;
+  box-shadow: none;
 }
 
 .admin-login-card input::placeholder {

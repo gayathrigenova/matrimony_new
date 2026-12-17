@@ -91,6 +91,7 @@ const handleSubmit = async (e) => {
 
             <input
               type="email"
+              style={{ border: "2px solid #000000" }}
               placeholder="Enter admin email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -103,6 +104,7 @@ const handleSubmit = async (e) => {
 
             <input
               type="password"
+              style={{ border: "2px solid #000000" }}
               placeholder="Enter password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

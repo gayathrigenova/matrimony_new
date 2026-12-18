@@ -86,7 +86,6 @@ function AppLayout() {
     "/search-matches",
     "/interests",
     "/shortlist",
-    "/messages",
     "/settings"
   ];
 
@@ -154,7 +153,8 @@ function AppLayout() {
           <Route path="/search-matches/:id" element={<ClientOnlyRoute><ClientProfileDetails /></ClientOnlyRoute>} />
           <Route path="/interests" element={<ClientOnlyRoute><Interests /></ClientOnlyRoute>} />
           <Route path="/shortlist" element={<ClientOnlyRoute><Shortlist /></ClientOnlyRoute>} />
-          <Route path="/messages" element={<ClientOnlyRoute><Messages /></ClientOnlyRoute>} />
+          <Route path="/messages" element={<Navigate to="/" replace />} />
+          <Route path="/messages/*" element={<Navigate to="/" replace />} />
           <Route path="/photos" element={<Navigate to="/profile/edit#photos" replace />} />
           <Route path="/settings" element={<ClientOnlyRoute><Settings /></ClientOnlyRoute>} />
 

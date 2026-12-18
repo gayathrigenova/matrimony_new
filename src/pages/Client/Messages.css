@@ -256,6 +256,78 @@
   background: var(--primary-dark);
 }
 
+.membership-restriction-notice {
+  padding: 18px 20px;
+  border-top: 1px solid #f1d6a7;
+  background: #fffaf0;
+  text-align: center;
+}
+
+.membership-restriction-notice p {
+  margin: 0 0 12px;
+  color: #7a4d00;
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+
+.btn-upgrade-membership {
+  display: inline-block;
+  padding: 10px 18px;
+  border-radius: 20px;
+  background: var(--primary);
+  color: white;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.btn-upgrade-membership:hover {
+  background: var(--primary-dark);
+  color: white;
+}
+
+.messages-send-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: #b42318;
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .messages-container {
+    height: calc(100vh - 90px);
+  }
+
+  .messages-layout {
+    flex-direction: column;
+  }
+
+  .conversations-sidebar {
+    width: 100%;
+    max-height: 210px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .chat-header {
+    padding: 12px 16px;
+  }
+
+  .messages-stream {
+    padding: 16px;
+  }
+
+  .message-bubble-wrapper {
+    max-width: 84%;
+  }
+
+  .chat-input-form {
+    flex-wrap: wrap;
+    padding: 12px;
+  }
+}
+
 .no-chat-selected {
   flex: 1;
   display: flex;

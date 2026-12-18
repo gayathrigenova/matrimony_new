@@ -163,6 +163,16 @@ def user_has_feature(user, feature_name):
     return bool(active and getattr(active, feature_name, False))
 
 
+def user_can_send_messages(user):
+    """Return True only for a paid, active Gold or Diamond membership."""
+    active = get_active_membership(user)
+    return bool(
+        active
+        and active.plan in (Membership.Plan.GOLD, Membership.Plan.DIAMOND)
+        and active.status == Membership.Status.ACTIVE
+    )
+
+
 def get_remaining_contacts(user):
     if not user or not getattr(user, "is_authenticated", False):
         return 0

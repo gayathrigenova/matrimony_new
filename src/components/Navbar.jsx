@@ -131,7 +131,6 @@ export default function Navbar() {
     { name: 'Search', path: '/search' },
     ...(isClientLoggedIn ? [{ name: 'My Profile', path: '/profile' }] : []),
     { name: 'Membership', path: '/membership' },
-    ...(isClientLoggedIn ? [{ name: 'Messages', path: '/messages' }] : []),
     { name: 'Contact Us', path: '/contact' },
   ];
 

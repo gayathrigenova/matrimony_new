@@ -18,13 +18,121 @@ from PIL import Image
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from registrations.models import Registration
+from registrations.models import Conversation, Message, Registration
 
 from .models import ContactCreditBalance, ContactUnlock, Membership, RazorpayOrder
 from .services import add_months, mark_order_paid
 
 
 User = get_user_model()
+
+
+class MessagingMembershipPermissionTests(APITestCase):
+    def setUp(self):
+        self.sender = User.objects.create_user(
+            email="sender@example.com",
+            password="test-password",
+        )
+        self.recipient = User.objects.create_user(
+            email="recipient@example.com",
+            password="test-password",
+        )
+        self.conversation = Conversation.objects.create(
+            participant1=self.sender,
+            participant2=self.recipient,
+        )
+        self.client.force_authenticate(self.sender)
+
+    def create_membership(self, plan, status=Membership.Status.ACTIVE, expires_at=None):
+        now = timezone.now()
+        payment_id = f"pay_{plan}_{self.sender.pk}"
+        order = RazorpayOrder.objects.create(
+            user=self.sender,
+            provider_order_id=f"order_{plan}_{self.sender.pk}",
+            payment_id=payment_id,
+            plan=plan,
+            amount=149900 if plan == Membership.Plan.GOLD else 299900,
+            currency="INR",
+            status=RazorpayOrder.Status.PAID,
+            paid_at=now,
+        )
+        return Membership.objects.create(
+            user=self.sender,
+            order=order,
+            plan=plan,
+            payment_id=payment_id,
+            status=status,
+            activated_at=now - timedelta(days=1),
+            expires_at=expires_at or now + timedelta(days=30),
+            contact_limit=20,
+        )
+
+    def test_free_member_cannot_send_or_create_message(self):
+        response = self.client.post(
+            reverse("conversation-send", kwargs={"pk": self.conversation.pk}),
+            {"content": "Hello"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Message.objects.filter(conversation=self.conversation).exists())
+
+    def test_expired_member_cannot_send_message(self):
+        membership = self.create_membership(
+            Membership.Plan.GOLD,
+            status=Membership.Status.ACTIVE,
+            expires_at=timezone.now() - timedelta(seconds=1),
+        )
+        membership.status = Membership.Status.ACTIVE
+        membership.save(update_fields=["status"])
+
+        response = self.client.post(
+            reverse("conversation-send", kwargs={"pk": self.conversation.pk}),
+            {"content": "Hello"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        membership.refresh_from_db()
+        self.assertEqual(membership.status, Membership.Status.EXPIRED)
+        self.assertFalse(Message.objects.filter(conversation=self.conversation).exists())
+
+    def test_active_gold_member_can_send_message(self):
+        self.create_membership(Membership.Plan.GOLD)
+
+        response = self.client.post(
+            reverse("conversation-send", kwargs={"pk": self.conversation.pk}),
+            {"content": "Hello"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(Message.objects.filter(
+            conversation=self.conversation,
+            sender=self.sender,
+            content="Hello",
+        ).exists())
+
+    def test_free_member_cannot_send_first_message_when_starting_conversation(self):
+        other = User.objects.create_user(
+            email="other@example.com",
+            password="test-password",
+        )
+        Registration.objects.create(
+            user=other,
+            full_name="Other Member",
+            gender="Female",
+            date_of_birth=date(2000, 1, 1),
+        )
+
+        response = self.client.post(
+            reverse("conversation-start"),
+            {"profile_id": Registration.objects.get(user=other).pk, "content": "Hi"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Message.objects.filter(sender=self.sender).exists())
 
 
 class MembershipContactCreditTests(APITestCase):

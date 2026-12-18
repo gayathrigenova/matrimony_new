@@ -1,4 +1,5 @@
-import { API_URL, fetchWithTokenRefresh } from "../../api.js";
+import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../../api.js";
+import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
@@ -151,12 +152,12 @@ export default function Interests() {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `******`,
+            Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({ profile_id: profileId }),
         },
       );
-      const data = await response.json().catch(() => ({}));
+      const data = await readApiResponse(response);
 
       if (!response.ok) {
         throw new Error(data.detail || "Could not open this conversation.");
@@ -444,19 +445,6 @@ export default function Interests() {
 
                 <div className="interest-card-right">
 
-                  {activeTab === "received" && item.profile_id && (
-                    <button
-                      type="button"
-                      className="btn-message"
-                      onClick={() => handleMessage(item.profile_id)}
-                      disabled={startingConversationId !== null}
-                    >
-                      {startingConversationId === item.profile_id
-                        ? "Opening..."
-                        : "Message"}
-                    </button>
-                  )}
-
                   {/* =================================================
                       RECEIVED + PENDING
                   ================================================= */}
@@ -525,6 +513,9 @@ export default function Interests() {
                   {conversationError?.profileId === item.profile_id && (
                     <p className="interest-message-error" role="alert">
                       {conversationError.text}
+                      {conversationError.text?.includes("Gold or Diamond") && (
+                        <>{" "}<Link to="/membership">Upgrade Membership</Link></>
+                      )}
                     </p>
                   )}
 

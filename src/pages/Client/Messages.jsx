@@ -18,6 +18,13 @@ export default function Messages() {
   const [inputContent, setInputContent] = useState("");
   const [sendError, setSendError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [membershipStatus, setMembershipStatus] = useState(null);
+  const membershipNotice = "You have received a message! Upgrade to Gold or Diamond membership to reply and continue your conversation.";
+  const canSendMessages = Boolean(
+    membershipStatus?.has_active_membership
+    && ["gold", "diamond"].includes(membershipStatus?.plan)
+    && membershipStatus?.status === "ACTIVE"
+  );
 
   const messagesEndRef = useRef(null);
   const token = localStorage.getItem("access_token");
@@ -55,6 +62,30 @@ export default function Messages() {
     }
     fetchConversations();
   }, [token, navigate]);
+
+  useEffect(() => {
+    let active = true;
+    const fetchMembershipStatus = () => {
+      fetchWithTokenRefresh(`${API_URL}/memberships/status/`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (active && data) setMembershipStatus(data);
+        })
+        .catch(() => {});
+    };
+    fetchMembershipStatus();
+    const handleMembershipChange = (event) => {
+      if (event.detail) setMembershipStatus(event.detail);
+      else fetchMembershipStatus();
+    };
+    window.addEventListener("membership-change", handleMembershipChange);
+    return () => {
+      active = false;
+      window.removeEventListener("membership-change", handleMembershipChange);
+    };
+  }, [token]);
 
   // Load active conversation messages
   useEffect(() => {
@@ -106,7 +137,14 @@ export default function Messages() {
           fetchConversations();
         }
       })
-      .catch((err) => setSendError(err.message || "Failed to send message."));
+      .catch((err) => {
+        if (err.message?.includes("Upgrade")) {
+          setMembershipStatus((current) => current
+            ? { ...current, has_active_membership: false, plan: "free", status: "FREE" }
+            : current);
+        }
+        setSendError(membershipNotice);
+      });
   };
 
   return (
@@ -216,26 +254,29 @@ export default function Messages() {
                 <div ref={messagesEndRef} />
               </div>
 
-              {sendError ? (
-                <p className="messages-send-error" role="alert" style={{ color: "#b42318", padding: "8px 16px", margin: 0 }}>
-                  {sendError}{" "}
-                  <Link to="/membership" style={{ color: "#00ab5b", fontWeight: 600 }}>
-                    Upgrade membership
+              {!canSendMessages && membershipStatus ? (
+                <div className="membership-restriction-notice" role="alert">
+                  <p>{sendError || membershipNotice}</p>
+                  <Link to="/membership" className="btn-upgrade-membership">
+                    Upgrade Membership
                   </Link>
-                </p>
+                </div>
+              ) : canSendMessages ? (
+                <form className="chat-input-form" onSubmit={handleSendMessage}>
+                  {sendError ? (
+                    <p className="messages-send-error" role="alert">{sendError}</p>
+                  ) : null}
+                  <input
+                    type="text"
+                    placeholder="Type a message..."
+                    value={inputContent}
+                    onChange={(e) => setInputContent(e.target.value)}
+                  />
+                  <button type="submit" className="btn-send-message">
+                    Send
+                  </button>
+                </form>
               ) : null}
-
-              <form className="chat-input-form" onSubmit={handleSendMessage}>
-                <input
-                  type="text"
-                  placeholder="Type a message..."
-                  value={inputContent}
-                  onChange={(e) => setInputContent(e.target.value)}
-                />
-                <button type="submit" className="btn-send-message">
-                  Send
-                </button>
-              </form>
             </div>
           ) : (
             <div className="no-chat-selected">

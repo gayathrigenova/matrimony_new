@@ -3318,15 +3318,12 @@ class SendMessageView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, pk):
-        from memberships.services import user_has_feature
+        from memberships.services import user_can_send_messages
 
-        if (
-            getattr(request.user, "role", None) == "CLIENT"
-            and not user_has_feature(request.user, "unlimited_messaging")
-        ):
+        if not user_can_send_messages(request.user):
             return Response(
                 {
-                    "detail": "An active Gold or Diamond membership is required for unlimited messaging.",
+                    "detail": "You have received a message! Upgrade to Gold or Diamond membership to reply and continue your conversation.",
                     "membership_url": "/membership",
                 },
                 status=status.HTTP_403_FORBIDDEN,
@@ -3411,19 +3408,7 @@ class StartConversationView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        from memberships.services import user_has_feature
-
-        if (
-            getattr(request.user, "role", None) == "CLIENT"
-            and not user_has_feature(request.user, "unlimited_messaging")
-        ):
-            return Response(
-                {
-                    "detail": "An active Gold or Diamond membership is required for unlimited messaging.",
-                    "membership_url": "/membership",
-                },
-                status=status.HTTP_403_FORBIDDEN,
-            )
+        from memberships.services import user_can_send_messages
 
         target_profile_id = request.data.get(
             "profile_id"
@@ -3433,6 +3418,15 @@ class StartConversationView(APIView):
             "content",
             ""
         ).strip()
+
+        if content and not user_can_send_messages(request.user):
+            return Response(
+                {
+                    "detail": "You have received a message! Upgrade to Gold or Diamond membership to reply and continue your conversation.",
+                    "membership_url": "/membership",
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         if not target_profile_id:
 

@@ -52,3 +52,33 @@
 }
 
 .nf-outline:hover { background: #00ab5b !important; color: #fff !important; }
+
+@media (max-width: 600px) {
+  .nf-page {
+    min-height: 70vh;
+    padding: 1.5rem;
+  }
+
+  .nf-code {
+    font-size: clamp(5rem, 24vw, 7rem);
+  }
+
+  .nf-content h1 {
+    font-size: 1.5rem;
+  }
+}
+
+@media (max-width: 400px) {
+  .nf-page {
+    padding: 1rem;
+  }
+
+  .nf-actions {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .nf-actions button {
+    width: 100%;
+  }
+}

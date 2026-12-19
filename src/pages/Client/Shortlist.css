@@ -139,3 +139,60 @@
   color: var(--muted);
   font-size: 13px;
 }
+
+@media (max-width: 768px) {
+  .shortlist-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 16px;
+  }
+}
+
+@media (max-width: 560px) {
+  .shortlist-header h1 {
+    font-size: 20px;
+  }
+
+  .shortlist-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .shortlist-card-body {
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .shortlist-avatar {
+    width: 68px;
+    height: 82px;
+  }
+
+  .shortlist-card-footer {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .shortlist-card-footer button {
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 360px) {
+  .shortlist-card-body {
+    gap: 9px;
+    padding: 12px;
+  }
+
+  .shortlist-avatar {
+    width: 58px;
+    height: 72px;
+  }
+
+  .shortlist-name {
+    overflow-wrap: anywhere;
+  }
+
+  .shortlist-card-footer {
+    flex-direction: column;
+  }
+}

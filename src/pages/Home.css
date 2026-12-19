@@ -1471,6 +1471,7 @@
 
   .App.home-page .hero-text-side {
     position: static;
+    flex: 0 1 auto;
     width: 100%;
     max-width: 100%;
     transform: none;

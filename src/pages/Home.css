@@ -1368,6 +1368,11 @@
     flex: 0 0 auto;
   }
 
+  .App.home-page .wn-menu-toggle {
+    color: #fff;
+    background: transparent;
+  }
+
   .App.home-page .wn-logo-graphic,
   .App.home-page .wn-logo-img {
     width: 42px;
@@ -1440,5 +1445,58 @@
 
   .App.home-page .section-container {
     padding-inline: 10px;
+  }
+}
+
+@media (max-width: 600px) {
+  .App.home-page .home-hero:not(:has(.hero-content-wrapper.authenticated)) {
+    height: auto;
+    min-height: 0;
+  }
+
+  .App.home-page .home-hero:not(:has(.hero-content-wrapper.authenticated)) .home-hero-image {
+    height: clamp(150px, 50vw, 190px);
+    min-height: 0;
+  }
+
+  .App.home-page .hero-content-wrapper:not(.authenticated) {
+    position: relative;
+    inset: auto;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 1rem 0.85rem 1.25rem;
+  }
+
+  .App.home-page .hero-text-side {
+    position: static;
+    width: 100%;
+    max-width: 100%;
+    transform: none;
+    text-align: center;
+  }
+
+  .App.home-page .hero-text-side h1 {
+    max-width: none;
+    margin-bottom: 0.35rem;
+    font-size: clamp(1.55rem, 7vw, 1.85rem);
+  }
+
+  .App.home-page .hero-text-side p {
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+
+  .App.home-page .hero-heart-divider,
+  .App.home-page .heart-flourish {
+    height: 24px;
+    margin-bottom: 0;
+  }
+
+  .App.home-page .hero-content-wrapper:not(.authenticated) .hero-form-card {
+    flex: 0 0 auto;
+    margin: 0 auto !important;
+    transform: none;
   }
 }

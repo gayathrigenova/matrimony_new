@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Poppins:wght@300;400;500;600;700&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Poppins:wght@300;400;500;600;700&family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:wght@400;500;600;700&family=Parisienne&family=Inter:wght@300;400;500;600;700&display=swap');
 
 /* ================================
    MAIN NAVBAR — KM-055 Design
@@ -701,8 +702,6 @@
   .wn-brand-text h2 { font-size: 1.4rem; }
   .wn-sub-text { font-size: 0.65rem; }
 }
-
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Poppins:wght@300;400;500;600;700&family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:wght@400;500;600;700&family=Parisienne&family=Inter:wght@300;400;500;600;700&display=swap');
 
 /* Homepage navigation follows the compact reference banner header. */
 .App.home-page .wn-navbar {

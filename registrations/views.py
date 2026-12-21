@@ -1132,7 +1132,10 @@ class FeaturedRegistrationListView(generics.ListAPIView):
         )
         if self.request.user.is_authenticated:
             own_profile = Registration.objects.filter(user=self.request.user).order_by("-created_at").first()
-            queryset = queryset.exclude(user=self.request.user)
+            own_profile_ids = Registration.objects.filter(
+                user_id=self.request.user.pk
+            ).values("pk")
+            queryset = queryset.exclude(pk__in=own_profile_ids)
             if own_profile and own_profile.gender:
                 desired_gender = (
                     "Female" if str(own_profile.gender).casefold() == "male"

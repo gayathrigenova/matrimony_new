@@ -23,6 +23,7 @@ class FeaturedProfileListTests(TestCase):
             full_name="Featured Member",
             gender="Female",
             date_of_birth=date(1998, 1, 1),
+            birth_star="Rohini",
             occupation="Software Developer",
             caste="Thiyya",
             district="Kollam",
@@ -41,14 +42,51 @@ class FeaturedProfileListTests(TestCase):
         self.assertEqual(profile["full_name"], "Featured Member")
         self.assertEqual(profile["gender"], "Female")
         self.assertEqual(profile["occupation"], "Software Developer")
+        self.assertEqual(profile["birth_star"], "Rohini")
         self.assertEqual(profile["caste"], "Thiyya")
         self.assertEqual(profile["district"], "Kollam")
         self.assertEqual(profile["state"], "Kerala")
         self.assertNotIn("phone", profile)
         self.assertNotIn("email", profile)
-        self.assertNotIn("birth_star", profile)
         self.assertNotIn("profile_photo_url", profile)
         self.assertIsNone(profile["blurred_photo_url"])
+
+    def test_authenticated_owner_is_excluded_but_other_users_can_see_profile(self):
+        owner = self.profile.user
+        Registration.objects.create(
+            user=owner,
+            full_name="Owner's newer profile",
+            gender="Male",
+            date_of_birth=date(1996, 1, 1),
+            phone="9999999997",
+            status=Registration.Status.PUBLISHED,
+        )
+        self.client.force_authenticate(user=owner)
+
+        owner_response = self.client.get("/api/registrations/featured/")
+
+        self.assertEqual(owner_response.status_code, 200)
+        self.assertNotIn(self.profile.pk, [item["id"] for item in owner_response.data])
+
+        viewer = User.objects.create_user(
+            email="another-viewer@example.com",
+            password="test-password",
+            full_name="Another Viewer",
+        )
+        Registration.objects.create(
+            user=viewer,
+            full_name="Another Viewer",
+            gender="Male",
+            date_of_birth=date(1995, 1, 1),
+            phone="9999999998",
+            status=Registration.Status.PUBLISHED,
+        )
+        self.client.force_authenticate(user=viewer)
+
+        other_response = self.client.get("/api/registrations/featured/")
+
+        self.assertEqual(other_response.status_code, 200)
+        self.assertIn(self.profile.pk, [item["id"] for item in other_response.data])
 
     def test_featured_photo_uses_guest_blurred_endpoint_without_exposing_original(self):
         Registration.objects.filter(pk=self.profile.pk).update(

@@ -547,6 +547,7 @@ class PublicProfileSerializer(serializers.ModelSerializer):
 
 class FeaturedProfileSerializer(PublicProfileSerializer):
     blurred_photo_url = serializers.SerializerMethodField()
+    birth_star = serializers.CharField(read_only=True, allow_blank=True)
 
     class Meta(PublicProfileSerializer.Meta):
         fields = [
@@ -555,10 +556,13 @@ class FeaturedProfileSerializer(PublicProfileSerializer):
             "full_name",
             "gender",
             "age",
+            "birth_star",
             "occupation",
             "occupation_level",
             "caste",
             "district",
+            "place",
+            "city",
             "state",
             "blurred_photo_url",
             "membership_tier",

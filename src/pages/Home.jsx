@@ -9,6 +9,7 @@ import {
   UsersRound,
   MapPin,
   Heart,
+  Sparkles,
 } from "lucide-react";
 
 import { TERMS_TEXT, PRIVACY_TEXT } from "../data/legalTexts";
@@ -20,6 +21,7 @@ import './Home.css';
 import homeBannerImage from "../assets/Slider.png";
 import {
   API_URL,
+  fetchWithTokenRefresh,
   hasAuthenticatedSession,
   readApiResponse,
 } from "../api.js";
@@ -48,7 +50,7 @@ export default function Home() {
       requestController = new AbortController();
 
       try {
-        const response = await fetch(`${API_URL}/registrations/featured/`, {
+        const response = await fetchWithTokenRefresh(`${API_URL}/registrations/featured/`, {
           cache: "no-store",
           signal: requestController.signal,
         });
@@ -251,8 +253,9 @@ export default function Home() {
         <div className="profiles-grid">
           {visibleProfiles.map((profile) => {
             const occupation = profile.occupation || profile.occupation_level;
-            const location = [profile.district, profile.state].filter(Boolean).join(", ");
-            const hasDetails = profile.age != null || occupation || profile.caste;
+            const location = [profile.district, profile.place || profile.city].filter(Boolean).join(", ");
+            const hasBirthStarField = Object.prototype.hasOwnProperty.call(profile, "birth_star");
+            const birthStar = hasBirthStarField ? profile.birth_star : null;
 
             return (
               <Link
@@ -284,23 +287,22 @@ export default function Home() {
                     )}
                   </div>
                   <div className="home-profile-details">
+                    <span className="home-profile-detail" title={birthStar || (hasBirthStarField ? "Birth Star not specified" : "Birth Star unavailable")}>
+                      <Sparkles size={14} aria-hidden="true" />
+                      <span>{birthStar || (hasBirthStarField ? "Not specified" : "Birth Star unavailable")}</span>
+                    </span>
                     {occupation && (
-                      <span className="home-profile-detail">
+                      <span className="home-profile-detail" title={occupation}>
                         <Briefcase size={14} aria-hidden="true" />
                         <span>{occupation}</span>
                       </span>
                     )}
-                    {profile.caste && (
-                      <span className="home-profile-detail">
-                        <UsersRound size={14} aria-hidden="true" />
-                        <span>{profile.caste}</span>
+                    {location && (
+                      <span className="home-profile-detail" title={location}>
+                        <MapPin size={14} aria-hidden="true" />
+                        <span>{location}</span>
                       </span>
                     )}
-                    {!hasDetails && <span>Profile details unavailable</span>}
-                  </div>
-                  <div className="home-profile-location">
-                    <MapPin size={14} aria-hidden="true" />
-                    <span>{location || "Location not specified"}</span>
                   </div>
                   <div className="home-profile-actions">
                     <span className="home-view-profile-btn">

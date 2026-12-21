@@ -551,9 +551,9 @@
 .profiles-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-auto-rows: max-content;
+  grid-auto-rows: auto;
   gap: 1rem;
-  align-items: start;
+  align-items: stretch;
 }
 
 /* PROFILE CARD */
@@ -562,11 +562,12 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  align-self: start;
+  align-self: stretch;
   justify-self: stretch;
   width: 100%;
   height: auto !important;
-  min-height: 0 !important;
+  min-height: 0;
+  min-width: 0;
   max-height: none;
   background: #fff;
   border: 1px solid #e8e9e7;
@@ -599,6 +600,11 @@
   flex: 0 0 clamp(105px, calc((100vw - 64px) / 8), 150px);
   object-fit: cover;
   overflow: hidden;
+}
+
+.profile-card > .watermarked-profile-photo {
+  height: clamp(105px, calc((100vw - 64px) / 8), 150px);
+  flex: 0 0 clamp(105px, calc((100vw - 64px) / 8), 150px);
 }
 
 .featured-profile-photo-frame {
@@ -667,7 +673,36 @@
   border-left: 1px solid #d8d8d8;
   white-space: nowrap;
 }
-.profile-info .home-profile-details, .profile-info .home-profile-location,
+.profile-info .home-profile-details {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.18rem;
+  min-width: 0;
+  margin-top: 0.08rem;
+  overflow: hidden;
+}
+.profile-info .home-profile-detail {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: 100%;
+  min-width: 0;
+  color: #53645a;
+  font-size: 0.68rem;
+  line-height: 1.25;
+}
+.profile-info .home-profile-detail svg {
+  flex: 0 0 14px;
+  color: #b18a3d;
+}
+.profile-info .home-profile-detail span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-info .home-profile-location,
 .profile-info .home-profile-actions { display: none; }
 
 .section-container .featured-filter-tabs {
@@ -1185,7 +1220,8 @@
   }
 
   .profile-img,
-  .featured-profile-photo-frame {
+  .featured-profile-photo-frame,
+  .profile-card > .watermarked-profile-photo {
     height: 160px !important;
     min-height: 160px !important;
     max-height: 160px;
@@ -1266,7 +1302,8 @@
   }
 
   .profile-img,
-  .featured-profile-photo-frame {
+  .featured-profile-photo-frame,
+  .profile-card > .watermarked-profile-photo {
     height: 145px !important;
     min-height: 145px !important;
     max-height: 145px;

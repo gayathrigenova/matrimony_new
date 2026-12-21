@@ -10,10 +10,12 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from accounts.permissions import IsAdmin
 from registrations.models import (
+    AdminProfileEdit,
     ClientPhoto,
     ProfileLifecycleEvent,
     Registration,
 )
+from registrations.serializers import RegistrationSerializer
 
 from .models import FAQ, ProfileVerification
 from .serializers import (
@@ -352,13 +354,13 @@ class AdminRegistrationListView(APIView):
                     )
                 },
             )
-            if registration.status in (
+            if change:
+                desired_status = ProfileVerification.Status.UNDER_REVIEW
+            elif registration.status in (
                 Registration.Status.APPROVED,
                 Registration.Status.PUBLISHED,
             ):
                 desired_status = ProfileVerification.Status.APPROVED
-            elif change:
-                desired_status = ProfileVerification.Status.UNDER_REVIEW
             elif latest_change and latest_change.status in (
                 ProfileChange.Status.CORRECTION_REQUIRED,
                 ProfileChange.Status.REJECTED,
@@ -414,14 +416,14 @@ class AdminRegistrationDetailView(APIView):
             client=registration.user
         )
         change = pending_change(registration)
-        if registration.status in (
+        if change and verification.status != ProfileVerification.Status.UNDER_REVIEW:
+            verification.status = ProfileVerification.Status.UNDER_REVIEW
+            verification.save(update_fields=["status", "updated_at"])
+        elif registration.status in (
             Registration.Status.APPROVED,
             Registration.Status.PUBLISHED,
         ):
             verification.status = ProfileVerification.Status.APPROVED
-            verification.save(update_fields=["status", "updated_at"])
-        elif change and verification.status != ProfileVerification.Status.UNDER_REVIEW:
-            verification.status = ProfileVerification.Status.UNDER_REVIEW
             verification.save(update_fields=["status", "updated_at"])
 
         pending_photos = []
@@ -493,6 +495,21 @@ class AdminRegistrationDetailView(APIView):
                     "-performed_at", "-pk"
                 )
             ],
+            "admin_edit_history": [
+                {
+                    "id": edit.pk,
+                    "admin": (
+                        edit.admin.full_name or edit.admin.email
+                        if edit.admin else "System"
+                    ),
+                    "admin_id": edit.admin_id,
+                    "profile_name": edit.profile_name,
+                    "matrimony_id": edit.matrimony_id,
+                    "changed_fields": edit.changed_fields,
+                    "performed_at": edit.performed_at,
+                }
+                for edit in registration.admin_edit_history.select_related("admin").all()
+            ],
         })
 
     def delete(self, request, pk):
@@ -514,6 +531,88 @@ class AdminRegistrationDetailView(APIView):
                 if archived else "Profile is already archived."
             ),
             "status": registration.status,
+        })
+
+
+class AdminEditRegistrationView(APIView):
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def patch(self, request, pk):
+        try:
+            registration = Registration.objects.select_related("user").get(pk=pk)
+        except Registration.DoesNotExist:
+            return Response(
+                {"detail": "Registration not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        serializer = RegistrationSerializer(
+            registration,
+            data=request.data,
+            partial=True,
+            context={"request": request},
+        )
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        old_values = {}
+        for field_name in serializer.validated_data:
+            if hasattr(registration, field_name):
+                old_values[field_name] = getattr(registration, field_name)
+
+        email = serializer.validated_data.pop("email", None)
+        old_email = registration.user.email
+        try:
+            with transaction.atomic():
+                registration = serializer.save()
+                if email:
+                    registration.user.email = str(email).strip().lower()
+                    registration.user.save(update_fields=["email", "updated_at"])
+
+                changed_fields = []
+                for field_name in serializer.validated_data:
+                    if not hasattr(registration, field_name):
+                        continue
+                    new_value = getattr(registration, field_name)
+                    old_value = old_values.get(field_name)
+                    if getattr(old_value, "name", old_value) != getattr(new_value, "name", new_value):
+                        changed_fields.append(field_name)
+                if email and str(old_email).strip().lower() != str(email).strip().lower():
+                    changed_fields.append("email")
+
+                if changed_fields:
+                    AdminProfileEdit.objects.create(
+                        registration=registration,
+                        admin=request.user,
+                        profile_name=registration.full_name,
+                        matrimony_id=registration.matrimony_id or "",
+                        changed_fields=changed_fields,
+                    )
+                    ProfileLifecycleEvent.objects.create(
+                        user=registration.user,
+                        registration=registration,
+                        performed_by=request.user,
+                        action=ProfileLifecycleEvent.Action.PROFILE_EDITED,
+                        previous_status=registration.status,
+                        new_status=registration.status,
+                        reason="Admin edited profile fields: " + ", ".join(changed_fields),
+                    )
+        except Exception:
+            logger.exception(
+                "Admin profile edit failed (registration_id=%s, admin_id=%s)",
+                pk,
+                request.user.pk,
+            )
+            return Response(
+                {"detail": "Profile could not be updated. Please try again.", "code": "profile_edit_failed"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        return Response({
+            "message": "Profile updated successfully.",
+            "status": registration.status,
+            "matrimony_id": registration.matrimony_id,
+            "changed_fields": changed_fields,
         })
 
 

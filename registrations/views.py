@@ -332,8 +332,24 @@ def _submit_profile_change(registration, user, change):
     change.rejection_reason = ""
     change.save()
 
-    # Profile edits have their own ProfileChange status. Keep the registration
-    # approval record untouched so an edit cannot affect account eligibility.
+    if registration.status in (
+        Registration.Status.APPROVED,
+        Registration.Status.PUBLISHED,
+    ):
+        registration.status = Registration.Status.UNDER_REVIEW
+        registration.save(update_fields=["status", "updated_at"])
+
+    verification, _ = ProfileVerification.objects.get_or_create(client=user)
+    verification.status = ProfileVerification.Status.UNDER_REVIEW
+    verification.correction_message = ""
+    verification.rejection_reason = ""
+    verification.save(update_fields=[
+        "status",
+        "correction_message",
+        "rejection_reason",
+        "updated_at",
+    ])
+
     if should_notify:
         details = list(change.changed_fields)
         transaction.on_commit(
@@ -2888,10 +2904,12 @@ class ClientPhotoUploadView(APIView):
         change.rejection_reason = ""
         change.save()
 
-        if change.previous_status not in (
+        if registration.status in (
             Registration.Status.APPROVED,
             Registration.Status.PUBLISHED,
         ):
+            registration.status = Registration.Status.UNDER_REVIEW
+            registration.save(update_fields=["status", "updated_at"])
             verification, _ = ProfileVerification.objects.get_or_create(
                 client=request.user
             )

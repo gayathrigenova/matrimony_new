@@ -812,6 +812,13 @@ export default function AdminDashboard() {
                           >
                             View
                           </button>
+                          <button
+                            type="button"
+                            className="view-btn"
+                            onClick={() => navigate(`/admin0005/edit/${registration.id}`)}
+                          >
+                            Edit
+                          </button>
                           {registration.status !== "ARCHIVED"
                             && registration.account_active
                             && registration.status !== "PUBLISHED"

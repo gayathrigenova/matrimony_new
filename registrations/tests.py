@@ -21,7 +21,7 @@ from PIL import Image
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 
-from adminpanel.models import ProfileChange
+from adminpanel.models import ProfileChange, ProfileVerification
 
 from .models import Registration, VerificationChallenge
 from .serializers import RegistrationSerializer
@@ -2075,6 +2075,77 @@ class AuthenticatedProfileApiTests(TestCase):
         self.assertEqual(mail.outbox[0].subject, "Matrimony profile update requires review")
         self.assertIn("About", mail.outbox[0].body)
         self.assertIn(f"/admin0005/view/{self.registration.pk}", mail.outbox[0].body)
+
+    def test_approved_profile_edit_moves_to_under_review_and_back_to_approved(self):
+        self.user.role = User.Role.CLIENT
+        self.user.save(update_fields=["role"])
+        self.registration.status = Registration.Status.APPROVED
+        self.registration.save(update_fields=["status"])
+        self.client.force_authenticate(self.user)
+
+        edit_response = self.client.patch(
+            "/api/registrations/my-profile/",
+            {"occupation": "Senior Engineer"},
+            format="json",
+        )
+        self.assertEqual(edit_response.status_code, 200, edit_response.data)
+
+        self.registration.refresh_from_db()
+        self.assertEqual(self.registration.status, Registration.Status.UNDER_REVIEW)
+        self.assertTrue(
+            ProfileChange.objects.filter(
+                registration=self.registration,
+                status=ProfileChange.Status.PENDING_REVIEW,
+            ).exists()
+        )
+        verification = ProfileVerification.objects.get(client=self.user)
+        self.assertEqual(
+            verification.status,
+            ProfileVerification.Status.UNDER_REVIEW,
+        )
+
+        admin = User.objects.create_user(
+            email="approved-edit-list-admin@example.com",
+            password="pass123",
+            role=User.Role.ADMIN,
+        )
+        self.client.force_authenticate(admin)
+        list_response = self.client.get("/api/adminpanel/registrations/")
+        self.assertEqual(list_response.status_code, 200)
+        listed_profile = next(
+            item for item in list_response.data
+            if item["registration"]["id"] == self.registration.pk
+        )
+        self.assertEqual(
+            listed_profile["verification"]["status"],
+            "UNDER_REVIEW",
+        )
+        self.assertTrue(listed_profile["has_pending_changes"])
+
+        admin = User.objects.create_user(
+            email="approved-edit-admin@example.com",
+            password="pass123",
+            role=User.Role.ADMIN,
+        )
+        self.client.force_authenticate(admin)
+        approve_response = self.client.post(
+            f"/api/adminpanel/registrations/{self.registration.pk}/approve/",
+            format="json",
+        )
+        self.assertEqual(approve_response.status_code, 200, approve_response.data)
+
+        self.registration.refresh_from_db()
+        self.assertEqual(self.registration.status, Registration.Status.APPROVED)
+        self.assertEqual(
+            self.registration.occupation,
+            "Senior Engineer",
+        )
+        self.assertFalse(
+            ProfileChange.objects.filter(
+                registration=self.registration,
+                status=ProfileChange.Status.PENDING_REVIEW,
+            ).exists()
+        )
 
     def test_profile_edit_rejects_numbers_in_about_fields(self):
         self.user.role = User.Role.CLIENT

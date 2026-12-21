@@ -205,6 +205,26 @@ export default function RegistrationReview() {
 
       setReason("");
 
+      if (action === "approve") {
+        const publishResponse = await fetchWithTokenRefresh(
+          `${API_URL}/adminpanel/registrations/${id}/publish/`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            authRedirect: "/admin0005/login",
+          },
+        );
+        const publishData = await readApiResponse(publishResponse);
+        if (!publishResponse.ok) {
+          alert(publishData.detail || "Profile approved but publishing failed.");
+        } else {
+          alert(publishData.message || "Registration approved and published successfully.");
+        }
+      }
+
       await fetchRegistration();
 
     } catch (error) {
@@ -879,6 +899,13 @@ export default function RegistrationReview() {
             <>
               {status !== "REJECTED" && (
                 <>
+                  <button
+                    type="button"
+                    style={styles.correctionButton}
+                    onClick={() => navigate(`/admin0005/edit/${id}`)}
+                  >
+                    Edit Profile
+                  </button>
                   <button
                     style={styles.correctionButton}
                     disabled={actionLoading}

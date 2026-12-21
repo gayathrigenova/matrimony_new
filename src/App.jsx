@@ -25,6 +25,7 @@ import ResetPassword from "./pages/ResetPassword";
 import AdminLogin from "./pages/Admin/AdminLogin";
 import AdminDashboard from "./pages/Admin/AdminDashboard";
 import RegistrationReview from "./pages/Admin/RegistrationReview";
+import AdminProfileEdit from "./pages/Admin/AdminProfileEdit";
 import FAQManagement from "./pages/Admin/FAQManagement";
 import AdminReports from "./pages/Admin/AdminReports";
 
@@ -141,6 +142,7 @@ function AppLayout() {
           <Route path="/admin0005/faqs" element={<AdminOnlyRoute><FAQManagement /></AdminOnlyRoute>} />
           <Route path="/admin0005/reports" element={<AdminOnlyRoute><AdminReports /></AdminOnlyRoute>} />
           <Route path="/admin0005/view/:id" element={<AdminOnlyRoute><RegistrationReview /></AdminOnlyRoute>} />
+          <Route path="/admin0005/edit/:id" element={<AdminOnlyRoute><AdminProfileEdit /></AdminOnlyRoute>} />
 
           {/* =========================
               CLIENT

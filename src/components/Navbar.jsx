@@ -129,6 +129,7 @@ export default function Navbar() {
   const pages = [
     { name: 'Home', path: '/' },
     { name: 'Search', path: '/search' },
+    ...(isClientLoggedIn ? [{ name: 'My Profile', path: '/profile' }] : []),
     { name: 'Membership', path: '/membership' },
     { name: 'Contact Us', path: '/contact' },
   ];
@@ -288,14 +289,7 @@ export default function Navbar() {
         <li className="wn-mobile-login-item">
           {isLoggedIn ? (
             isClientLoggedIn ? (
-              <button
-                type="button"
-                className="wn-nav-link wn-mobile-login-link wn-mobile-profile-link"
-                onClick={() => navigate("/profile")}
-              >
-                {profileAvatar ? <img src={profileAvatar} alt="" /> : <span>KM</span>}
-                My Profile
-              </button>
+              null
             ) : (
               <button type="button" className="wn-nav-link wn-mobile-login-link" onClick={handleLogout}>
                 Logout

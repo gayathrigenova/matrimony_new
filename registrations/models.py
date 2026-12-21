@@ -537,6 +537,30 @@ class Registration(models.Model):
         return f"{self.matrimony_id} - {self.full_name}"
 
 
+class AdminProfileEdit(models.Model):
+    registration = models.ForeignKey(
+        Registration,
+        on_delete=models.PROTECT,
+        related_name="admin_edit_history",
+    )
+    admin = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="profile_edits",
+    )
+    profile_name = models.CharField(max_length=255, blank=True)
+    matrimony_id = models.CharField(max_length=20, blank=True)
+    changed_fields = models.JSONField(default=list, blank=True)
+    performed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-performed_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.profile_name} edited by {self.admin_id} at {self.performed_at}"
+
+
 class ProfileLifecycleEvent(models.Model):
     class Action(models.TextChoices):
         PROFILE_ARCHIVED = "PROFILE_ARCHIVED", "Profile archived"
@@ -544,6 +568,7 @@ class ProfileLifecycleEvent(models.Model):
         ACCOUNT_DEACTIVATED = "ACCOUNT_DEACTIVATED", "Account deactivated"
         ACCOUNT_DEACTIVATION_REQUESTED = "ACCOUNT_DEACTIVATION_REQUESTED", "Account deactivation requested"
         ACCOUNT_REACTIVATED = "ACCOUNT_REACTIVATED", "Account reactivated"
+        PROFILE_EDITED = "PROFILE_EDITED", "Profile edited"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,

@@ -184,13 +184,28 @@ export default function EditProfile() {
     const { name, value } = e.target;
     if (name === "about" || name === "about_family") {
       const words = value.trim().split(/\s+/).filter(Boolean);
-      if (words.length > 150 || /(?:\+?\d[\d\s-]{7,}\d)/.test(value)) return;
+      if (/[0-9]/.test(value)) {
+        setMessage({
+          type: "error",
+          text: "Numbers are not allowed in this field. Please enter text only.",
+        });
+        return;
+      }
+      if (words.length > 150) return;
+      setMessage({ type: "", text: "" });
     }
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (/[0-9]/.test(formData.about) || /[0-9]/.test(formData.about_family)) {
+      setMessage({
+        type: "error",
+        text: "Numbers are not allowed in this field. Please enter text only.",
+      });
+      return;
+    }
     setSaving(true);
     setMessage({ type: "", text: "" });
 
@@ -400,6 +415,7 @@ export default function EditProfile() {
                 onChange={handleChange}
                 rows={4}
                 placeholder="Describe your personality, hobbies, background..."
+                aria-invalid={Boolean(message.text?.includes("Numbers are not allowed"))}
               />
             </div>
           </div>
@@ -540,6 +556,7 @@ export default function EditProfile() {
                   onChange={handleChange}
                   rows={4}
                   placeholder="Maximum 150 words"
+                  aria-invalid={Boolean(message.text?.includes("Numbers are not allowed"))}
                 />
               </div>
             </div>

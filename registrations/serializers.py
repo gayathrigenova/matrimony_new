@@ -221,9 +221,9 @@ class RegistrationSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "About You & Family must be 150 words or fewer."
             )
-        if re.search(r"(?<!\d)(?:\+?\d[\d\s-]{7,}\d)(?!\d)", value):
+        if re.search(r"\d", value):
             raise serializers.ValidationError(
-                "Do not include phone numbers in About You & Family."
+                "Numbers are not allowed in this field. Please enter text only."
             )
         return value
 
@@ -233,9 +233,9 @@ class RegistrationSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "About You must be 150 words or fewer."
             )
-        if re.search(r"(?<!\d)(?:\+?\d[\d\s-]{7,}\d)(?!\d)", value):
+        if re.search(r"\d", value):
             raise serializers.ValidationError(
-                "Do not include phone numbers in About You."
+                "Numbers are not allowed in this field. Please enter text only."
             )
         return value
 
@@ -849,8 +849,10 @@ class ClientProfileSerializer(serializers.ModelSerializer):
         words = value.strip().split()
         if len(words) > 150:
             raise serializers.ValidationError("About You must be 150 words or fewer.")
-        if re.search(r"(?<!\d)(?:\+?\d[\d\s-]{7,}\d)(?!\d)", value):
-            raise serializers.ValidationError("Do not include phone numbers in About You.")
+        if re.search(r"\d", value):
+            raise serializers.ValidationError(
+                "Numbers are not allowed in this field. Please enter text only."
+            )
         return value
 
     def validate_about_family(self, value):
@@ -859,9 +861,9 @@ class ClientProfileSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "About You & Family must be 150 words or fewer."
             )
-        if re.search(r"(?<!\d)(?:\+?\d[\d\s-]{7,}\d)(?!\d)", value):
+        if re.search(r"\d", value):
             raise serializers.ValidationError(
-                "Do not include phone numbers in About You & Family."
+                "Numbers are not allowed in this field. Please enter text only."
             )
         return value
 

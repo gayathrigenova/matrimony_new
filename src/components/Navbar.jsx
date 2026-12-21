@@ -129,7 +129,6 @@ export default function Navbar() {
   const pages = [
     { name: 'Home', path: '/' },
     { name: 'Search', path: '/search' },
-    ...(isClientLoggedIn ? [{ name: 'My Profile', path: '/profile' }] : []),
     { name: 'Membership', path: '/membership' },
     { name: 'Contact Us', path: '/contact' },
   ];

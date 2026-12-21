@@ -2076,7 +2076,7 @@ class AuthenticatedProfileApiTests(TestCase):
         self.assertIn("About", mail.outbox[0].body)
         self.assertIn(f"/admin0005/view/{self.registration.pk}", mail.outbox[0].body)
 
-    def test_profile_edit_rejects_contact_leakage_in_about_fields(self):
+    def test_profile_edit_rejects_numbers_in_about_fields(self):
         self.user.role = User.Role.CLIENT
         self.user.save(update_fields=["role"])
         self.registration.status = Registration.Status.PUBLISHED
@@ -2093,7 +2093,10 @@ class AuthenticatedProfileApiTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
-        self.assertIn("phone numbers", str(response.data))
+        self.assertIn(
+            "Numbers are not allowed in this field. Please enter text only.",
+            str(response.data),
+        )
 
     def test_profile_photo_upload_rejects_files_over_two_megabytes(self):
         self.user.role = User.Role.CLIENT

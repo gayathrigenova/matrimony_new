@@ -532,7 +532,13 @@ export default function RegistrationStep3() {
   // =========================
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
-    if (name === "about" || name === "aboutFamily") setFamilyFieldError("");
+    if (name === "about" || name === "aboutFamily") {
+      if (/[0-9]/.test(value)) {
+        setFamilyFieldError("Numbers are not allowed in this field. Please enter text only.");
+        return;
+      }
+      setFamilyFieldError("");
+    }
     if ((name === "about" || name === "aboutFamily")
       && value.trim().split(/\s+/).filter(Boolean).length > 150) {
       return;
@@ -559,14 +565,14 @@ export default function RegistrationStep3() {
 
     const familyWords = formData.aboutFamily.trim().split(/\s+/).filter(Boolean);
     const aboutWords = formData.about.trim().split(/\s+/).filter(Boolean);
-    const phoneLikeText = /(?:\+?\d[\d\s-]{7,}\d)/.test(formData.aboutFamily)
-      || /(?:\+?\d[\d\s-]{7,}\d)/.test(formData.about);
+    const containsNumbers = /[0-9]/.test(formData.aboutFamily)
+      || /[0-9]/.test(formData.about);
     if (familyWords.length > 150 || aboutWords.length > 150) {
       setFamilyFieldError("About You and About Family must be 150 words or fewer.");
       return;
     }
-    if (phoneLikeText) {
-      setFamilyFieldError("Do not include phone numbers in About You & Family.");
+    if (containsNumbers) {
+      setFamilyFieldError("Numbers are not allowed in this field. Please enter text only.");
       return;
     }
 
@@ -959,6 +965,8 @@ export default function RegistrationStep3() {
                 placeholder="Maximum 150 words"
                 value={formData.about}
                 onChange={handleChange}
+                aria-invalid={Boolean(familyFieldError)}
+                aria-describedby={familyFieldError ? "about-family-error" : undefined}
               />
             </div>
 

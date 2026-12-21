@@ -1131,19 +1131,15 @@ class FeaturedRegistrationListView(generics.ListAPIView):
             user__is_active=True,
         )
         if self.request.user.is_authenticated:
-            own_profile = Registration.objects.filter(user=self.request.user).order_by("-created_at").first()
-            own_profile_ids = Registration.objects.filter(
-                user_id=self.request.user.pk
-            ).values("pk")
-            queryset = queryset.exclude(pk__in=own_profile_ids)
-            if own_profile and own_profile.gender:
-                desired_gender = (
-                    "Female" if str(own_profile.gender).casefold() == "male"
-                    else "Male" if str(own_profile.gender).casefold() == "female"
-                    else ""
-                )
-                if desired_gender:
-                    queryset = queryset.filter(gender__iexact=desired_gender)
+            own_profile_id = (
+                Registration.objects
+                .filter(user_id=self.request.user.pk)
+                .order_by("-created_at")
+                .values_list("pk", flat=True)
+                .first()
+            )
+            if own_profile_id is not None:
+                queryset = queryset.exclude(pk=own_profile_id)
         return queryset.prefetch_related(
             Prefetch(
                 "photos",

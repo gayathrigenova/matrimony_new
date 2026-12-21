@@ -51,42 +51,45 @@ class FeaturedProfileListTests(TestCase):
         self.assertNotIn("profile_photo_url", profile)
         self.assertIsNone(profile["blurred_photo_url"])
 
-    def test_authenticated_owner_is_excluded_but_other_users_can_see_profile(self):
-        owner = self.profile.user
-        Registration.objects.create(
-            user=owner,
-            full_name="Owner's newer profile",
-            gender="Male",
-            date_of_birth=date(1996, 1, 1),
-            phone="9999999997",
-            status=Registration.Status.PUBLISHED,
-        )
-        self.client.force_authenticate(user=owner)
-
-        owner_response = self.client.get("/api/registrations/featured/")
-
-        self.assertEqual(owner_response.status_code, 200)
-        self.assertNotIn(self.profile.pk, [item["id"] for item in owner_response.data])
-
-        viewer = User.objects.create_user(
-            email="another-viewer@example.com",
+    def test_same_name_profiles_are_visible_to_each_other_but_not_the_owner(self):
+        second_user = User.objects.create_user(
+            email="featured-second@example.com",
             password="test-password",
-            full_name="Another Viewer",
+            full_name="Featured Member",
         )
-        Registration.objects.create(
-            user=viewer,
-            full_name="Another Viewer",
-            gender="Male",
-            date_of_birth=date(1995, 1, 1),
+        second_profile = Registration.objects.create(
+            user=second_user,
+            full_name="Featured Member",
+            gender="Female",
+            date_of_birth=date(1997, 1, 1),
             phone="9999999998",
             status=Registration.Status.PUBLISHED,
         )
-        self.client.force_authenticate(user=viewer)
+        self.assertNotEqual(self.profile.matrimony_id, second_profile.matrimony_id)
 
-        other_response = self.client.get("/api/registrations/featured/")
+        self.client.force_authenticate(user=self.profile.user)
+        first_response = self.client.get("/api/registrations/featured/")
 
-        self.assertEqual(other_response.status_code, 200)
-        self.assertIn(self.profile.pk, [item["id"] for item in other_response.data])
+        self.assertEqual(first_response.status_code, 200)
+        first_ids = [item["id"] for item in first_response.data]
+        self.assertNotIn(self.profile.pk, first_ids)
+        self.assertIn(second_profile.pk, first_ids)
+
+        self.client.force_authenticate(user=second_user)
+        second_response = self.client.get("/api/registrations/featured/")
+
+        self.assertEqual(second_response.status_code, 200)
+        second_ids = [item["id"] for item in second_response.data]
+        self.assertNotIn(second_profile.pk, second_ids)
+        self.assertIn(self.profile.pk, second_ids)
+
+        self.client.force_authenticate(user=None)
+        guest_response = self.client.get("/api/registrations/featured/")
+
+        self.assertEqual(guest_response.status_code, 200)
+        guest_ids = [item["id"] for item in guest_response.data]
+        self.assertIn(self.profile.pk, guest_ids)
+        self.assertIn(second_profile.pk, guest_ids)
 
     def test_featured_photo_uses_guest_blurred_endpoint_without_exposing_original(self):
         Registration.objects.filter(pk=self.profile.pk).update(

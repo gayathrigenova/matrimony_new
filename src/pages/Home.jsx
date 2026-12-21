@@ -41,18 +41,17 @@ export default function Home() {
 
   useEffect(() => {
     let active = true;
-    let requestInProgress = false;
     let requestController;
 
     const fetchProfiles = async () => {
-      if (requestInProgress) return;
-      requestInProgress = true;
-      requestController = new AbortController();
+      requestController?.abort();
+      const currentController = new AbortController();
+      requestController = currentController;
 
       try {
         const response = await fetchWithTokenRefresh(`${API_URL}/registrations/featured/`, {
           cache: "no-store",
-          signal: requestController.signal,
+          signal: currentController.signal,
         });
         const data = await readApiResponse(response);
         if (!response.ok) {
@@ -73,22 +72,29 @@ export default function Home() {
           setProfilesError(error.message || "Unable to load profiles.");
         }
       } finally {
-        requestInProgress = false;
-        if (active) setProfilesLoading(false);
+        if (active && requestController === currentController) {
+          requestController = null;
+          setProfilesLoading(false);
+        }
       }
     };
 
     fetchProfiles();
+    const refreshAfterAuthChange = () => fetchProfiles();
     const refreshTimer = window.setInterval(fetchProfiles, 60_000);
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") fetchProfiles();
     };
     document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("auth-change", refreshAfterAuthChange);
+    window.addEventListener("storage", refreshAfterAuthChange);
 
     return () => {
       active = false;
       window.clearInterval(refreshTimer);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("auth-change", refreshAfterAuthChange);
+      window.removeEventListener("storage", refreshAfterAuthChange);
       requestController?.abort();
     };
   }, []);
@@ -253,7 +259,9 @@ export default function Home() {
         <div className="profiles-grid">
           {visibleProfiles.map((profile) => {
             const occupation = profile.occupation || profile.occupation_level;
-            const location = [profile.district, profile.place || profile.city].filter(Boolean).join(", ");
+            const location = [profile.district || profile.place || profile.city, profile.state]
+              .filter(Boolean)
+              .join(", ");
             const hasBirthStarField = Object.prototype.hasOwnProperty.call(profile, "birth_star");
             const birthStar = hasBirthStarField ? profile.birth_star : null;
 
@@ -287,22 +295,25 @@ export default function Home() {
                     )}
                   </div>
                   <div className="home-profile-details">
-                    <span className="home-profile-detail" title={birthStar || (hasBirthStarField ? "Birth Star not specified" : "Birth Star unavailable")}>
-                      <Sparkles size={14} aria-hidden="true" />
-                      <span>{birthStar || (hasBirthStarField ? "Not specified" : "Birth Star unavailable")}</span>
-                    </span>
-                    {occupation && (
-                      <span className="home-profile-detail" title={occupation}>
-                        <Briefcase size={14} aria-hidden="true" />
-                        <span>{occupation}</span>
+                    <div className="home-profile-primary-line">
+                      <span className="home-profile-detail home-profile-birth-star" title={birthStar || (hasBirthStarField ? "Birth Star not specified" : "Birth Star unavailable")}>
+                        <Sparkles size={14} aria-hidden="true" />
+                        <span>{birthStar || (hasBirthStarField ? "Not specified" : "Birth Star unavailable")}</span>
                       </span>
-                    )}
-                    {location && (
-                      <span className="home-profile-detail" title={location}>
+                      {occupation && (
+                        <>
+                          <span className="home-profile-detail-divider" aria-hidden="true">|</span>
+                          <span className="home-profile-detail home-profile-occupation" title={occupation}>
+                            <Briefcase size={14} aria-hidden="true" />
+                            <span>{occupation}</span>
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <span className="home-profile-detail home-profile-location-line" title={location || "Location not specified"}>
                         <MapPin size={14} aria-hidden="true" />
-                        <span>{location}</span>
-                      </span>
-                    )}
+                        <span>{location || "Location not specified"}</span>
+                    </span>
                   </div>
                   <div className="home-profile-actions">
                     <span className="home-view-profile-btn">

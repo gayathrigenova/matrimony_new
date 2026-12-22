@@ -163,17 +163,6 @@ export default function ClientLayout({ children }) {
           </button>
 
           <button
-            className={`nav-item ${location.pathname === "/profile/edit" && location.hash === "#photos" ? "active" : ""}`}
-            onClick={() => {
-              navigate("/profile/edit#photos");
-              setSidebarOpen(false);
-            }}
-          >
-            <span className="nav-icon">▧</span>
-            <span>Manage Photos</span>
-          </button>
-
-          <button
             className={`nav-item ${isActive("/interests") ? "active" : ""}`}
             onClick={() => {
               navigate("/interests");

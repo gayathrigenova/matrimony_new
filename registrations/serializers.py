@@ -629,7 +629,9 @@ class GuestProfileSerializer(serializers.ModelSerializer):
 
 class ClientProfileSerializer(serializers.ModelSerializer):
 
-    email = serializers.EmailField(required=False, write_only=True)
+    email = serializers.SerializerMethodField()
+    phone_verified = serializers.BooleanField(read_only=True)
+    email_verified = serializers.BooleanField(read_only=True)
     contacts_remaining = serializers.SerializerMethodField()
     membership = serializers.SerializerMethodField()
     age = serializers.SerializerMethodField()
@@ -690,6 +692,7 @@ class ClientProfileSerializer(serializers.ModelSerializer):
             "work_location",
             "working_place",
             "phone",
+            "phone_verified",
             "alternate_phone",
             "source",
             "about",
@@ -732,6 +735,7 @@ class ClientProfileSerializer(serializers.ModelSerializer):
             "contact_phone",
             "extra_phone",
             "email",
+            "email_verified",
             "contacts_remaining",
             "membership",
             "status",
@@ -766,6 +770,10 @@ class ClientProfileSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "published_at",
+            "phone",
+            "email",
+            "phone_verified",
+            "email_verified",
         ]
 
     def get_age(self, obj):
@@ -837,13 +845,8 @@ class ClientProfileSerializer(serializers.ModelSerializer):
     def get_additional_document_url(self, obj):
         return self._client_file_url(obj, "client-additional-document")
 
-    def validate_email(self, value):
-        value = value.strip().lower()
-        if User.objects.matching_email(value).exclude(pk=self.instance.user_id).exists():
-            raise serializers.ValidationError(
-                DUPLICATE_EMAIL_MESSAGE
-            )
-        return value
+    def get_email(self, obj):
+        return obj.user.email or ""
 
     def validate_about(self, value):
         words = value.strip().split()

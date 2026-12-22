@@ -352,11 +352,19 @@ export default function MyProfile() {
         <div className="profile-section-card">
           <h3 className="section-card-title">📞 Contact Details</h3>
           <div className="details-grid">
-            <DetailItem label="Phone Number" value={profile.phone} />
+            <VerifiedDetailItem
+              label="Phone Number"
+              value={profile.phone}
+              verified={Boolean(profile.phone_verified)}
+            />
             <DetailItem label="Contact Person Name" value={profile.contact_name} />
             <DetailItem label="Relationship" value={profile.relationship} />
             <DetailItem label="Contact Person Phone" value={profile.contact_phone ? `${profile.country_code || '+91'} ${profile.contact_phone}` : null} />
-            <DetailItem label="Email Address" value={profile.email} />
+            <VerifiedDetailItem
+              label="Email Address"
+              value={profile.email}
+              verified={Boolean(profile.email_verified)}
+            />
           </div>
         </div>
       </div>
@@ -434,6 +442,22 @@ function DetailItem({ label, value }) {
     <div className="detail-item">
       <span>{label}</span>
       <strong>{value || "Not Specified"}</strong>
+    </div>
+  );
+}
+
+function VerifiedDetailItem({ label, value, verified }) {
+  return (
+    <div className="detail-item verified-detail-item">
+      <span className="verified-detail-label">
+        {label}
+        {verified && (
+          <span className="verified-detail-badge" title={`Verified ${label.toLowerCase()}`}>
+            <span aria-hidden="true">✓</span> Verified
+          </span>
+        )}
+      </span>
+      <strong className="verified-detail-value">{value || "Not Specified"}</strong>
     </div>
   );
 }

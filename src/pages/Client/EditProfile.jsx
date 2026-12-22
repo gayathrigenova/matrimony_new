@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
 import ProtectedFileLink from "../../components/ProtectedFileLink";
+import ProtectedImage from "../../components/ProtectedImage";
 import PhotoManagement from "../../components/PhotoManagement";
 import "./EditProfile.css";
 
@@ -14,7 +15,21 @@ export default function EditProfile() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState({ type: "", text: "" });
-  const [review, setReview] = useState({ status: "PENDING", correction: "", rejection: "", profilePhotoMissing: false, identityDocument: "", additionalDocument: "" });
+  const [review, setReview] = useState({
+    status: "PENDING",
+    correction: "",
+    rejection: "",
+    profilePhotoMissing: false,
+    identityDocument: "",
+    additionalDocument: "",
+    phoneVerified: false,
+    emailVerified: false,
+  });
+  const [horoscope, setHoroscope] = useState({
+    uploadedUrl: "",
+    pendingUrl: "",
+  });
+  const [horoscopeBusy, setHoroscopeBusy] = useState(false);
 
   useEffect(() => {
     if (location.hash !== "#photos" || loading) return;
@@ -119,6 +134,12 @@ export default function EditProfile() {
           profilePhotoMissing: Boolean(data.profile_photo_missing),
           identityDocument: data.pending_identity_document_url || data.identity_document_url || "",
           additionalDocument: data.pending_additional_document_url || data.additional_document_url || "",
+          phoneVerified: Boolean(data.phone_verified),
+          emailVerified: Boolean(data.email_verified),
+        });
+        setHoroscope({
+          uploadedUrl: data.horoscope_file_url || "",
+          pendingUrl: data.pending_horoscope_file_url || "",
         });
         setFormData((current) => ({
           ...current,
@@ -180,6 +201,67 @@ export default function EditProfile() {
       });
   }, [token, navigate]);
 
+  const handleHoroscopeUpload = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    if (!/\.jpe?g$/i.test(file.name)) {
+      setMessage({ type: "error", text: "Choose a JPG or JPEG horoscope file." });
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setMessage({ type: "error", text: "The JPG horoscope file must be smaller than 5 MB." });
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("horoscope_file", file);
+    setHoroscopeBusy(true);
+    setMessage({ type: "", text: "" });
+    try {
+      const response = await fetchWithTokenRefresh(`${API_URL}/registrations/my-profile/horoscope/`, {
+        method: "POST",
+        body: formData,
+      });
+      const data = await readApiResponse(response);
+      if (data?.nonJsonResponse || !response.ok) {
+        throw new Error(getApiErrorMessage(data, response.status));
+      }
+      setHoroscope((current) => ({
+        ...current,
+        pendingUrl: data.horoscope_file_url || current.pendingUrl,
+      }));
+      setMessage({ type: "success", text: "Horoscope uploaded successfully and sent for admin review." });
+    } catch (error) {
+      setMessage({ type: "error", text: error.message || "Unable to upload the horoscope file." });
+    } finally {
+      setHoroscopeBusy(false);
+    }
+  };
+
+  const handleHoroscopeDelete = async () => {
+    if (!window.confirm("Delete this horoscope file?")) return;
+
+    setHoroscopeBusy(true);
+    setMessage({ type: "", text: "" });
+    try {
+      const response = await fetchWithTokenRefresh(`${API_URL}/registrations/my-profile/horoscope/`, {
+        method: "DELETE",
+      });
+      const data = await readApiResponse(response);
+      if (data?.nonJsonResponse || !response.ok) {
+        throw new Error(getApiErrorMessage(data, response.status));
+      }
+      setHoroscope({ uploadedUrl: "", pendingUrl: "" });
+      setMessage({ type: "success", text: "Horoscope deletion was submitted for admin review." });
+    } catch (error) {
+      setMessage({ type: "error", text: error.message || "Unable to delete the horoscope file." });
+    } finally {
+      setHoroscopeBusy(false);
+    }
+  };
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     if (name === "about" || name === "about_family") {
@@ -210,7 +292,9 @@ export default function EditProfile() {
     setMessage({ type: "", text: "" });
 
     const payload = new FormData();
-    Object.entries(formData).forEach(([key, value]) => payload.append(key, value));
+    Object.entries(formData).forEach(([key, value]) => {
+      if (key !== "phone" && key !== "email") payload.append(key, value);
+    });
     try {
       const response = await fetchWithTokenRefresh(`${API_URL}/registrations/my-profile/`, {
         method: "PATCH",
@@ -295,6 +379,53 @@ export default function EditProfile() {
               {review.additionalDocument && <p>Additional document saved: <ProtectedFileLink href={review.additionalDocument}>View document</ProtectedFileLink></p>}
             </div>
             <PhotoManagement gender={formData.gender} />
+          </div>
+          <div className="edit-horoscope-card">
+            <div className="horoscope-card-content">
+              <div className="horoscope-card-visual" aria-label="Horoscope document">
+                {horoscope.pendingUrl || horoscope.uploadedUrl ? (
+                  <ProtectedImage
+                    src={horoscope.pendingUrl || horoscope.uploadedUrl}
+                    alt="Uploaded horoscope"
+                    className="horoscope-card-preview"
+                    fallback={<span className="horoscope-card-symbol" aria-hidden="true">♈</span>}
+                  />
+                ) : (
+                  <span className="horoscope-card-symbol" aria-hidden="true">♈</span>
+                )}
+              </div>
+              <div className="horoscope-card-details">
+                <h3 className="horoscope-card-title">Horoscope</h3>
+                <div className="horoscope-card-meta">
+                  <span className={`horoscope-card-status ${horoscope.pendingUrl ? "under-review" : horoscope.uploadedUrl ? "uploaded" : "empty"}`}>
+                    {horoscope.pendingUrl ? "Pending Admin Review" : horoscope.uploadedUrl ? "Uploaded" : "Not Uploaded"}
+                  </span>
+                  <span className="horoscope-card-format">JPG / JPEG</span>
+                </div>
+                <div className="horoscope-card-actions">
+                  <label className={`horoscope-card-button ${horoscopeBusy ? "disabled" : ""}`}>
+                    {horoscope.pendingUrl || horoscope.uploadedUrl ? "Replace Horoscope" : "Upload Horoscope"}
+                    <input
+                      type="file"
+                      accept=".jpg,.jpeg,image/jpeg"
+                      hidden
+                      onChange={handleHoroscopeUpload}
+                      disabled={horoscopeBusy}
+                    />
+                  </label>
+                  {(horoscope.pendingUrl || horoscope.uploadedUrl) && (
+                    <button
+                      type="button"
+                      className="horoscope-card-button horoscope-card-delete"
+                      onClick={handleHoroscopeDelete}
+                      disabled={horoscopeBusy}
+                    >
+                      Delete Horoscope
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
           {/* PERSONAL INFORMATION */}
           <div className="edit-form-card">
@@ -567,13 +698,34 @@ export default function EditProfile() {
             <h3 className="edit-form-title">📞 Contact Person Information</h3>
             <div className="form-grid">
               <div className="form-group">
-                <label>Phone Number</label>
-                <input type="text" name="phone" value={formData.phone} onChange={handleChange} />
+                <label>
+                  Phone Number
+                  {review.phoneVerified && (
+                    <span className="verified-field-badge" title="Verified phone number">
+                      <span aria-hidden="true">✓</span> Verified
+                    </span>
+                  )}
+                </label>
+                <input className="verified-readonly-field" type="text" name="phone" value={formData.phone || ""} readOnly />
               </div>
 
               <div className="form-group">
-                <label htmlFor="email">Email Address</label>
-                <input id="email" type="email" name="email" value={formData.email} onChange={handleChange} autoComplete="email" />
+                <label htmlFor="email">
+                  Email Address
+                  {review.emailVerified && (
+                    <span className="verified-field-badge" title="Verified email address">
+                      <span aria-hidden="true">✓</span> Verified
+                    </span>
+                  )}
+                </label>
+                <input
+                  id="email"
+                  className="verified-readonly-field"
+                  type="email"
+                  name="email"
+                  value={formData.email || ""}
+                  readOnly
+                />
               </div>
 
               <div className="form-group">

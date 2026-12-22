@@ -81,6 +81,7 @@
   font-size: 3rem;
   font-weight: 700;
   margin-bottom: 0.5rem;
+  color: #00ab5b;
 }
 
 .search-banner-content p {
@@ -128,7 +129,7 @@
   min-height: 46px;
   height: 46px;
   padding: 0 1rem;
-  border: 1px solid #e0e0e0;
+  border: 1px solid #000;
   border-radius: 8px;
   font-size: 0.95rem;
   color: #333;
@@ -179,7 +180,7 @@
   height: 46px;
   min-height: 46px;
   padding: 0 1rem;
-  border: 1px solid #e0e0e0;
+  border: 1px solid #000;
   border-radius: 8px;
   color: #333;
   background: #fff;

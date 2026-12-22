@@ -389,6 +389,50 @@
   font-weight: 500;
 }
 
+.verified-detail-label {
+  display: flex !important;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.verified-detail-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e8f6ed;
+  color: #087442;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.verified-detail-badge > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #079455;
+  color: #fff;
+  font-size: 9px;
+  line-height: 13px;
+}
+
+.verified-detail-value {
+  padding: 10px 12px;
+  border: 1px solid #dde2e8;
+  border-radius: 6px;
+  background: #f3f4f6;
+  color: #4b5563 !important;
+  cursor: default;
+  overflow-wrap: anywhere;
+}
+
 .about-text {
   color: #4a5568;
   font-size: 14px;

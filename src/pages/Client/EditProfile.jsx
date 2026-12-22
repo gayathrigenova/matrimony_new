@@ -6,6 +6,7 @@ import ClientLayout from "../../components/ClientLayout";
 import ProtectedFileLink from "../../components/ProtectedFileLink";
 import ProtectedImage from "../../components/ProtectedImage";
 import PhotoManagement from "../../components/PhotoManagement";
+import { sanitizeDigits } from "../../utils/numericInput.js";
 import "./EditProfile.css";
 
 
@@ -47,7 +48,6 @@ export default function EditProfile() {
     full_name: "",
     gender: "",
     date_of_birth: "",
-    religion: "",
     caste: "",
     birth_star: "",
     marital_status: "",
@@ -147,7 +147,6 @@ export default function EditProfile() {
           full_name: data.full_name || "",
           gender: data.gender || "",
           date_of_birth: data.date_of_birth || "",
-          religion: data.religion || "",
           caste: data.caste || "",
           birth_star: data.birth_star || "",
           marital_status: data.marital_status || "",
@@ -264,6 +263,22 @@ export default function EditProfile() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    const numericFields = new Set([
+      "alternate_phone",
+      "contact_phone",
+      "brothers",
+      "married_brothers",
+      "sisters",
+      "married_sisters",
+    ]);
+    if (numericFields.has(name)) {
+      setFormData((prev) => ({
+        ...prev,
+        [name]: sanitizeDigits(value, name.includes("phone") ? 10 : 2),
+      }));
+      setMessage({ type: "", text: "" });
+      return;
+    }
     if (name === "about" || name === "about_family") {
       const words = value.trim().split(/\s+/).filter(Boolean);
       if (/[0-9]/.test(value)) {
@@ -281,6 +296,14 @@ export default function EditProfile() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (formData.alternate_phone && !/^[0-9]{10}$/.test(formData.alternate_phone)) {
+      setMessage({ type: "error", text: "Alternate Phone must contain exactly 10 digits." });
+      return;
+    }
+    if (formData.contact_phone && !/^[0-9]{10}$/.test(formData.contact_phone)) {
+      setMessage({ type: "error", text: "Contact Person Phone must contain exactly 10 digits." });
+      return;
+    }
     if (/[0-9]/.test(formData.about) || /[0-9]/.test(formData.about_family)) {
       setMessage({
         type: "error",
@@ -459,17 +482,6 @@ export default function EditProfile() {
                   value={formData.date_of_birth}
                   onChange={handleChange}
                   required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Religion</label>
-                <input
-                  type="text"
-                  name="religion"
-                  value={formData.religion}
-                  onChange={handleChange}
-                  placeholder="e.g. Hindu, Christian, Muslim"
                 />
               </div>
 
@@ -657,22 +669,22 @@ export default function EditProfile() {
 
               <div className="form-group">
                 <label>No. of Brothers</label>
-                <input type="number" min="0" name="brothers" value={formData.brothers} onChange={handleChange} />
+                <input type="number" inputMode="numeric" min="0" name="brothers" value={formData.brothers} onChange={handleChange} />
               </div>
 
               <div className="form-group">
                 <label>Married Brothers</label>
-                <input type="number" min="0" name="married_brothers" value={formData.married_brothers} onChange={handleChange} />
+                <input type="number" inputMode="numeric" min="0" name="married_brothers" value={formData.married_brothers} onChange={handleChange} />
               </div>
 
               <div className="form-group">
                 <label>No. of Sisters</label>
-                <input type="number" min="0" name="sisters" value={formData.sisters} onChange={handleChange} />
+                <input type="number" inputMode="numeric" min="0" name="sisters" value={formData.sisters} onChange={handleChange} />
               </div>
 
               <div className="form-group">
                 <label>Married Sisters</label>
-                <input type="number" min="0" name="married_sisters" value={formData.married_sisters} onChange={handleChange} />
+                <input type="number" inputMode="numeric" min="0" name="married_sisters" value={formData.married_sisters} onChange={handleChange} />
               </div>
 
               <div className="form-group">
@@ -700,19 +712,26 @@ export default function EditProfile() {
               <div className="form-group">
                 <label>
                   Phone Number
-                  {review.phoneVerified && (
+                  {true && (
                     <span className="verified-field-badge" title="Verified phone number">
                       <span aria-hidden="true">✓</span> Verified
                     </span>
                   )}
                 </label>
-                <input className="verified-readonly-field" type="text" name="phone" value={formData.phone || ""} readOnly />
+                <input
+                  className="verified-readonly-field"
+                  type="text"
+                  name="phone"
+                  value={formData.phone || ""}
+                  readOnly
+                  aria-readonly="true"
+                />
               </div>
 
               <div className="form-group">
                 <label htmlFor="email">
                   Email Address
-                  {review.emailVerified && (
+                  {true && (
                     <span className="verified-field-badge" title="Verified email address">
                       <span aria-hidden="true">✓</span> Verified
                     </span>
@@ -725,12 +744,13 @@ export default function EditProfile() {
                   name="email"
                   value={formData.email || ""}
                   readOnly
+                  aria-readonly="true"
                 />
               </div>
 
               <div className="form-group">
                 <label>Alternate Phone</label>
-                <input type="text" name="alternate_phone" value={formData.alternate_phone} onChange={handleChange} />
+                <input type="tel" inputMode="numeric" pattern="[0-9]{10}" maxLength={10} name="alternate_phone" value={formData.alternate_phone} onChange={handleChange} />
               </div>
 
               <div className="form-group">
@@ -745,7 +765,7 @@ export default function EditProfile() {
 
               <div className="form-group">
                 <label>Contact Person Phone</label>
-                <input type="text" name="contact_phone" value={formData.contact_phone} onChange={handleChange} />
+                <input type="tel" inputMode="numeric" pattern="[0-9]{10}" maxLength={10} name="contact_phone" value={formData.contact_phone} onChange={handleChange} />
               </div>
             </div>
 

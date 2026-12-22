@@ -108,7 +108,6 @@ export default function MyProfile() {
     full_name: "Full Name",
     gender: "Gender",
     date_of_birth: "Date of Birth",
-    religion: "Religion",
     caste: "Caste",
     birth_star: "Birth Star",
     marital_status: "Marital Status",

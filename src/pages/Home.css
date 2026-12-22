@@ -282,6 +282,11 @@
   font-weight: 600;
 }
 
+.hero-looking-for-wrapper {
+  flex: 1 1 100%;
+  width: 100%;
+}
+
 .hero-select-wrapper span {
   display: block;
   margin-bottom: 0.25rem;
@@ -1429,35 +1434,34 @@
   }
 }
 
-/* Keep the homepage menu aligned and readable on touch screens. These
-   selectors override the desktop homepage navigation styles in App.css. */
+/* Keep the shared menu aligned and readable on touch screens. */
 @media (max-width: 768px), (hover: none) and (pointer: coarse) {
-  .App.home-page .wn-navbar {
+  .wn-navbar {
     width: 100%;
-    min-height: 56px;
+    min-height: 64px;
     height: auto;
     padding: 6px 12px;
     gap: 8px;
     background: rgba(17, 18, 12, 0.9);
   }
 
-  .App.home-page .wn-nav-brand {
+  .wn-nav-brand {
     flex: 0 0 auto;
   }
 
-  .App.home-page .wn-menu-toggle {
+  .wn-menu-toggle {
     color: #fff;
     background: transparent;
   }
 
-  .App.home-page .wn-logo-graphic,
-  .App.home-page .wn-logo-img {
-    width: 42px;
-    height: 42px;
+  .wn-logo-graphic,
+  .wn-logo-img {
+    width: 48px;
+    height: 48px;
   }
 
-  .App.home-page .wn-nav-links,
-  .App.home-page .wn-nav-links.open {
+  .wn-nav-links,
+  .wn-nav-links.open {
     position: absolute;
     top: 100%;
     right: 0;
@@ -1476,16 +1480,16 @@
     z-index: 1100;
   }
 
-  .App.home-page .wn-nav-links.open {
+  .wn-nav-links.open {
     display: flex !important;
   }
 
-  .App.home-page .wn-nav-links > li {
+  .wn-nav-links > li {
     width: 100%;
   }
 
-  .App.home-page .wn-nav-links .wn-nav-link,
-  .App.home-page .wn-nav-links .wn-mobile-search-icon {
+  .wn-nav-links .wn-nav-link,
+  .wn-nav-links .wn-mobile-search-icon {
     display: flex;
     width: 100%;
     min-height: 48px;
@@ -1501,12 +1505,12 @@
     text-shadow: none;
   }
 
-  .App.home-page .wn-nav-links .wn-active-link {
+  .wn-nav-links .wn-active-link {
     color: #008244;
     background: #f3faf6;
   }
 
-  .App.home-page .wn-nav-links .wn-mobile-login-link {
+  .wn-nav-links .wn-mobile-login-link {
     color: #008244 !important;
   }
 }

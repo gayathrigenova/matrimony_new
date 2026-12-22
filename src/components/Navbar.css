@@ -364,6 +364,32 @@
   background: #008244;
 }
 
+.wn-register-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 39px;
+  padding: 0 21px;
+  border: 1px solid #00ab5b;
+  border-radius: 25px;
+  background: #00ab5b;
+  color: #ffffff;
+  font-family: 'Poppins', sans-serif;
+  font-size: 0.83rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  transition: all 0.25s ease;
+}
+
+.wn-register-btn:hover {
+  border-color: #008244;
+  background: #008244;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.18);
+}
+
 .wn-profile-avatar-button {
   width: auto;
   height: 42px;
@@ -489,6 +515,21 @@
   font-family: inherit;
   font-size: 1rem;
   cursor: pointer;
+}
+
+.wn-mobile-register-link {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.8rem 1.5rem;
+  border-top: 2px solid #e2f5ec;
+  border-bottom: 1px solid #f1f1f1;
+  background: #00ab5b;
+  color: #ffffff !important;
+  font-size: 1rem;
+  font-weight: 700 !important;
+  text-align: center;
+  text-shadow: none;
 }
 
 /* Mobile search icon — hidden on desktop */
@@ -676,52 +717,6 @@
   .wn-navbar { min-height: 80px; padding: 0.7rem 1rem; }
   .wn-brand-text h2 { font-size: 1.4rem; }
   .wn-sub-text { font-size: 0.65rem; }
-}
-
-/* Homepage navigation follows the compact reference banner header. */
-.App.home-page .wn-navbar {
-  min-height: 70px;
-  height: 70px;
-  padding: 0 3%;
-  gap: 0;
-  background: rgba(17, 18, 12, 0.84);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-
-.App.home-page .wn-nav-brand { flex: 0 0 52px; }
-.App.home-page .wn-logo-graphic { width: 48px; height: 48px; }
-.App.home-page .wn-logo-img { width: 48px; height: 48px; margin: 0; }
-.App.home-page .wn-nav-links {
-  flex: 0 0 auto;
-  justify-content: flex-start;
-  gap: 24px;
-  margin-left: clamp(64px, 5vw, 80px);
-}
-.App.home-page .wn-nav-link { font-size: 0.86rem; }
-.App.home-page .wn-nav-actions {
-  gap: 10px;
-  margin-left: auto;
-}
-.App.home-page .wn-search-form input {
-  width: 180px;
-  height: 32px;
-  padding: 0 12px 0 34px;
-  font-size: 0.72rem;
-}
-.App.home-page .wn-search-form input:focus { width: 190px; }
-.App.home-page .wn-search-icon { left: 11px; }
-.App.home-page .wn-login-btn { min-height: 32px; padding: 0 16px; font-size: 0.75rem; background: #00a85a; border-radius: 7px; }
-.App.home-page .wn-login-btn:hover { background: #008244; }
-.App.home-page .wn-notification-button { width: 34px; height: 34px; }
-.App.home-page .wn-profile-avatar-image { width: 34px; height: 34px; flex-basis: 34px; }
-.App.home-page .wn-profile-greeting { font-size: 0.76rem; }
-.App.home-page .wn-profile-avatar-button { gap: 7px; }
-
-@media (max-width: 1100px) and (min-width: 769px) {
-  .App.home-page .wn-navbar { padding-inline: 24px; gap: 12px; }
-  .App.home-page .wn-nav-links { gap: 14px; margin-left: 28px; }
-  .App.home-page .wn-search-form input { width: 150px; }
 }
 
 /* ================================
@@ -1000,20 +995,6 @@
 }
 
 /* ================================
-   DASHBOARD NAVBAR
-================================ */
-
-.App.client-dashboard-page .wn-navbar {
-  background: rgba(20, 25, 22, 0.42);
-
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-
-  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
-}
-
-/* ================================
    TABLET
 ================================ */
 
@@ -1170,9 +1151,6 @@
     color: #a21d4b;
   }
 
-  .App.client-dashboard-page .wn-navbar {
-    background: rgba(255, 255, 255, 0.96);
-  }
 }
 
 /* ================================
@@ -1240,27 +1218,27 @@
 }
 
 .wn-navbar .wn-nav-brand {
-  flex: 0 0 48px;
-  width: 48px;
+  flex: 0 0 56px;
+  width: 56px;
   margin: 0;
 }
 
 .wn-navbar .wn-logo-graphic,
 .wn-navbar .wn-logo-img {
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   margin: 0;
 }
 
 .App.home-page .wn-navbar .wn-nav-brand {
-  flex: 0 0 48px;
-  width: 48px;
+  flex: 0 0 56px;
+  width: 56px;
 }
 
 .App.home-page .wn-navbar .wn-logo-graphic,
 .App.home-page .wn-navbar .wn-logo-img {
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   margin: 0;
 }
 
@@ -1293,39 +1271,39 @@
 
 @media (max-width: 768px), (hover: none) and (pointer: coarse) {
   .wn-navbar {
-    min-height: 56px;
-    height: 56px;
+    min-height: 64px;
+    height: 64px;
     gap: 8px;
     padding: 6px 12px;
   }
 
   .App.home-page .wn-navbar {
-    min-height: 56px;
-    height: 56px;
+    min-height: 64px;
+    height: 64px;
   }
 
   .wn-nav-brand {
-    flex-basis: 42px;
+    flex-basis: 48px;
   }
 
   .App.home-page .wn-navbar .wn-nav-brand,
   .wn-navbar .wn-nav-brand {
-    flex: 0 0 42px;
-    width: 42px;
+    flex: 0 0 48px;
+    width: 48px;
   }
 
   .wn-logo-graphic,
   .wn-logo-img {
-    width: 42px;
-    height: 42px;
+    width: 48px;
+    height: 48px;
   }
 
   .App.home-page .wn-navbar .wn-logo-graphic,
   .App.home-page .wn-navbar .wn-logo-img,
   .wn-navbar .wn-logo-graphic,
   .wn-navbar .wn-logo-img {
-    width: 42px;
-    height: 42px;
+    width: 48px;
+    height: 48px;
   }
 
   .wn-menu-toggle {
@@ -1369,4 +1347,79 @@
     width: 100%;
     min-height: 48px;
   }
+}
+
+/* Final shared values keep the Home Page navbar identical on every route. */
+.wn-navbar {
+  min-height: 80px;
+  height: 80px;
+  gap: 0;
+  padding: 0 3%;
+  background: rgba(17, 18, 12, 0.84);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.wn-nav-links {
+  flex: 0 0 auto;
+  justify-content: flex-start;
+  gap: 28px;
+  margin: 0 0 0 clamp(64px, 5vw, 80px);
+}
+
+.wn-nav-link { font-size: 0.95rem; }
+.wn-nav-actions { gap: 10px; margin-left: auto; }
+.wn-search-form input {
+  width: 180px;
+  height: 32px;
+  padding: 0 12px 0 34px;
+  border: 1px solid #b8b8b8;
+  font-size: 0.72rem;
+}
+.wn-search-form input:focus { width: 190px; }
+.wn-search-icon { left: 11px; }
+
+.wn-login-btn,
+.wn-register-btn {
+  min-height: 32px;
+  padding: 0 16px;
+  border-radius: 7px;
+  background: #00a85a;
+  font-size: 0.75rem;
+}
+
+.wn-login-btn:hover,
+.wn-register-btn:hover { background: #008244; }
+.wn-notification-button { width: 34px; height: 34px; }
+.wn-profile-avatar-image { width: 34px; height: 34px; flex-basis: 34px; }
+.wn-profile-greeting { font-size: 0.76rem; }
+.wn-profile-avatar-button { gap: 7px; }
+
+@media (max-width: 1100px) and (min-width: 769px) {
+  .wn-navbar { gap: 12px; padding-inline: 24px; }
+  .wn-nav-links { gap: 14px; margin-left: 28px; }
+  .wn-nav-link { font-size: 0.86rem; }
+  .wn-search-form input { width: 150px; }
+}
+
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  .wn-navbar {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    min-height: 64px;
+    height: 64px;
+    gap: 0;
+    padding: 0 3%;
+    background: rgba(17, 18, 12, 0.84);
+  }
+
+  .wn-nav-brand { flex: 0 0 48px; width: 48px; }
+  .wn-nav-brand .wn-logo-graphic,
+  .wn-nav-brand .wn-logo-img { width: 48px; height: 48px; }
+}
+
+@media (max-width: 480px) {
+  .wn-navbar { min-height: 64px; height: 64px; padding: 0 3%; }
 }

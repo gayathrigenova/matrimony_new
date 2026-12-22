@@ -2,6 +2,7 @@ from datetime import date
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -358,3 +359,80 @@ class InterestWorkflowTests(TestCase):
         )
         self.assertEqual(len(callbacks), 1)
         send_sms.assert_called_once_with(self.receiver_profile.pk, self.sender.pk)
+
+    def test_accepting_interest_emails_sender_once_after_successful_acceptance(self):
+        with patch("registrations.views.send_interest_received_sms"):
+            with self.captureOnCommitCallbacks(execute=True):
+                sent = self.client.post(
+                    f"/api/registrations/{self.receiver_profile.pk}/interest/",
+                    format="json",
+                )
+
+        self.assertEqual(sent.status_code, 201)
+        interest = Interest.objects.get(sender=self.sender, receiver=self.receiver)
+        self.client.force_authenticate(self.receiver)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            accepted = self.client.post(
+                f"/api/registrations/interest/{interest.pk}/update/",
+                {"action": "accept"},
+                format="json",
+            )
+
+        self.assertEqual(accepted.status_code, 200)
+        self.assertEqual(accepted.data["status"], Interest.Status.ACCEPTED)
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, [self.sender.email])
+        self.assertEqual(
+            message.subject,
+            "Your Interest Has Been Accepted – Keralakkara Matrimony",
+        )
+        self.assertIn("Dear Sender", message.body)
+        self.assertIn("Receiver has accepted your interest request", message.body)
+        self.assertIn("interest-sender@example.com", message.to)
+        self.assertEqual(len(message.alternatives), 1)
+        self.assertIn("Keralakkara Matrimony Team", message.alternatives[0][0])
+        self.assertIn("Verified Profiles", message.alternatives[0][0])
+
+        duplicate = self.client.post(
+            f"/api/registrations/interest/{interest.pk}/update/",
+            {"action": "accept"},
+            format="json",
+        )
+        self.assertEqual(duplicate.status_code, 409)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_declining_interest_does_not_send_acceptance_email(self):
+        interest = Interest.objects.create(sender=self.sender, receiver=self.receiver)
+        self.client.force_authenticate(self.receiver)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            declined = self.client.post(
+                f"/api/registrations/interest/{interest.pk}/update/",
+                {"action": "decline"},
+                format="json",
+            )
+
+        self.assertEqual(declined.status_code, 200)
+        self.assertEqual(declined.data["status"], Interest.Status.DECLINED)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_email_failure_does_not_roll_back_accepted_interest(self):
+        interest = Interest.objects.create(sender=self.sender, receiver=self.receiver)
+        self.client.force_authenticate(self.receiver)
+
+        with self.assertLogs("notifications.emailing", level="ERROR"):
+            with patch(
+                "notifications.emailing.EmailMultiAlternatives.send",
+                side_effect=OSError("email backend unavailable"),
+            ), self.captureOnCommitCallbacks(execute=True):
+                accepted = self.client.post(
+                    f"/api/registrations/interest/{interest.pk}/update/",
+                    {"action": "accept"},
+                    format="json",
+                )
+
+        self.assertEqual(accepted.status_code, 200)
+        interest.refresh_from_db()
+        self.assertEqual(interest.status, Interest.Status.ACCEPTED)

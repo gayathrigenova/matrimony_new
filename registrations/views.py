@@ -59,7 +59,7 @@ from .serializers import (
     MessageSerializer,
 )
 from adminpanel.models import ProfileChange, ProfileVerification
-from notifications.emailing import notify_profile_update
+from notifications.emailing import notify_client_interest_accepted, notify_profile_update
 from .verification import (
     VerificationDeliveryError,
     send_email_otp,
@@ -1879,7 +1879,8 @@ class MyProfileView(
     def perform_update(self, serializer):
         registration = serializer.instance
         values = dict(serializer.validated_data)
-        email = values.pop("email", None)
+        values.pop("phone", None)
+        values.pop("email", None)
         files = {
             key: values.pop(key)
             for key in (
@@ -1895,8 +1896,6 @@ class MyProfileView(
             if key in {field.name for field in Registration._meta.concrete_fields}
             and key not in {"user", "id"}
         }
-        if email is not None:
-            values["email"] = email
 
         uploaded_files = []
         replaced_pending_files = []
@@ -2420,6 +2419,25 @@ class UpdateInterestView(APIView):
                 )
                 interest.is_read = True
                 interest.save(update_fields=["status", "is_read", "updated_at"])
+                if action == "accept":
+                    sender_name = (
+                        Registration.objects.filter(user=interest.sender)
+                        .values_list("full_name", flat=True)
+                        .first()
+                    ) or interest.sender.full_name or "Member"
+                    accepted_member_name = (
+                        Registration.objects.filter(user=interest.receiver)
+                        .values_list("full_name", flat=True)
+                        .first()
+                    ) or interest.receiver.full_name or "A member"
+                    transaction.on_commit(
+                        lambda: notify_client_interest_accepted(
+                            interest.sender.email,
+                            sender_name,
+                            accepted_member_name,
+                        ),
+                        robust=True,
+                    )
         except Interest.DoesNotExist:
             return Response(
                 {

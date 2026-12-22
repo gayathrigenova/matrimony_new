@@ -18,6 +18,11 @@
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
+.premium-profile-info-card--horoscope {
+  min-height: 150px;
+  padding: 18px;
+}
+
 .premium-profile-info-action {
   width: fit-content;
   padding: 0;

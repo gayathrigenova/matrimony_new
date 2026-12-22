@@ -463,7 +463,13 @@ function AuthProfileCard({ profile, navigate }) {
         ) : null}
         {profile.caste ? <span>{profile.caste}</span> : null}
         {profile.birth_star ? <span>{profile.birth_star}</span> : null}
-        <button type="button" onClick={() => navigate(`/profiles/${profile.id}`)}>
+        <button
+          type="button"
+          onClick={() => navigate(
+            `/profiles/${profile.id}`,
+            { state: { from: "/search", backLabel: "Search" } },
+          )}
+        >
           View Profile
         </button>
       </div>

@@ -8,7 +8,6 @@ const CHANGE_FIELD_LABELS = {
   full_name: "Full Name",
   gender: "Gender",
   date_of_birth: "Date of Birth",
-  religion: "Religion",
   caste: "Caste",
   birth_star: "Birth Star",
   marital_status: "Marital Status",
@@ -645,7 +644,6 @@ export default function RegistrationReview() {
           label="Date of Birth"
           value={data.date_of_birth}
         />
-        <Info label="Religion" value={data.religion} />
         <Info label="Caste" value={data.caste} />
         <Info label="Birth Star" value={data.birth_star} />
         <Info

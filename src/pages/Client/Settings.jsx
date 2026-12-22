@@ -189,9 +189,10 @@ export default function Settings() {
               <div className="form-group">
                 <label>Primary Phone Number</label>
                 <input
-                  type="text"
+                  type="tel"
                   value={accountData.phone}
-                  onChange={(e) => setAccountData({ ...accountData, phone: e.target.value })}
+                  readOnly
+                  inputMode="numeric"
                 />
               </div>
             </div>

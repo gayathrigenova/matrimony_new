@@ -24,7 +24,6 @@ export default function Registration() {
     birth_star: previousFormData.birth_star || prefill.registration?.birth_star || "",
     maritalStatus: previousFormData.maritalStatus || "",
     caste: previousFormData.caste || "",
-    religion: previousFormData.religion || "",
     source: previousFormData.source || "",
   });
 
@@ -54,7 +53,6 @@ export default function Registration() {
       birth_star: formData.birth_star,
       marital_status: formData.maritalStatus,
       caste: formData.caste,
-      religion: formData.religion,
       source: formData.source,
     };
 
@@ -144,19 +142,6 @@ export default function Registration() {
                 <option value="Male">Male</option>
                 <option value="Female">Female</option>
               </select>
-            </div>
-
-            {/* RELIGION */}
-            <div className="registration-form-group">
-              <label>Religion *</label>
-              <input
-                type="text"
-                name="religion"
-                placeholder="Enter Religion"
-                value={formData.religion}
-                onChange={handleChange}
-                required
-              />
             </div>
 
             {/* DATE OF BIRTH */}

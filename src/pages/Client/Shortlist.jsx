@@ -127,7 +127,10 @@ export default function Shortlist() {
                 <div className="shortlist-card-footer">
                   <button
                     className="btn-shortlist-view"
-                    onClick={() => navigate(`/search-matches/${item.profile_id}`)}
+                    onClick={() => navigate(
+                      `/profiles/${item.profile_id}`,
+                      { state: { from: "/shortlist", backLabel: "Shortlist" } },
+                    )}
                   >
                     View Profile
                   </button>

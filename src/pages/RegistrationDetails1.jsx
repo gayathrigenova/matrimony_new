@@ -18,7 +18,6 @@ export default function RegistrationDetails1() {
 
   const [formData, setFormData] = useState(() => ({
     educationLevel: "",
-    education: "",
     highestEducation: "",
     occupationLevel: "",
     occupation: "",
@@ -59,7 +58,6 @@ export default function RegistrationDetails1() {
 
       // Education
       education_level: formData.educationLevel,
-      education: formData.education,
       highest_education: formData.highestEducation,
 
       // Occupation
@@ -153,21 +151,6 @@ export default function RegistrationDetails1() {
                   <option key={level} value={level}>{level}</option>
                 ))}
               </select>
-            </div>
-
-            {/* Education */}
-            <div className="rd1-field">
-              <label htmlFor="education">Education <span>*</span></label>
-
-              <input
-                type="text"
-                id="education"
-                name="education"
-                placeholder="Enter Education"
-                value={formData.education}
-                onChange={handleChange}
-                required
-              />
             </div>
 
             {/* Highest Education */}

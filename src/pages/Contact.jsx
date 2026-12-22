@@ -4,6 +4,7 @@ import { API_URL, readApiResponse } from '../api.js';
 import { Headphones, Mail, MapPin, Phone } from 'lucide-react';
 import RegistrationAssistance from "../components/RegistrationAssistance";
 import { Link } from "react-router-dom";
+import { sanitizeDigits } from "../utils/numericInput.js";
 
 export default function Contact() {
   const [formData, setFormData] = useState({ name: '', email: '', phone: '', subject: '', message: '' });
@@ -13,13 +14,20 @@ export default function Contact() {
   const submissionInProgress = useRef(false);
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const value = e.target.name === "phone"
+      ? sanitizeDigits(e.target.value, 10)
+      : e.target.value;
+    setFormData({ ...formData, [e.target.name]: value });
     setSubmitError('');
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submissionInProgress.current) return;
+    if (!/^[0-9]{10}$/.test(formData.phone)) {
+      setSubmitError("Enter a valid 10-digit mobile number.");
+      return;
+    }
 
     submissionInProgress.current = true;
     setSubmitting(true);
@@ -104,7 +112,17 @@ export default function Contact() {
                 </div>
                 <div className="cf-group">
                   <label>Mobile Number</label>
-                  <input type="tel" name="phone" placeholder="Your mobile number" value={formData.phone} onChange={handleChange} required />
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    pattern="[0-9]{10}"
+                    maxLength={10}
+                    name="phone"
+                    placeholder="Your mobile number"
+                    value={formData.phone}
+                    onChange={handleChange}
+                    required
+                  />
                 </div>
               </div>
               <div className="cf-group">
@@ -129,7 +147,6 @@ export default function Contact() {
 
       </div>
 
-      <RegistrationAssistance variant="inline" />
     </>
   );
 }

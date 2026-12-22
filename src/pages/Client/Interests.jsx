@@ -1,5 +1,5 @@
 import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../../api.js";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
@@ -9,8 +9,9 @@ import "./Interests.css";
 
 export default function Interests() {
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const [activeTab, setActiveTab] = useState("received");
+  const [activeTab, setActiveTab] = useState(location.state?.activeTab || "received");
 
   const [receivedInterests, setReceivedInterests] = useState([]);
   const [sentInterests, setSentInterests] = useState([]);
@@ -502,7 +503,8 @@ export default function Interests() {
                       className="btn-cancel"
                       onClick={() =>
                         navigate(
-                          `/search-matches/${item.profile_id}`
+                          `/profiles/${item.profile_id}`,
+                          { state: { from: "/interests", activeTab, backLabel: "Interests" } }
                         )
                       }
                     >

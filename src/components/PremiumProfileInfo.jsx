@@ -148,7 +148,7 @@ export default function PremiumProfileInfo({ profileId, profile = null }) {
       </div>
 
       {canViewHoroscope ? (
-        <div className="premium-profile-info-card">
+        <div className="premium-profile-info-card premium-profile-info-card--horoscope">
           <span className="premium-profile-info-label">Horoscope</span>
           {!horoscopeAvailable ? (
             <span className="premium-profile-info-muted">
@@ -186,7 +186,7 @@ export default function PremiumProfileInfo({ profileId, profile = null }) {
         </div>
       ) : (
         <Link
-          className="premium-profile-info-card"
+          className="premium-profile-info-card premium-profile-info-card--horoscope"
           to="/membership"
           aria-label="Upgrade membership to view this horoscope"
         >

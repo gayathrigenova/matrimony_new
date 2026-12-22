@@ -81,7 +81,7 @@
   font-size: 3rem;
   font-weight: 700;
   margin-bottom: 0.5rem;
-  color: #00ab5b;
+  color: #075c35;
 }
 
 .search-banner-content p {
@@ -129,7 +129,7 @@
   min-height: 46px;
   height: 46px;
   padding: 0 1rem;
-  border: 1px solid #000;
+  border: 1px solid #b8b8b8;
   border-radius: 8px;
   font-size: 0.95rem;
   color: #333;
@@ -180,7 +180,7 @@
   height: 46px;
   min-height: 46px;
   padding: 0 1rem;
-  border: 1px solid #000;
+  border: 1px solid #b8b8b8;
   border-radius: 8px;
   color: #333;
   background: #fff;
@@ -198,6 +198,16 @@
   background: #f5f5f5;
   color: #888;
   cursor: not-allowed;
+}
+
+.search-filter-card .filter-group select,
+.search-filter-card .filter-multi-trigger {
+  border-color: #b8b8b8;
+}
+
+.search-filter-card .filter-group select.is-invalid,
+.search-filter-card .filter-multi-trigger.is-invalid {
+  border-color: #dc2626;
 }
 
 .filter-multi-summary {

@@ -1996,6 +1996,33 @@ class AuthenticatedProfileApiTests(TestCase):
         self.media_override.disable()
         self.media_dir.cleanup()
 
+    def test_verified_phone_and_email_cannot_be_updated_by_client_profile_api(self):
+        self.registration.phone = "9876543210"
+        self.registration.phone_verified = True
+        self.registration.email_verified = True
+        self.registration.save(
+            update_fields=["phone", "phone_verified", "email_verified"]
+        )
+        self.client.force_authenticate(self.user)
+
+        response = self.client.patch(
+            "/api/registrations/my-profile/",
+            {
+                "phone": "9123456789",
+                "email": "changed@example.com",
+                "full_name": "Updated Name",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.registration.refresh_from_db()
+        self.user.refresh_from_db()
+        self.assertEqual(self.registration.phone, "9876543210")
+        self.assertEqual(self.user.email, "api-admin@example.com")
+        self.assertTrue(self.registration.phone_verified)
+        self.assertTrue(self.registration.email_verified)
+
     def test_profile_completion_uses_required_fields_and_saved_pending_updates(self):
         required_values = {
             "religion": "Hindu",

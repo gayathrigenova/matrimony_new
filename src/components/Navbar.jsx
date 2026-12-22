@@ -131,6 +131,7 @@ export default function Navbar() {
     { name: 'Search', path: '/search' },
     ...(isClientLoggedIn ? [{ name: 'My Profile', path: '/profile' }] : []),
     { name: 'Membership', path: '/membership' },
+    { name: 'Register', path: '/registration' },
     { name: 'Contact Us', path: '/contact' },
   ];
 
@@ -169,7 +170,7 @@ export default function Navbar() {
     }
 
     if (!hasClientSession()) {
-      const returnTo = `/profiles?matrimony_id=${encodeURIComponent(matrimonyId)}`;
+      const returnTo = "/search";
       setSearchOpen(false);
       navigate("/login", { state: { returnTo } });
       return;
@@ -296,9 +297,11 @@ export default function Navbar() {
               </button>
             )
           ) : (
-            <NavLink to="/login" className="wn-nav-link wn-mobile-login-link" onClick={handleNavClick}>
-              👤 Login
-            </NavLink>
+            <>
+              <NavLink to="/login" className="wn-nav-link wn-mobile-login-link" onClick={handleNavClick}>
+                👤 Login
+              </NavLink>
+            </>
           )}
         </li>
       </ul>
@@ -432,9 +435,11 @@ export default function Navbar() {
             </button>
           )
         ) : (
-          <NavLink to="/login" className="wn-login-btn" onClick={handleNavClick}>
-            <span className="wn-login-icon">👤</span> Login
-          </NavLink>
+          <>
+            <NavLink to="/login" className="wn-login-btn" onClick={handleNavClick}>
+              <span className="wn-login-icon">👤</span> Login
+            </NavLink>
+          </>
         )}
       </div>
     </nav>

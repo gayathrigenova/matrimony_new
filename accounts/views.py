@@ -313,6 +313,11 @@ class UpdateAccountView(APIView):
 
         if phone is not None:
             phone = phone.strip()
+            if phone and not phone.isdigit():
+                return Response(
+                    {"detail": "Phone number must contain digits only."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             if phone and Registration.objects.filter(
                 phone__iexact=phone
             ).exclude(user=user).exists():
@@ -329,6 +334,13 @@ class UpdateAccountView(APIView):
 
         with transaction.atomic():
             registration = user.registrations.order_by("-created_at").first()
+            if (
+                registration
+                and registration.phone_verified
+                and phone is not None
+                and phone != registration.phone
+            ):
+                phone = registration.phone
             is_approved_registration = bool(
                 registration
                 and registration.status in (

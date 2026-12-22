@@ -11,7 +11,6 @@ import Registration from "./pages/Registration";
 import Login from "./pages/Login";
 import Contact from "./pages/Contact";
 import FAQ from "./pages/FAQ";
-import Profiles from "./pages/Profile";
 import PublicProfileDetails from "./pages/ProfileDetails";
 
 import RegistrationDetails from "./pages/RegistrationDetails1";
@@ -124,8 +123,8 @@ function AppLayout() {
           <Route path="/login" element={<Login />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/faq" element={<FAQ />} />
-          <Route path="/profiles" element={<ClientOnlyRoute><Profiles /></ClientOnlyRoute>} />
-          <Route path="/profiles/:id" element={<ClientOnlyRoute><PublicProfileDetails /></ClientOnlyRoute>} />
+          <Route path="/profiles" element={<Navigate to="/search" replace />} />
+          <Route path="/profiles/:id" element={<PublicProfileDetails />} />
 
           {/* Registration Steps */}
           <Route path="/registration-details" element={<RegistrationDetails />} />

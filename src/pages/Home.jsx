@@ -26,9 +26,9 @@ import {
   readApiResponse,
 } from "../api.js";
 import { useContentProtection } from "../hooks/useContentProtection";
+import { sanitizeDigits } from "../utils/numericInput.js";
 
 export default function Home() {
-  const [gender, setGender] = useState('male');
   const [lookingFor, setLookingFor] = useState('female');
   const [activeFilter, setActiveFilter] = useState('all');
   const [profiles, setProfiles] = useState([]);
@@ -125,13 +125,21 @@ export default function Home() {
   }, []);
 
   const handleFormChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const value = e.target.name === "phone"
+      ? sanitizeDigits(e.target.value, 10)
+      : e.target.value;
+    setFormData({ ...formData, [e.target.name]: value });
     if (e.target.name === "phone") setPhoneError("");
   };
 
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     setPhoneError("");
+    const phoneDigits = sanitizeDigits(formData.phone, 10);
+    if (!/^[0-9]{10}$/.test(phoneDigits)) {
+      setPhoneError("Enter a valid 10-digit mobile number.");
+      return;
+    }
     setCheckingPhone(true);
     try {
       const response = await fetch(`${API_URL}/registrations/availability/`, {
@@ -149,7 +157,7 @@ export default function Home() {
       state: {
         name: formData.name,
         phone: formData.phone,
-        gender: gender === 'male' ? 'Male' : 'Female',
+        gender: lookingFor === 'male' ? 'Male' : 'Female',
       }
     });
   };
@@ -184,14 +192,7 @@ export default function Home() {
             </div>
             <form onSubmit={handleRegisterSubmit}>
               <div className="hero-form-row">
-                <label className="hero-select-wrapper">
-                  <span>I am</span>
-                  <select value={gender} onChange={(event) => setGender(event.target.value)}>
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                  </select>
-                </label>
-                <label className="hero-select-wrapper">
+                <label className="hero-select-wrapper hero-looking-for-wrapper">
                   <span>Looking for</span>
                   <select value={lookingFor} onChange={(event) => setLookingFor(event.target.value)}>
                     <option value="female">Female</option>
@@ -210,7 +211,17 @@ export default function Home() {
               <div className="hero-form-row">
                 <div className="phone-input-group">
                   <span className="country-code">🇮🇳 +91</span>
-                  <input type="tel" name="phone" placeholder="Enter mobile number" value={formData.phone} onChange={handleFormChange} required />
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    pattern="[0-9]{10}"
+                    maxLength={10}
+                    name="phone"
+                    placeholder="Enter mobile number"
+                    value={formData.phone}
+                    onChange={handleFormChange}
+                    required
+                  />
                 </div>
               </div>
 
@@ -270,6 +281,7 @@ export default function Home() {
                 key={profile.id}
                 className={`profile-card${profile.is_highlighted ? " profile-card--highlighted" : ""}`}
                 to={`/profiles/${profile.id}`}
+                state={{ from: "/", backLabel: "Home" }}
                 aria-label={`View ${profile.full_name}'s profile`}
               >
                 <FeaturedProfilePhoto

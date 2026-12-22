@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../api.js";
 import PremiumProfileInfo from "../components/PremiumProfileInfo";
 import WatermarkedProfilePhoto from "../components/WatermarkedProfilePhoto";
@@ -11,6 +11,8 @@ import { useContentProtection } from "../hooks/useContentProtection";
 
 export default function ProfileDetails() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const routeLocation = useLocation();
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
   const [loadedId, setLoadedId] = useState(null);
@@ -20,6 +22,22 @@ export default function ProfileDetails() {
   const touchStartX = useRef(null);
   const loading = loadedId !== id;
   const photoFailed = photoFailureFor === id;
+
+  const goBack = () => {
+    if (routeLocation.state?.from) {
+      navigate(routeLocation.state.from, {
+        state: routeLocation.state.activeTab
+          ? { activeTab: routeLocation.state.activeTab }
+          : undefined,
+      });
+      return;
+    }
+    if (window.history.length > 1) {
+      navigate(-1);
+      return;
+    }
+    navigate("/");
+  };
 
   useContentProtection({ enabled: true });
 
@@ -89,15 +107,15 @@ export default function ProfileDetails() {
           <p className="public-profile-error" role="alert">
             {error || "Published profile not found."}
           </p>
-          <Link className="public-profile-back-link" to="/profiles">
-            ← Back to Profiles
-          </Link>
+          <button className="public-profile-back-link" type="button" onClick={goBack}>
+            ← Back to {routeLocation.state?.backLabel || "Profiles"}
+          </button>
         </div>
       </main>
     );
   }
 
-  const location = [profile.city, profile.district, profile.state]
+  const profileLocation = [profile.city, profile.district, profile.state]
     .filter(Boolean)
     .join(", ");
   const summaryDetails = [
@@ -105,10 +123,9 @@ export default function ProfileDetails() {
     ["Gender", profile.gender],
     ["Height", profile.height],
     ["Marital status", profile.marital_status],
-    ["Religion", profile.religion],
     ["Caste", profile.caste],
     ["Birth star", profile.birth_star],
-    ["Location", location],
+    ["Location", profileLocation],
     ["Date of birth", profile.date_of_birth],
     [
       "Disability",
@@ -142,9 +159,9 @@ export default function ProfileDetails() {
   return (
     <main className="public-profile-page">
       <div className="public-profile-breadcrumb">
-        <Link className="public-profile-back-link" to="/profiles">
-          ← Back to Profiles
-        </Link>
+        <button className="public-profile-back-link" type="button" onClick={goBack}>
+          ← Back to {routeLocation.state?.backLabel || "Profiles"}
+        </button>
       </div>
       <div className="public-profile-card">
         <div className={`public-profile-image${approvedPhotos.length > 1 ? " public-profile-image--gallery" : ""}`}>

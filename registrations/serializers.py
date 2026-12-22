@@ -661,6 +661,20 @@ class ClientProfileSerializer(serializers.ModelSerializer):
     def validate_additional_document(self, value):
         return validate_upload(value, image=False, max_bytes=10 * 1024 * 1024)
 
+    def validate_alternate_phone(self, value):
+        if value and not str(value).isdigit():
+            raise serializers.ValidationError("Alternate Phone must contain digits only.")
+        if value and len(str(value)) != 10:
+            raise serializers.ValidationError("Alternate Phone must contain exactly 10 digits.")
+        return value
+
+    def validate_contact_phone(self, value):
+        if value and not str(value).isdigit():
+            raise serializers.ValidationError("Contact Person Phone must contain digits only.")
+        if value and len(str(value)) != 10:
+            raise serializers.ValidationError("Contact Person Phone must contain exactly 10 digits.")
+        return value
+
     class Meta:
         model = Registration
 

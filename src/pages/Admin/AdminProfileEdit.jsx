@@ -4,7 +4,7 @@ import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../../api.js";
 import "./AdminProfileEdit.css";
 
 const EDITABLE_FIELDS = [
-  "full_name", "email", "gender", "date_of_birth", "religion", "caste", "birth_star",
+  "full_name", "email", "gender", "date_of_birth", "caste", "birth_star",
   "marital_status", "height", "disability", "address", "city", "district", "state",
   "education_level", "education", "highest_education", "occupation_level", "occupation",
   "company", "income", "work_location", "working_place", "phone", "alternate_phone",
@@ -18,7 +18,7 @@ const EDITABLE_FIELDS = [
 
 const LABELS = {
   full_name: "Full Name", email: "Email", gender: "Gender", date_of_birth: "Date of Birth",
-  religion: "Religion", caste: "Caste", birth_star: "Birth Star", marital_status: "Marital Status",
+  caste: "Caste", birth_star: "Birth Star", marital_status: "Marital Status",
   height: "Height", disability: "Disability", address: "Address", city: "City", district: "District",
   state: "State", education_level: "Education Level", education: "Education",
   highest_education: "Highest Education", occupation_level: "Occupation Level", occupation: "Occupation",
@@ -130,7 +130,7 @@ export default function AdminProfileEdit() {
       {error && <div className="admin-edit-alert error" role="alert">{error}</div>}
 
       <form className="admin-edit-form" onSubmit={handleSubmit}>
-        {["full_name", "email", "gender", "date_of_birth", "religion", "caste", "birth_star", "marital_status", "height", "disability"].map((field) => (
+        {["full_name", "email", "gender", "date_of_birth", "caste", "birth_star", "marital_status", "height", "disability"].map((field) => (
           <div className="admin-edit-field" key={field}>
             <label htmlFor={field}>{LABELS[field]}</label>
             {TEXTAREA_FIELDS.has(field) ? (
@@ -142,7 +142,7 @@ export default function AdminProfileEdit() {
         ))}
 
         {EDITABLE_FIELDS.filter((field) => ![
-          "full_name", "email", "gender", "date_of_birth", "religion", "caste", "birth_star",
+          "full_name", "email", "gender", "date_of_birth", "caste", "birth_star",
           "marital_status", "height", "disability", ...FILE_FIELDS,
         ].includes(field)).map((field) => (
           <div className={TEXTAREA_FIELDS.has(field) ? "admin-edit-field admin-edit-wide" : "admin-edit-field"} key={field}>

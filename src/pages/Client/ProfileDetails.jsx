@@ -1,6 +1,6 @@
 import { API_URL, fetchWithTokenRefresh } from "../../api.js";
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
 import DefaultAvatar from "../../components/DefaultAvatar";
 import ProfileInterestActions from "../../components/ProfileInterestActions";
@@ -13,6 +13,7 @@ import "./ProfileDetails.css";
 export default function ProfileDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [profile, setProfile] = useState(null);
   const [loadedId, setLoadedId] = useState(null);
@@ -79,7 +80,19 @@ export default function ProfileDetails() {
           <div className="error-box">
             <h2>Profile Unavailable</h2>
             <p>{error || "Only published profiles can be viewed."}</p>
-            <button onClick={() => navigate("/search-matches")}>Back to Search</button>
+            <button
+              onClick={() => {
+                if (location.state?.from) {
+                  navigate(location.state.from, {
+                    state: location.state.activeTab ? { activeTab: location.state.activeTab } : undefined,
+                  });
+                } else {
+                  navigate(-1);
+                }
+              }}
+            >
+              ← Back to {location.state?.backLabel || "Matches"}
+            </button>
           </div>
         </div>
       </ClientLayout>
@@ -90,8 +103,19 @@ export default function ProfileDetails() {
     <ClientLayout>
       <div className="profile-details-page">
         <div className="details-top-bar">
-          <button className="btn-back" onClick={() => navigate(-1)}>
-            ← Back to Matches
+          <button
+            className="btn-back"
+            onClick={() => {
+              if (location.state?.from) {
+                navigate(location.state.from, {
+                  state: location.state.activeTab ? { activeTab: location.state.activeTab } : undefined,
+                });
+              } else {
+                navigate(-1);
+              }
+            }}
+          >
+            ← Back to {location.state?.backLabel || "Matches"}
           </button>
         </div>
 
@@ -122,7 +146,6 @@ export default function ProfileDetails() {
               <div className="details-quick-tags">
                 {profile.age && <span className="profile-tag">{profile.age} Years</span>}
                 {profile.gender && <span className="profile-tag">{profile.gender}</span>}
-                {profile.religion && <span className="profile-tag">{profile.religion}</span>}
                 {profile.caste && <span className="profile-tag">{profile.caste}</span>}
               </div>
             </div>
@@ -139,7 +162,6 @@ export default function ProfileDetails() {
             <DetailItem label="Matrimony ID" value={profile.matrimony_id} />
             <DetailItem label="Age" value={profile.age ? `${profile.age} Years` : null} />
             <DetailItem label="Gender" value={profile.gender} />
-            <DetailItem label="Religion" value={profile.religion} />
             <DetailItem label="Caste" value={profile.caste} />
             <DetailItem label="Birth Star" value={profile.birth_star} />
             <DetailItem label="Marital Status" value={profile.marital_status} />

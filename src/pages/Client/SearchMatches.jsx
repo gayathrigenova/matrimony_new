@@ -6,6 +6,7 @@ import ClientLayout from "../../components/ClientLayout";
 import ProfileImage from "../../components/ProfileImage";
 import PremiumBadge from "../../components/PremiumBadge";
 import ProfileInterestActions from "../../components/ProfileInterestActions";
+import { sanitizeDigits } from "../../utils/numericInput.js";
 import "./SearchMatches.css";
 
 
@@ -68,11 +69,22 @@ export default function SearchMatches() {
 
   const handleFilterChange = (e) => {
     const { name, value } = e.target;
-    setFilters((prev) => ({ ...prev, [name]: value }));
+    const nextValue = name === "age_from" || name === "age_to"
+      ? sanitizeDigits(value, 2)
+      : value;
+    setFilters((prev) => ({ ...prev, [name]: nextValue }));
   };
 
   const handleSearch = (e) => {
     e.preventDefault();
+    if (filters.age_from && !/^[0-9]+$/.test(filters.age_from)) {
+      setSearchError("Age From must contain digits only.");
+      return;
+    }
+    if (filters.age_to && !/^[0-9]+$/.test(filters.age_to)) {
+      setSearchError("Age To must contain digits only.");
+      return;
+    }
     fetchMatches(filters);
   };
 
@@ -119,6 +131,8 @@ export default function SearchMatches() {
                 <label>Age From</label>
                 <input
                   type="number"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
                   min="18"
                   max="70"
                   name="age_from"
@@ -132,6 +146,8 @@ export default function SearchMatches() {
                 <label>Age To</label>
                 <input
                   type="number"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
                   min="18"
                   max="70"
                   name="age_to"
@@ -260,7 +276,6 @@ export default function SearchMatches() {
                     <div className="profile-card-tags">
                       {profile.age && <span className="profile-tag">{profile.age} Yrs</span>}
                       {profile.gender && <span className="profile-tag">{profile.gender}</span>}
-                      {profile.religion && <span className="profile-tag">{profile.religion}</span>}
                     </div>
                   </div>
                 </div>
@@ -292,7 +307,10 @@ export default function SearchMatches() {
                   <button
                     type="button"
                     className="btn-card-action btn-card-view"
-                    onClick={() => navigate(`/search-matches/${profile.id}`)}
+                    onClick={() => navigate(
+                      `/profiles/${profile.id}`,
+                      { state: { from: "/search-matches", backLabel: "Matches" } },
+                    )}
                   >
                     View Profile
                   </button>

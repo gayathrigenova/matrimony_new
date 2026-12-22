@@ -219,7 +219,8 @@
 
 .edit-horoscope-card {
   margin-bottom: 24px;
-  padding: 16px 18px;
+  min-height: 190px;
+  padding: 22px 24px;
   background: #fbfefc;
   border: 1px solid #cfe8d8;
   border-radius: 8px;
@@ -235,13 +236,13 @@
 .horoscope-card-content {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 20px;
 }
 
 .horoscope-card-visual {
-  width: 92px;
-  height: 92px;
-  flex: 0 0 92px;
+  width: 120px;
+  height: 120px;
+  flex: 0 0 120px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -392,9 +393,9 @@
     align-items: flex-start;
   }
   .horoscope-card-visual {
-    width: 72px;
-    height: 72px;
-    flex-basis: 72px;
+    width: 96px;
+    height: 96px;
+    flex-basis: 96px;
   }
   .horoscope-card-symbol {
     font-size: 34px;

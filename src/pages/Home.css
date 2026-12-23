@@ -1582,3 +1582,59 @@
     transform: none;
   }
 }
+
+/* Keep the registration form controls aligned at every viewport size. */
+.App.home-page .hero-form-card form {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.App.home-page .hero-form-card .hero-form-row {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  align-items: stretch;
+}
+
+.App.home-page .hero-form-card .hero-select-wrapper,
+.App.home-page .hero-form-card .hero-input-wrapper,
+.App.home-page .hero-form-card .phone-input-group {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.App.home-page .hero-form-card .hero-form-row input,
+.App.home-page .hero-form-card .hero-form-row select,
+.App.home-page .hero-form-card .phone-input-group .country-code {
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.App.home-page .hero-form-card .hero-register-btn {
+  box-sizing: border-box;
+  min-height: 44px;
+  margin-top: 0.1rem;
+}
+
+@media (max-width: 768px) {
+  .App.home-page .hero-form-card form {
+    width: 100%;
+    padding: 0.9rem 1rem 1rem;
+  }
+
+  .App.home-page .hero-form-card .hero-form-row {
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .App.home-page .hero-form-card .hero-form-row input,
+  .App.home-page .hero-form-card .hero-form-row select,
+  .App.home-page .hero-form-card .phone-input-group,
+  .App.home-page .hero-form-card .hero-register-btn {
+    max-width: 100%;
+  }
+}

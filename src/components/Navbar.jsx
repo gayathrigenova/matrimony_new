@@ -5,7 +5,7 @@ import './Navbar.css';
 import logo from '../assets/logo1.png';
 import { API_URL, fetchWithTokenRefresh, hasAuthenticatedSession, readApiResponse } from '../api.js';
 import { showLogoutSuccess } from '../logoutNotice.js';
-import { Bell } from "lucide-react";
+import { Bell, LogOut } from "lucide-react";
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
@@ -289,13 +289,10 @@ export default function Navbar() {
         ))}
         <li className="wn-mobile-login-item">
           {isLoggedIn ? (
-            isClientLoggedIn ? (
-              null
-            ) : (
-              <button type="button" className="wn-nav-link wn-mobile-login-link" onClick={handleLogout}>
-                Logout
-              </button>
-            )
+            <button type="button" className="wn-nav-link wn-mobile-login-link" onClick={handleLogout} disabled={isLoggingOut}>
+              <LogOut size={18} strokeWidth={2} aria-hidden="true" />
+              <span>{isLoggingOut ? 'Logging out…' : 'Logout'}</span>
+            </button>
           ) : (
             <>
               <NavLink to="/login" className="wn-nav-link wn-mobile-login-link" onClick={handleNavClick}>

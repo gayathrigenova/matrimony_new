@@ -44,6 +44,7 @@ from .models import (
     VerificationChallenge,
 )
 from .sms_notifications import send_interest_received_sms
+from notifications.emailing import notify_client_interest_received
 
 from .serializers import (
     RegistrationSerializer,
@@ -2317,6 +2318,27 @@ class SendInterestView(APIView):
             ),
             robust=True,
         )
+        if profile.email_verified:
+            sender_profile = (
+                Registration.objects.filter(
+                    user_id=request.user.pk,
+                    status=Registration.Status.PUBLISHED,
+                )
+                .order_by("-created_at")
+                .first()
+            )
+            transaction.on_commit(
+                lambda recipient=profile.user.email,
+                receiver_name=profile.full_name,
+                sender_name=sender_profile.full_name if sender_profile else "A member": (
+                    notify_client_interest_received(
+                        recipient,
+                        receiver_name,
+                        sender_name,
+                    )
+                ),
+                robust=True,
+            )
 
         return Response(
             {

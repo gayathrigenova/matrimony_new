@@ -360,6 +360,33 @@ class InterestWorkflowTests(TestCase):
         self.assertEqual(len(callbacks), 1)
         send_sms.assert_called_once_with(self.receiver_profile.pk, self.sender.pk)
 
+    def test_new_interest_emails_verified_receiver_once_and_preserves_sms(self):
+        self.receiver_profile.email_verified = True
+        self.receiver_profile.save(update_fields=["email_verified"])
+        with (
+            patch("registrations.views.send_interest_received_sms") as send_sms,
+            patch("registrations.views.notify_client_interest_received") as send_email,
+            self.captureOnCommitCallbacks(execute=True) as callbacks,
+        ):
+            response = self.client.post(
+                f"/api/registrations/{self.receiver_profile.pk}/interest/",
+                format="json",
+            )
+            duplicate = self.client.post(
+                f"/api/registrations/{self.receiver_profile.pk}/interest/",
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(duplicate.status_code, 409)
+        self.assertEqual(len(callbacks), 2)
+        send_sms.assert_called_once_with(self.receiver_profile.pk, self.sender.pk)
+        send_email.assert_called_once_with(
+            self.receiver.email,
+            self.receiver_profile.full_name,
+            self.sender_profile.full_name,
+        )
+
     def test_accepting_interest_emails_sender_once_after_successful_acceptance(self):
         with patch("registrations.views.send_interest_received_sms"):
             with self.captureOnCommitCallbacks(execute=True):

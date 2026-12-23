@@ -298,6 +298,55 @@ def notify_client_interest_accepted(recipient, sender_name, accepted_member_name
     return True
 
 
+def notify_client_interest_received(recipient, receiver_name, sender_name):
+    """Email a member after a new interest request is committed."""
+    recipient = (recipient or "").strip()
+    if not recipient:
+        logger.warning("Interest received email skipped: recipient email is missing.")
+        return False
+
+    context = {
+        "receiver_name": receiver_name or "Member",
+        "sender_name": sender_name or "A member",
+        "website_url": "https://keralakkaramatrimony.com",
+        "logo_cid": "keralakkara-matrimony-logo",
+    }
+    try:
+        html = render_to_string("notifications/interest_received_email.html", context)
+        email = EmailMultiAlternatives(
+            subject="New Interest Received – Keralakkara Matrimony",
+            body=(
+                f"Dear {context['receiver_name']},\n\n"
+                "You have received a new interest request on Keralakkara Matrimony!\n\n"
+                f"{context['sender_name']} has expressed interest in your profile.\n\n"
+                "Please log in to your account to view the interest and respond.\n\n"
+                "Thank you for choosing Keralakkara Matrimony!\n\n"
+                "Best Regards,\nKeralakkara Matrimony Team\n"
+                f"{context['website_url']}"
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[recipient],
+        )
+        email.attach_alternative(html, "text/html")
+        logo = MIMEImage(profile_approval_logo_path().read_bytes(), _subtype="png")
+        logo.add_header("Content-ID", f"<{context['logo_cid']}>")
+        logo.add_header("Content-Disposition", "inline", filename="keralakkara-matrimony-logo.png")
+        email.attach(logo)
+        sent_count = email.send(fail_silently=False)
+    except Exception as exc:
+        logger.error(
+            "Interest received email delivery failed: exception=%s detail=%s",
+            type(exc).__name__,
+            safe_email_error(exc, (recipient,)),
+        )
+        return False
+
+    if sent_count != 1:
+        logger.error("Interest received email was not accepted by the configured email backend.")
+        return False
+    return True
+
+
 def profile_approval_logo_data_uri():
     encoded_logo = base64.b64encode(profile_approval_logo_path().read_bytes()).decode("ascii")
     return f"data:image/png;base64,{encoded_logo}"

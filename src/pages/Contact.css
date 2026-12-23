@@ -249,7 +249,7 @@
 
 .contact-success button:hover { background: #00ab5b; color: #fff; }
 
-/* ===== RESPONSIVE ===== */
+/* ===== RESPONSIVE ===== */ 
 @media (max-width: 1024px) {
   .contact-info-strip { margin: -2rem 1.5rem 0; }
   .contact-main-section { padding: 0 1.5rem; }

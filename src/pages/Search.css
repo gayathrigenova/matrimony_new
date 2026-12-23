@@ -44,20 +44,6 @@
   z-index: 1;
 } */
 
-.search-banner::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    to bottom,
-    rgb(0, 0, 0) 0%,
-    rgba(0, 0, 0, 0.581) 45%,
-    rgba(0, 0, 0, 0) 100%
-  );
-  z-index: 1;
-  pointer-events: none;
-}
-
 .search-back-btn {
   position: absolute;
   top: 5.5rem; left: 1.5rem;

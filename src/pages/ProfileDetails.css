@@ -473,3 +473,10 @@
   }
 
 }
+
+/* The mobile navbar is absolutely positioned over the page content. */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  .public-profile-page {
+    margin-top: 84px;
+  }
+}

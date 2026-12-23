@@ -1634,6 +1634,16 @@
     gap: 0.65rem;
   }
 
+  .App.home-page .hero-form-card .hero-form-row > .hero-looking-for-wrapper,
+  .App.home-page .hero-form-card .hero-form-row > .hero-input-wrapper,
+  .App.home-page .hero-form-card .hero-form-row > .phone-input-group {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
   .App.home-page .hero-form-card .hero-form-row input,
   .App.home-page .hero-form-card .hero-form-row select,
   .App.home-page .hero-form-card .phone-input-group,

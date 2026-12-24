@@ -176,11 +176,15 @@ export default function Home() {
         <div className="hero-overlay"></div>
         <div className={isAuthenticated ? "hero-content-wrapper authenticated" : "hero-content-wrapper"}>
           <div className="hero-text-side">
-            <h1>Find Your Life Partner</h1>
-            <p>A trusted matrimonial platform <br /> for Kerala families</p>
-            <div className="hero-heart-divider" aria-hidden="true">
-              <span></span><Heart size={20} /><span></span>
+            <p className="hero-community-kicker">Kerala's Trusted Matrimonial Platform for</p>
+            <div className="hero-community-badge">
+              <strong>Ezava / Thiyya Ezava</strong>
+              <span>Matrimony</span>
             </div>
+            <h1>Find Your Life Partner</h1>
+            <p className="hero-community-description">
+              A trusted matrimonial platform for <strong>Ezava / Thiyya Ezava</strong> families across Kerala and beyond.
+            </p>
           </div>
           {!isAuthenticated && <div className="hero-form-card">
             <div className="hero-form-header">

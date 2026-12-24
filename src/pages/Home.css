@@ -1869,3 +1869,20 @@
     padding-right: 1vw;
   }
 }
+/* Full-width hero image on mobile and tablet */
+@media (max-width: 900px) {
+  .App.home-page .home-hero:not(:has(.hero-content-wrapper.authenticated)) {
+    width: 100%;
+    overflow: hidden;
+  }
+
+  .App.home-page .home-hero:not(:has(.hero-content-wrapper.authenticated)) .home-hero-image {
+    display: block;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    aspect-ratio: auto !important;
+    object-fit: cover !important;
+    object-position: center !important;
+  }
+}

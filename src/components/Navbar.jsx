@@ -5,7 +5,7 @@ import './Navbar.css';
 import logo from '../assets/logo1.png';
 import { API_URL, fetchWithTokenRefresh, hasAuthenticatedSession, readApiResponse } from '../api.js';
 import { showLogoutSuccess } from '../logoutNotice.js';
-import { Bell, LogOut } from "lucide-react";
+import { Bell, LogOut, Search } from "lucide-react";
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
@@ -273,7 +273,8 @@ export default function Navbar() {
               setIsOpen(false);
             }}
           >
-            ⌕ Search profiles
+            <Search size={22} strokeWidth={2} aria-hidden="true" />
+            <span>Search profiles</span>
           </button>
         </li>
         {pages.map((page) => (

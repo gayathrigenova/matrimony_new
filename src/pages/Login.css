@@ -406,7 +406,9 @@
 @media (max-width: 768px) {
 
   .login-page .login-banner {
-    height: 240px;
+    height: 280px;
+    padding-top: 64px;
+    box-sizing: border-box;
   }
 
   .login-page .login-banner-overlay {
@@ -452,7 +454,8 @@
 @media (max-width: 480px) {
 
   .login-page .login-banner {
-    height: 200px;
+    height: 270px;
+    padding-top: 64px;
   }
 
   .login-page .login-banner-overlay {
@@ -472,7 +475,7 @@
   .login-page .login-card {
     width: calc(100% - 24px);
 
-    margin: -30px auto 30px;
+    margin: -24px auto 30px;
 
     padding: 25px 20px;
 

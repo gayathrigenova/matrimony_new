@@ -1425,6 +1425,21 @@
 }
 
 @media (max-width: 768px) {
+  .wn-nav-links .wn-mobile-search-icon {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 12px 16px;
+    font-size: 0.95rem;
+  }
+
+  .wn-nav-links .wn-mobile-search-icon svg {
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+  }
+
   .wn-nav-links .wn-mobile-login-item {
     display: block;
     width: 100%;

@@ -356,10 +356,13 @@
   align-items: stretch;
   flex: 1;
   min-width: 0;
-  border: none;
+  border: 1px solid #dedede;
+  border-radius: 12px;
+  overflow: hidden;
   background: transparent;
   padding: 0;
   gap: 0;
+  box-sizing: border-box;
 }
 
 .hero-phone-label {
@@ -379,9 +382,9 @@
   font-size: 0.78rem;
   color: #555;
   background: #f8f8f8;
-  border: 1px solid #dedede;
-  border-right: 0;
-  border-radius: 12px 0 0 12px;
+  border: 0;
+  border-right: 1px solid #dedede;
+  border-radius: 0;
   white-space: nowrap;
 }
 
@@ -392,8 +395,8 @@
   height: 100%;
   min-width: 0;
   min-height: 0;
-  border: 1px solid #dedede;
-  border-radius: 0 12px 12px 0;
+  border: 0;
+  border-radius: 0;
   padding: 0.55rem 0.75rem;
   background: #fff;
   font-size: 0.8rem;
@@ -402,7 +405,6 @@
 
 .phone-input-group input:focus {
   outline: none;
-  border-color: #a21d4b;
   box-shadow: none;
 }
 
@@ -1622,6 +1624,44 @@
 }
 
 @media (max-width: 768px) {
+  .App.home-page .hero-text-side h1,
+  .App.home-page .hero-form-header h3,
+  .App.home-page .featured-section-header .section-title1,
+  .App.home-page .features-section > .section-title1,
+  .App.home-page .feature-box h3,
+  .App.home-page .support-item h4 {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+  }
+
+  .App.home-page .featured-section-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .App.home-page .featured-section-heading {
+    flex: 1 1 100%;
+  }
+
+  .App.home-page .featured-section-header .section-title1 {
+    white-space: normal;
+  }
+
+  .App.home-page .featured-filter-tabs {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .App.home-page .featured-filter-tabs .filter-tab {
+    min-height: 40px;
+    padding: 0.5rem 1rem;
+  }
+
   .App.home-page .hero-form-card form {
     width: auto;
     margin-left: 1rem;
@@ -1649,5 +1689,28 @@
   .App.home-page .hero-form-card .phone-input-group,
   .App.home-page .hero-form-card .hero-register-btn {
     max-width: 100%;
+  }
+}
+
+@media (max-width: 380px) {
+  .App.home-page .section-container,
+  .App.home-page .features-section {
+    padding-inline: 12px;
+  }
+
+  .App.home-page .hero-content-wrapper:not(.authenticated) {
+    padding-inline: 10px;
+  }
+
+  .App.home-page .hero-form-card form {
+    margin-inline: 0.75rem;
+  }
+
+  .App.home-page .featured-section-header .section-title1 {
+    font-size: 1.1rem;
+  }
+
+  .App.home-page .features-section > .section-title1 {
+    font-size: 1.35rem;
   }
 }

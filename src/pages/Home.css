@@ -2035,6 +2035,13 @@
     flex: 0 0 100%;
     box-sizing: border-box;
   }
+  .App.home-page .hero-form-card .hero-form-row > .phone-input-group {
+    width: calc(100% - 1.375rem);
+    max-width: 100%;
+    min-width: 0;
+    margin-inline: auto;
+    box-sizing: border-box;
+  }
   .features-grid {
     grid-template-columns: 1fr;
   }

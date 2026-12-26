@@ -4,7 +4,7 @@ import { BIRTH_STAR_OPTIONS, CASTE_OPTIONS } from '../constants.js';
 import { INDIAN_STATES } from '../data/indianStatesCities.js';
 import indianLocationData from '../../registrations/data/indian_locations.json';
 import { API_URL, fetchWithTokenRefresh, hasAuthenticatedSession, readApiResponse } from '../api.js';
-import commonPageBanner from '../assets/commonpage.png';
+import commonPageBanner from '../assets/commonpage.webp';
 import WatermarkedProfilePhoto from '../components/WatermarkedProfilePhoto';
 import DefaultAvatar from '../components/DefaultAvatar';
 import './Search.css';

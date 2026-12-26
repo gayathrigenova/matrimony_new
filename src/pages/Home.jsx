@@ -18,7 +18,7 @@ import ProtectedImage from "../components/ProtectedImage";
 import WatermarkedProfilePhoto from "../components/WatermarkedProfilePhoto";
 import PremiumBadge from "../components/PremiumBadge";
 import './Home.css';
-import homeBannerImage from "../assets/Slider.png";
+import homeBannerImage from "../assets/Slider.webp";
 import {
   API_URL,
   fetchWithTokenRefresh,
@@ -172,18 +172,19 @@ export default function Home() {
   return (
     <div>
       <div className="home-hero">
-        <img className="home-hero-image" src={homeBannerImage} alt="Keralakkara Matrimony home banner" />
+        <img className="home-hero-image" src={homeBannerImage} alt="Krishnan and Radha illustration on the Keralakkara Matrimony banner" fetchPriority="high" />
         <div className="hero-overlay"></div>
         <div className={isAuthenticated ? "hero-content-wrapper authenticated" : "hero-content-wrapper"}>
           <div className="hero-text-side">
-            <p className="hero-community-kicker">Kerala's Trusted Matrimonial Platform for</p>
+            <p className="hero-community-kicker">A matrimonial platform for Kerala and beyond</p>
             <div className="hero-community-badge">
-              <strong>Ezava / Thiyya Ezava</strong>
+              <strong>Ezhava &amp; Thiyya</strong>
               <span>Matrimony</span>
             </div>
-            <h1>Find Your Life Partner</h1>
+            <h1>Ezhava &amp; Thiyya Matrimony</h1>
+            <h2 className="hero-supporting-heading">Find Your Perfect Life Partner</h2>
             <p className="hero-community-description">
-              A trusted matrimonial platform for <strong>Ezava / Thiyya Ezava</strong> families across Kerala and beyond.
+              A matrimonial platform dedicated to Ezhava and Thiyya communities across Kerala and beyond.
             </p>
           </div>
           {!isAuthenticated && <div className="hero-form-card">
@@ -256,7 +257,7 @@ export default function Home() {
         <div className="featured-section-header">
           <div className="featured-section-heading">
             <h2 className="section-title1"><Heart size={22} fill="currentColor" aria-hidden="true" />Featured Matches</h2>
-            <p className="section-subtitle">Handpicked profiles for you</p>
+            <p className="section-subtitle">Profiles to explore</p>
           </div>
           <div className="featured-filter-tabs" aria-label="Filter featured matches">
             <button className={`filter-tab ${activeFilter === 'all' ? 'active' : ''}`} onClick={() => setActiveFilter('all')}>All</button>
@@ -271,7 +272,7 @@ export default function Home() {
           <p className="section-subtitle" role="status">No profiles available at the moment.</p>
         )}
 
-        <div className="profiles-grid">
+        <div className="profiles-grid" data-nosnippet>
           {visibleProfiles.map((profile) => {
             const occupation = profile.occupation || profile.occupation_level;
             const location = [profile.district || profile.place || profile.city, profile.state]
@@ -294,7 +295,7 @@ export default function Home() {
                   gender={profile.gender}
                   isAuthenticated={isAuthenticated}
                 />
-                <span className="home-card-verified">✓ Verified</span>
+                <span className="home-card-featured">Featured</span>
                 <span className="home-card-heart" aria-hidden="true"><Heart size={17} /></span>
                 <div className="profile-info">
                   <div className="home-profile-name-line">
@@ -343,22 +344,36 @@ export default function Home() {
         </div>
       </div>
 
+      <section className="home-seo-intro" aria-labelledby="home-seo-heading">
+        <h2 id="home-seo-heading">Welcome to Keralakkara Matrimony</h2>
+        <p>
+          Keralakkara Matrimony is a matrimonial platform for the Ezhava and Thiyya communities in Kerala. Individuals and families can consider preferences, values, and traditions as they look for a compatible life partner.
+        </p>
+        <p>
+          Explore matrimony options connected with Kozhikode, Kannur, Malappuram, Kasaragod, Thrissur, Ernakulam, Palakkad, and other districts across Kerala. Whether you are looking for Ezhava brides and grooms or Thiyya brides and grooms, create a profile and begin your search. People may also search for Tiyya, Ezava, or Thiyya Ezhava matrimony, or describe their search as an Ezhava marriage bureau or Thiyya marriage bureau.
+        </p>
+        <p lang="ml">
+          ഈഴവ മാട്രിമോണി, തിയ്യ മാട്രിമോണി, തീയ്യ മാട്രിമോണി, ഈഴവ വിവാഹം, തിയ്യ വിവാഹം എന്നിവ തേടുന്നവർക്ക് കേരളക്കര മാട്രിമോണിയിൽ പ്രൊഫൈൽ സൃഷ്ടിച്ച് വിവാഹ ആലോചനകൾ ആരംഭിക്കാം. ഈഴവ വിവാഹ ആലോചനകൾക്കും തിയ്യ വിവാഹ ആലോചനകൾക്കും സൗജന്യ വിവാഹ രജിസ്ട്രേഷൻ വഴി തുടക്കം കുറിക്കാം.
+        </p>
+        <Link to="/registration">Register free and get started</Link>
+      </section>
+
       <div className="features-section">
-        <h2 className="section-title1" style={{ marginBottom: '1rem', textAlign: 'center' }}>Why Choose KeralakaraMatrimony?</h2>
-        <p className="section-subtitle">We guarantee security and trusted matches for a lifelong commitment.</p>
+        <h2 className="section-title1" style={{ marginBottom: '1rem', textAlign: 'center' }}>Why Choose Keralakkara Matrimony?</h2>
+        <p className="section-subtitle">Explore profiles and use your preferences to guide your search.</p>
         
         <div className="features-grid">
           <div className="feature-box">
-            <h3>100% Verified</h3>
-            <p>Every single profile is manually screened and verified via government ID checks.</p>
+            <h3>Profile Details</h3>
+            <p>Add the details that help prospective matches understand your background and preferences.</p>
           </div>
           <div className="feature-box">
-            <h3>Privacy Control</h3>
-            <p>Keep your contact details hidden. Share photos and info only with those you trust.</p>
+            <h3>Profile Privacy</h3>
+            <p>Review the privacy settings available for your profile and account information.</p>
           </div>
           <div className="feature-box">
-            <h3>Smart Matchmaking</h3>
-            <p>Our intelligent algorithm matches preferences for horoscope, profession, and lifestyle.</p>
+            <h3>Search Preferences</h3>
+            <p>Use the available search options to explore profiles according to the preferences you choose.</p>
           </div>
         </div>
       </div>
@@ -456,6 +471,8 @@ function FeaturedProfilePhoto({ url, name, gender, isAuthenticated }) {
       <img
         src={photoUrl}
         alt={name || "Profile photo"}
+        loading="lazy"
+        decoding="async"
         className="profile-img"
         onError={() => setFailedUrl(photoUrl)}
       />

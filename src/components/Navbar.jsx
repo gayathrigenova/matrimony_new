@@ -219,7 +219,7 @@ export default function Navbar() {
           <div className="wn-logo-graphic">
   <img
     src={logo}
-    alt="Wedding Nest Logo"
+    alt="Keralakkara Matrimony logo"
     className="wn-logo-img"
   />
 </div>

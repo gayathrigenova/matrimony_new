@@ -9,7 +9,7 @@
   background-image:
     linear-gradient(to bottom, transparent 0 52%, #f8f4f7 52%),
     linear-gradient(rgba(24, 11, 18, 0.34), rgba(24, 11, 18, 0.5)),
-    url("../assets/ContactUs.png");
+    url("../assets/ContactUs.webp");
   background-position: center top;
   background-size: 100% 116%, 100% 100%, cover;
   background-repeat: no-repeat;
@@ -268,7 +268,7 @@
     background-image:
       linear-gradient(to bottom, transparent 0 52%, #f8f4f7 52%),
       linear-gradient(rgba(24, 11, 18, 0.34), rgba(24, 11, 18, 0.5)),
-      url("../assets/ContactUs.png");
+      url("../assets/ContactUs.webp");
   }
   .contact-banner-layout {
     grid-template-columns: minmax(0, 1fr);

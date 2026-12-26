@@ -414,8 +414,7 @@
 
 /* ===== SUCCESS BANNER ===== */
 .search-success-banner {
-  background: linear-gradient(135deg, #00733c, #00ab5b),
-    url("../assets/img7.png") center/cover no-repeat;
+  background: linear-gradient(135deg, #00733c, #00ab5b);
   background-blend-mode: multiply;
   padding: 4rem 1rem;
   text-align: center;

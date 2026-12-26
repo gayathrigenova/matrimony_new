@@ -7,9 +7,7 @@
   padding: 7rem 1.25rem 3.5rem;
   color: #fff;
   text-align: center;
-  background:
-    linear-gradient(115deg, rgba(15, 54, 38, .82), rgba(104, 0, 54, .74)),
-    url("../assets/img1.png") center 45% / cover no-repeat;
+  background: linear-gradient(115deg, rgba(15, 54, 38, .82), rgba(104, 0, 54, .74));
 }
 .rd1-banner::after {
   position: absolute;

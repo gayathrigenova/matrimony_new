@@ -21,9 +21,7 @@
       rgba(233, 229, 231, 0.905) 0%,
       rgba(159, 230, 153, 0.658) 50%,
       rgba(160, 0, 79, 0.5) 100%
-    ),
-    url("../assets/img2.png")
-      center / cover no-repeat;
+    );
 
   min-height: 220px;
 

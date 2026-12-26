@@ -23,6 +23,8 @@ export default function ProfileImage({
       <img
         src={url}
         alt={alt}
+        loading="lazy"
+        decoding="async"
         className={imageClassName}
         onError={() => setFailedUrl(url)}
       />

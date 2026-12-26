@@ -4,8 +4,7 @@
   linear-gradient(
     rgba(251, 255, 251, 0.938),
     rgba(11, 80, 46, 0.203)
-  ),
-  url("../assets/img6.png");
+  );
 
   background-size: cover;
   background-position: center;

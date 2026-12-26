@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Disallow: /admin0005/
+Disallow: /api/
+Disallow: /dashboard/
+Disallow: /profile/
+Disallow: /search-matches/
+Disallow: /interests/
+Disallow: /shortlist/
+Disallow: /messages/
+Disallow: /photos/
+Disallow: /settings/
+
+Sitemap: https://keralakkaramatrimony.com/sitemap.xml

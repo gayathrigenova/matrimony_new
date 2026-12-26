@@ -1,5 +1,30 @@
 # Deployment
 
+## SEO and analytics
+
+The Vite build writes the public sitemap and robots file to `dist/`, creates
+pre-rendered HTML for the ten community and district landing pages, and checks
+their canonical URLs and metadata. The Django app serves those files at
+`/sitemap.xml` and `/robots.txt`. The `www.keralakkaramatrimony.com` hostname
+redirects permanently to the canonical HTTPS apex domain; Railway's existing
+HTTPS redirect remains enabled in production. Attach both the apex domain and
+the `www` hostname to the Railway service and wait for Railway to issue TLS for
+both names so the `www` redirect can reach the app.
+
+To verify the domain in Google Search Console, set
+`VITE_GOOGLE_SITE_VERIFICATION` to the verification token from the property
+and rebuild the frontend. Submit
+`https://keralakkaramatrimony.com/sitemap.xml` after deployment. No verification
+token is committed to the repository.
+
+GA4 is not enabled by default. Before enabling it, configure a
+`VITE_GA4_MEASUREMENT_ID` and connect tracking to an explicit analytics consent
+choice by setting `localStorage["analytics-consent"]` to `granted` and dispatching
+an `analytics-consent-change` event after the visitor opts in. Track page views
+using the pathname only; do not send names, phone or
+email values, profile IDs, search filters, or query strings as analytics
+parameters. No user ID or advertising signals should be configured.
+
 ## Railway backend
 
 Deploy the repository root as the Railway service root. Railpack uses Node.js 24

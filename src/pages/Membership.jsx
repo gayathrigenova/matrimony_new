@@ -208,7 +208,7 @@ export default function Membership() {
         <div className="mem-banner-content">
           <span className="mem-tag">Premium Membership</span>
           <h1>Choose Your Perfect Membership</h1>
-          <p>Unlock premium features, connect with verified profiles, and find your life partner faster.</p>
+          <p>Review membership options and the profile features available with each plan.</p>
         </div>
       </div>
 

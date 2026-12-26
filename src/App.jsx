@@ -1,43 +1,40 @@
 import { Routes, Route, useLocation, useNavigate, Navigate } from "react-router-dom";
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 
 import Home from "./pages/Home";
-import Search from "./pages/Search";
-import Membership from "./pages/Membership";
-import Registration from "./pages/Registration";
-import Login from "./pages/Login";
-import Contact from "./pages/Contact";
-import FAQ from "./pages/FAQ";
-import PublicProfileDetails from "./pages/ProfileDetails";
-
-import RegistrationDetails from "./pages/RegistrationDetails1";
-import RegistrationStep3 from "./pages/RegistrationD3";
-
-import NotFound from "./pages/NotFound";
-import ForgotPassword from "./pages/ForgotPassword";
-import ResetPassword from "./pages/ResetPassword";
-
-// Admin
-import AdminLogin from "./pages/Admin/AdminLogin";
-import AdminDashboard from "./pages/Admin/AdminDashboard";
-import RegistrationReview from "./pages/Admin/RegistrationReview";
-import AdminProfileEdit from "./pages/Admin/AdminProfileEdit";
-import FAQManagement from "./pages/Admin/FAQManagement";
-import AdminReports from "./pages/Admin/AdminReports";
-
-// Client
-import ClientDashboard from "./pages/ClientDashboard";
-import MyProfile from "./pages/Client/MyProfile";
-import EditProfile from "./pages/Client/EditProfile";
-import SearchMatches from "./pages/Client/SearchMatches";
-import ClientProfileDetails from "./pages/Client/ProfileDetails";
-import Interests from "./pages/Client/Interests";
-import Shortlist from "./pages/Client/Shortlist";
-import Messages from "./pages/Client/Messages";
-import Settings from "./pages/Client/Settings";
+const Search = lazy(() => import("./pages/Search"));
+const Membership = lazy(() => import("./pages/Membership"));
+const Registration = lazy(() => import("./pages/Registration"));
+const Login = lazy(() => import("./pages/Login"));
+const Contact = lazy(() => import("./pages/Contact"));
+const FAQ = lazy(() => import("./pages/FAQ"));
+const PublicProfileDetails = lazy(() => import("./pages/ProfileDetails"));
+const RegistrationDetails = lazy(() => import("./pages/RegistrationDetails1"));
+const RegistrationStep3 = lazy(() => import("./pages/RegistrationD3"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const AdminLogin = lazy(() => import("./pages/Admin/AdminLogin"));
+const AdminDashboard = lazy(() => import("./pages/Admin/AdminDashboard"));
+const RegistrationReview = lazy(() => import("./pages/Admin/RegistrationReview"));
+const AdminProfileEdit = lazy(() => import("./pages/Admin/AdminProfileEdit"));
+const FAQManagement = lazy(() => import("./pages/Admin/FAQManagement"));
+const AdminReports = lazy(() => import("./pages/Admin/AdminReports"));
+const ClientDashboard = lazy(() => import("./pages/ClientDashboard"));
+const MyProfile = lazy(() => import("./pages/Client/MyProfile"));
+const EditProfile = lazy(() => import("./pages/Client/EditProfile"));
+const SearchMatches = lazy(() => import("./pages/Client/SearchMatches"));
+const ClientProfileDetails = lazy(() => import("./pages/Client/ProfileDetails"));
+const Interests = lazy(() => import("./pages/Client/Interests"));
+const Shortlist = lazy(() => import("./pages/Client/Shortlist"));
+const Settings = lazy(() => import("./pages/Client/Settings"));
+import SeoManager from "./components/SeoManager";
+import AnalyticsManager from "./components/AnalyticsManager";
+import SeoLandingPage from "./pages/SeoLandingPage";
+import { SEO_LANDING_PAGES } from "./data/seoLandingPages";
 
 import "./App.css";
 
@@ -109,7 +106,11 @@ function AppLayout() {
       {/* Normal website Navbar */}
       {!hideMainNavbar && <Navbar />}
 
+      <SeoManager />
+      <AnalyticsManager />
+
       <main>
+        <Suspense fallback={<div className="route-loading" role="status">Loading page…</div>}>
         <Routes>
 
           {/* =========================
@@ -123,6 +124,9 @@ function AppLayout() {
           <Route path="/login" element={<Login />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/faq" element={<FAQ />} />
+          {SEO_LANDING_PAGES.map((page) => (
+            <Route key={page.path} path={page.path} element={<SeoLandingPage />} />
+          ))}
           <Route path="/profiles" element={<Navigate to="/search" replace />} />
           <Route path="/profiles/:id" element={<PublicProfileDetails />} />
 
@@ -166,6 +170,7 @@ function AppLayout() {
           <Route path="*" element={<NotFound />} />
 
         </Routes>
+        </Suspense>
       </main>
 
       {/* Normal website Footer */}

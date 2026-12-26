@@ -1,0 +1,62 @@
+.seo-landing-page {
+  width: min(100% - 2rem, 920px);
+  margin: 2rem auto 3rem;
+  color: #292322;
+  line-height: 1.7;
+}
+
+.seo-landing-page section {
+  margin-top: 1.5rem;
+}
+
+.seo-landing-page h1,
+.seo-landing-page h2 {
+  color: #721b3d;
+  line-height: 1.25;
+}
+
+.seo-landing-page h1 {
+  margin: 0 0 0.75rem;
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+}
+
+.seo-landing-page h2 {
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.2rem, 2.5vw, 1.55rem);
+}
+
+.seo-landing-page p {
+  margin: 0;
+}
+
+.seo-landing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.seo-landing-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.55rem 1rem;
+  border: 1px solid #8b234b;
+  border-radius: 0.5rem;
+  color: #8b234b;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.seo-landing-actions a:first-child {
+  color: #fff;
+  background: #8b234b;
+}
+
+@media (max-width: 600px) {
+  .seo-landing-page {
+    width: min(100% - 1.5rem, 920px);
+    margin-block: 1.5rem 2rem;
+  }
+}

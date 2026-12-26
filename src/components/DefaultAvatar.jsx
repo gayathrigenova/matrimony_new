@@ -1,5 +1,5 @@
-import maleProfilePlaceholder from "../assets/ma.png";
-import femaleProfilePlaceholder from "../assets/fe.png";
+import maleProfilePlaceholder from "../assets/ma.webp";
+import femaleProfilePlaceholder from "../assets/fe.webp";
 
 export default function DefaultAvatar({ className = "", style, size = 64, gender }) {
   const normalizedGender = typeof gender === "string" ? gender.trim().toLowerCase() : "";

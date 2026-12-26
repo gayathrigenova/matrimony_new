@@ -117,7 +117,7 @@
       rgba(255, 255, 255, 0.83),
       rgba(2, 69, 38, 0.55)
     ),
-    url("../assets/commonpage.png")
+    url("../assets/commonpage.webp")
       center / cover no-repeat;
 
   display: flex;

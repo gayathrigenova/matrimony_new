@@ -257,7 +257,7 @@
   color: #fff;
   background:
     linear-gradient(110deg, rgba(5, 76, 44, 0.94), rgba(5, 76, 44, 0.78)),
-    url("../assets/commonpage.png") center 48% / cover no-repeat;
+    url("../assets/commonpage.webp") center 48% / cover no-repeat;
 }
 
 .dashboard-profile-banner p {

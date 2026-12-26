@@ -1,6 +1,6 @@
 import { Phone, MessageCircle } from 'lucide-react';
 import './Footer.css';
-import customerCare from '../assets/customercare.png';
+import customerCare from '../assets/customercare.webp';
 
 export default function Footer() {
   return (
@@ -10,6 +10,8 @@ export default function Footer() {
           <img
             src={customerCare}
             alt="Customer Care Executive"
+            loading="lazy"
+            decoding="async"
             className="km-footer-lady"
           />
           <div className="km-footer-text">

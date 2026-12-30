@@ -500,7 +500,7 @@ export default function Interests() {
                   {item.profile_id && (
                     <button
                       type="button"
-                      className="btn-cancel"
+                      className="btn-view-profile"
                       onClick={() =>
                         navigate(
                           `/profiles/${item.profile_id}`,

@@ -58,3 +58,8 @@ else:
             name="production-profile-media",
         ),
     ]
+    # Membership & Payment API
+    path(
+        "api/memberships/",
+        include("memberships.urls")
+    ),

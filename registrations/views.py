@@ -1138,6 +1138,29 @@ class VerificationResendView(APIView):
 # LIST + SEARCH FILTERS
 # =========================================================
 
+def _opposite_gender_for_user(user):
+    """Return the only match gender allowed for a registered account."""
+    if not user or not user.is_authenticated:
+        return None
+    own_gender = (
+        Registration.objects.filter(user_id=user.pk)
+        .order_by("-created_at")
+        .values_list("gender", flat=True)
+        .first()
+    )
+    normalized = str(own_gender or "").strip().casefold()
+    return {"male": "Female", "female": "Male"}.get(normalized, "")
+
+
+def _apply_account_match_gender(queryset, user):
+    """Constrain authenticated lists; fail closed when account gender is unknown."""
+    desired_gender = _opposite_gender_for_user(user)
+    if desired_gender is None:
+        return queryset
+    if not desired_gender:
+        return queryset.none()
+    return queryset.filter(gender__iexact=desired_gender)
+
 class FeaturedRegistrationListView(generics.ListAPIView):
     serializer_class = FeaturedProfileSerializer
     permission_classes = [AllowAny]
@@ -1148,15 +1171,8 @@ class FeaturedRegistrationListView(generics.ListAPIView):
             user__is_active=True,
         )
         if self.request.user.is_authenticated:
-            own_profile_id = (
-                Registration.objects
-                .filter(user_id=self.request.user.pk)
-                .order_by("-created_at")
-                .values_list("pk", flat=True)
-                .first()
-            )
-            if own_profile_id is not None:
-                queryset = queryset.exclude(pk=own_profile_id)
+            queryset = _apply_account_match_gender(queryset, self.request.user)
+            queryset = queryset.exclude(user=self.request.user)
         return queryset.prefetch_related(
             Prefetch(
                 "photos",
@@ -1353,15 +1369,7 @@ class PublishedRegistrationListView(generics.ListAPIView):
             status=Registration.Status.PUBLISHED,
             user__is_active=True,
         ).exclude(user=self.request.user)
-        own_profile = Registration.objects.filter(user=self.request.user).order_by("-created_at").first()
-        if own_profile and own_profile.gender:
-            desired_gender = (
-                "Female" if str(own_profile.gender).casefold() == "male"
-                else "Male" if str(own_profile.gender).casefold() == "female"
-                else ""
-            )
-            if desired_gender:
-                queryset = queryset.filter(gender__iexact=desired_gender)
+        queryset = _apply_account_match_gender(queryset, self.request.user)
         queryset = queryset.annotate(
             membership_priority=Coalesce(
                 Max(
@@ -1394,6 +1402,8 @@ class PublishedRegistrationListView(generics.ListAPIView):
 
         gender = params.get("gender")
 
+        # Authenticated members can narrow matches further, but cannot override
+        # the gender derived from their own profile.
         if gender and gender.lower() != "all":
             queryset = queryset.filter(
                 gender__iexact=gender
@@ -1550,7 +1560,8 @@ class PublishedRegistrationByMatrimonyIdView(APIView):
             matrimony_id__iexact=matrimony_id,
         ).exclude(
             user=request.user,
-        ).first()
+        )
+        profile = _apply_account_match_gender(profile, request.user).first()
         if not profile:
             return Response(
                 {"detail": "No profile found for this Matrimony ID."},
@@ -1570,13 +1581,15 @@ class PublishedRegistrationDetailView(
     generics.RetrieveAPIView
 ):
 
-    queryset = Registration.objects.filter(
-        status=Registration.Status.PUBLISHED,
-        user__is_active=True,
-    )
-
     serializer_class = PublicProfileSerializer
     permission_classes = [IsClientUser]
+
+    def get_queryset(self):
+        queryset = Registration.objects.filter(
+            status=Registration.Status.PUBLISHED,
+            user__is_active=True,
+        ).exclude(user=self.request.user)
+        return _apply_account_match_gender(queryset, self.request.user)
 
 
 # =========================================================

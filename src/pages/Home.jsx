@@ -163,14 +163,15 @@ export default function Home() {
   };
 
   const visibleProfiles = profiles.filter((profile) =>
-    activeFilter === 'all' || profile.gender?.toLowerCase() === activeFilter
+    (isAuthenticated || activeFilter === 'all' || profile.gender?.toLowerCase() === activeFilter)
   ).sort((a, b) => {
     const diamondPriority = Number(b.membership_tier === "diamond") - Number(a.membership_tier === "diamond");
     return diamondPriority || Number(Boolean(b.is_highlighted)) - Number(Boolean(a.is_highlighted));
   });
 
   return (
-    <div>
+    <div className="home-page-content">
+      <div className="home-background-effect" aria-hidden="true" />
       <div className="home-hero">
         <img className="home-hero-image" src={homeBannerImage} alt="Krishnan and Radha illustration on the Keralakkara Matrimony banner" fetchPriority="high" />
         <div className="hero-overlay"></div>
@@ -259,11 +260,11 @@ export default function Home() {
             <h2 className="section-title1"><Heart size={22} fill="currentColor" aria-hidden="true" />Featured Matches</h2>
             <p className="section-subtitle">Profiles to explore</p>
           </div>
-          <div className="featured-filter-tabs" aria-label="Filter featured matches">
+          {!isAuthenticated && <div className="featured-filter-tabs" aria-label="Filter featured matches">
             <button className={`filter-tab ${activeFilter === 'all' ? 'active' : ''}`} onClick={() => setActiveFilter('all')}>All</button>
             <button className={`filter-tab ${activeFilter === 'female' ? 'active' : ''}`} onClick={() => setActiveFilter('female')}>Female</button>
             <button className={`filter-tab ${activeFilter === 'male' ? 'active' : ''}`} onClick={() => setActiveFilter('male')}>Male</button>
-          </div>
+          </div>}
         </div>
 
         {profilesLoading && <p className="section-subtitle" role="status">Loading profiles...</p>}

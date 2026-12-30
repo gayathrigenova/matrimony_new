@@ -2,6 +2,32 @@
    KM-055 HOME PAGE - UPDATED COMPLETE CSS
    ========================================= */
 
+.home-page-content {
+  position: relative;
+  isolation: isolate;
+  background: #fffaf5;
+}
+
+.home-page-content > :not(.home-background-effect) {
+  position: relative;
+  z-index: 1;
+}
+
+.home-background-effect {
+  position: absolute;
+  z-index: 0;
+  inset: 0 0 auto;
+  height: 100%;
+  pointer-events: none;
+  opacity: .4;
+  background:
+    radial-gradient(ellipse at 12% 22%, rgba(236, 184, 112, .19), transparent 34%),
+    radial-gradient(ellipse at 88% 54%, rgba(110, 174, 145, .12), transparent 32%),
+    radial-gradient(rgba(176, 121, 53, .16) .7px, transparent .9px);
+  background-size: auto, auto, 24px 24px;
+  mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 82%, transparent);
+}
+
 /* HERO BANNER */
 
 .home-hero {

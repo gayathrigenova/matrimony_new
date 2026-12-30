@@ -43,7 +43,8 @@ class MatchGenderFilterTests(TestCase):
 
         featured = self.client.get("/api/registrations/featured/")
         searched = self.client.get(
-            "/api/registrations/published/", {"gender": "Female"}
+            "/api/registrations/published/",
+            {"matching_only": "1", "gender": "Male"},
         )
 
         self.assertEqual(self.names(featured), ["Female profile"])
@@ -54,7 +55,8 @@ class MatchGenderFilterTests(TestCase):
 
         featured = self.client.get("/api/registrations/featured/")
         searched = self.client.get(
-            "/api/registrations/published/", {"gender": "Male"}
+            "/api/registrations/published/",
+            {"matching_only": "1", "gender": "Female"},
         )
 
         self.assertEqual(self.names(featured), ["Male profile"])
@@ -68,7 +70,14 @@ class MatchGenderFilterTests(TestCase):
         self.client.force_authenticate(unknown_user)
 
         self.assertEqual(self.names(self.client.get("/api/registrations/featured/")), [])
-        self.assertEqual(self.names(self.client.get("/api/registrations/published/")), [])
+        self.assertEqual(
+            self.names(
+                self.client.get(
+                    "/api/registrations/published/", {"matching_only": "1"}
+                )
+            ),
+            [],
+        )
 
     def test_anonymous_featured_stays_available_for_guests(self):
         response = self.client.get("/api/registrations/featured/")

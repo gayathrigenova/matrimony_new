@@ -1403,9 +1403,13 @@ class PublishedRegistrationListView(generics.ListAPIView):
 
         gender = params.get("gender")
 
-        # Authenticated members can narrow matches further, but cannot override
-        # the gender derived from their own profile.
-        if gender and gender.lower() != "all":
+        # Matching mode is governed by the account gender above. Ignore the
+        # optional UI gender value here so it cannot filter out valid matches.
+        if (
+            params.get("matching_only") != "1"
+            and gender
+            and gender.lower() != "all"
+        ):
             queryset = queryset.filter(
                 gender__iexact=gender
             )

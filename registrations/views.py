@@ -1142,12 +1142,19 @@ def _opposite_gender_for_user(user):
     """Return the only match gender allowed for a registered account."""
     if not user or not user.is_authenticated:
         return None
+    own_profiles = Registration.objects.filter(user_id=user.pk)
     own_gender = (
-        Registration.objects.filter(user_id=user.pk)
-        .order_by("-created_at")
+        own_profiles.filter(status=Registration.Status.PUBLISHED)
+        .order_by("-published_at", "-created_at")
         .values_list("gender", flat=True)
         .first()
     )
+    if own_gender is None:
+        own_gender = (
+            own_profiles.order_by("-created_at")
+            .values_list("gender", flat=True)
+            .first()
+        )
     normalized = str(own_gender or "").strip().casefold()
     return {"male": "Female", "female": "Male"}.get(normalized, "")
 

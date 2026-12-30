@@ -60,7 +60,7 @@ class FeaturedProfileListTests(TestCase):
         second_profile = Registration.objects.create(
             user=second_user,
             full_name="Featured Member",
-            gender="Female",
+            gender="Male",
             date_of_birth=date(1997, 1, 1),
             phone="9999999998",
             status=Registration.Status.PUBLISHED,
@@ -74,6 +74,9 @@ class FeaturedProfileListTests(TestCase):
         first_ids = [item["id"] for item in first_response.data]
         self.assertNotIn(self.profile.pk, first_ids)
         self.assertIn(second_profile.pk, first_ids)
+        self.assertEqual(
+            {item["gender"] for item in first_response.data}, {"Male"}
+        )
 
         self.client.force_authenticate(user=second_user)
         second_response = self.client.get("/api/registrations/featured/")
@@ -82,6 +85,9 @@ class FeaturedProfileListTests(TestCase):
         second_ids = [item["id"] for item in second_response.data]
         self.assertNotIn(second_profile.pk, second_ids)
         self.assertIn(self.profile.pk, second_ids)
+        self.assertEqual(
+            {item["gender"] for item in second_response.data}, {"Female"}
+        )
 
         self.client.force_authenticate(user=None)
         guest_response = self.client.get("/api/registrations/featured/")
@@ -90,6 +96,34 @@ class FeaturedProfileListTests(TestCase):
         guest_ids = [item["id"] for item in guest_response.data]
         self.assertIn(self.profile.pk, guest_ids)
         self.assertIn(second_profile.pk, guest_ids)
+
+    def test_published_profile_gender_takes_precedence_over_newer_draft(self):
+        newer_draft = Registration.objects.create(
+            user=self.profile.user,
+            full_name="Newer Draft",
+            gender="Male",
+            date_of_birth=date(1998, 1, 1),
+            status=Registration.Status.PENDING,
+        )
+        self.client.force_authenticate(user=self.profile.user)
+
+        male_user = User.objects.create_user(
+            email="featured-match-male@example.com",
+            password="test-password",
+            full_name="Eligible Male",
+        )
+        male_profile = Registration.objects.create(
+            user=male_user,
+            full_name="Eligible Male",
+            gender="Male",
+            date_of_birth=date(1998, 1, 1),
+            status=Registration.Status.PUBLISHED,
+        )
+        response = self.client.get("/api/registrations/featured/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item["id"] for item in response.data], [male_profile.pk])
+        self.assertNotIn(newer_draft.pk, [item["id"] for item in response.data])
 
     def test_featured_photo_uses_guest_blurred_endpoint_without_exposing_original(self):
         Registration.objects.filter(pk=self.profile.pk).update(

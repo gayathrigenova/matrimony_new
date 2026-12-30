@@ -4,53 +4,47 @@ import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../api.js";
 import './Membership.css';
 import '../components/CommonPageBanner.css';
 
-const plans = [
-  {
-    key: "free",
-    name: "Free Plan",
-    price: "₹0",
-    period: "",
-    features: [
-      "Create Profile",
-      "View Matches",
-      "Basic Search",
-    ],
-    btn: "Free Plan Subscribe",
-    featured: false,
-  },
-  {
-    key: "gold",
-    name: "Gold Plan",
-    price: "₹1,499",
-    period: "/3 months",
-    features: [
-      "View up to 20 Contact Numbers",
-      "Highlight Profile",
-      "Priority Search",
-      "Unlimited Horoscope Viewing Access",
-    ],
-    btn: "Subscribe",
-    featured: true,
-    badge: "Most Popular",
-  },
-  {
-    key: "diamond",
-    name: "Diamond Plan",
-    price: "₹2,999",
-    period: "/6 months",
-    features: [
-      "View up to 50 Contact Numbers",
-      "Highlight Profile",
-      "Priority Search",
-      "Top Priority Placement",
-      "Premium Membership Badge",
-      "Horoscope Viewing Access",
-    ],
-    btn: "Subscribe",
-    featured: false,
-    badge: "Premium",
-  },
-];
+const freePlan = {
+  key: "free",
+  name: "Free Plan",
+  price: "\u20b90",
+  period: "",
+  features: ["Create Profile", "View Matches", "Basic Search"],
+  btn: "Free Plan Subscribe",
+  featured: false,
+};
+
+const planPresentation = {
+  gold: { btn: "Subscribe", featured: true, badge: "Most Popular" },
+  diamond: { btn: "Subscribe", featured: false, badge: "Premium" },
+};
+
+const featureLabels = {
+  unlimited_messaging: "Unlimited Messaging",
+  highlight_profile: "Highlight Profile",
+  priority_search: "Priority Search",
+  dedicated_manager: "Dedicated Relationship Manager",
+  top_priority_placement: "Top Priority Placement",
+  premium_badge: "Premium Membership Badge",
+  horoscope_access: "Horoscope Viewing Access",
+};
+
+function getPlanFeatures(plan) {
+  const benefits = Array.isArray(plan.benefits) ? [...plan.benefits] : [];
+  const normalizedBenefits = benefits.map((benefit) => benefit.toLowerCase());
+
+  Object.entries(plan.features || {}).forEach(([key, enabled]) => {
+    if (!enabled || !featureLabels[key]) return;
+    const label = featureLabels[key];
+    const benefitAlreadyListed = normalizedBenefits.some((benefit) => (
+      benefit.includes(label.toLowerCase())
+      || label.toLowerCase().includes(benefit)
+    ));
+    if (!benefitAlreadyListed) benefits.push(label);
+  });
+
+  return benefits;
+}
 
 function formatDate(isoString) {
   if (!isoString) return "";
@@ -69,7 +63,53 @@ export default function Membership() {
   const [purchasing, setPurchasing] = useState(false);
   const [purchasingPlan, setPurchasingPlan] = useState("");
   const [membership, setMembership] = useState(null);
+  const [catalogPlans, setCatalogPlans] = useState([]);
+  const [plansLoading, setPlansLoading] = useState(true);
+  const [plansError, setPlansError] = useState("");
   const isGuest = !localStorage.getItem("access_token");
+
+  const fetchPlanCatalog = useCallback(async () => {
+    setPlansLoading(true);
+    setPlansError("");
+    try {
+      const response = await fetch(`${API_URL}/memberships/plans/`, {
+        headers: { Accept: "application/json" },
+      });
+      const data = await readApiResponse(response);
+      if (!response.ok) {
+        throw new Error(data.detail || "Unable to load membership plans.");
+      }
+      const nextPlans = Array.isArray(data.plans) ? data.plans : [];
+      if (!["gold", "diamond"].every((key) => nextPlans.some((plan) => plan.key === key))) {
+        throw new Error("The membership plan response is incomplete.");
+      }
+      setCatalogPlans(nextPlans);
+    } catch (error) {
+      setCatalogPlans([]);
+      setPlansError(error.message || "Unable to load membership plans.");
+    } finally {
+      setPlansLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchPlanCatalog();
+  }, [fetchPlanCatalog]);
+
+  const plans = [
+    freePlan,
+    ...catalogPlans.map((plan) => ({
+      ...plan,
+      price: new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: plan.currency,
+        maximumFractionDigits: 0,
+      }).format(plan.price),
+      period: `/${String(plan.duration_label).toLowerCase()}`,
+      features: getPlanFeatures(plan),
+      ...planPresentation[plan.key],
+    })),
+  ];
 
   const fetchMembershipStatus = useCallback(async () => {
     const token = localStorage.getItem("access_token");
@@ -100,12 +140,13 @@ export default function Membership() {
     };
   }, [fetchMembershipStatus]);
 
-  const handlePlanPurchase = async (planKey, description) => {
+  const handlePlanPurchase = async (plan) => {
     if (!localStorage.getItem("access_token")) {
       navigate("/login", { state: { returnTo: "/membership" } });
       return;
     }
 
+    const planKey = plan.key;
     setPurchasing(true);
     setPurchasingPlan(planKey);
     setPurchaseState({ type: "", message: "" });
@@ -130,7 +171,7 @@ export default function Membership() {
         amount: order.amount,
         currency: order.currency,
         name: "Keralakkara Matrimony",
-        description,
+        description: `${plan.name} — ${plan.duration_label} (${plan.contact_limit} contact credits)`,
         order_id: order.order_id,
         prefill: order.prefill || undefined,
         theme: { color: "#00ab5b" },
@@ -194,9 +235,6 @@ export default function Membership() {
       setPurchasingPlan("");
     }
   };
-
-  const handleGoldPurchase = () => handlePlanPurchase("gold", "Gold Plan — 3 Months (20 contact credits)");
-  const handleDiamondPurchase = () => handlePlanPurchase("diamond", "Diamond Plan — 6 Months (50 contact credits)");
 
   const contactsRemaining = membership?.contacts_remaining ?? null;
   const activePlanKey = membership?.has_active_membership ? membership.plan : "free";
@@ -276,6 +314,18 @@ export default function Membership() {
           </p>
         ) : null}
 
+        {plansLoading && catalogPlans.length === 0 ? (
+          <p className="mem-purchase-message" role="status">Loading membership plans...</p>
+        ) : null}
+        {plansError ? (
+          <div className="mem-purchase-message error" role="alert">
+            <p>{plansError}</p>
+            <button type="button" className="mem-btn-outline" onClick={fetchPlanCatalog}>
+              Try Again
+            </button>
+          </div>
+        ) : null}
+
         <div className="mem-plans-grid">
           {plans.map((plan) => {
             const isCurrentActive = membership?.has_active_membership && activePlanKey === plan.key;
@@ -297,8 +347,8 @@ export default function Membership() {
                   className={plan.featured ? 'mem-btn-primary' : 'mem-btn-outline'}
                   onClick={
                     isGuest ? () => navigate("/registration")
-                    : plan.key === "gold" ? handleGoldPurchase
-                    : plan.key === "diamond" ? handleDiamondPurchase
+                    : plan.key === "gold" || plan.key === "diamond"
+                      ? () => handlePlanPurchase(plan)
                     : undefined
                   }
                   disabled={isFreeDisabled || isCurrentActive || purchasing}

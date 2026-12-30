@@ -174,6 +174,27 @@ class MembershipStatusView(ClientMembershipView):
         return Response(get_membership_status_payload(request.user))
 
 
+class MembershipPlansView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        plans = []
+        for key, plan in PLAN_CONFIG.items():
+            plans.append({
+                "key": key,
+                "name": plan["name"],
+                "amount": plan["amount"],
+                "price": plan["amount"] // 100,
+                "currency": plan["currency"],
+                "duration_months": plan["duration_months"],
+                "duration_label": plan["period_label"],
+                "contact_limit": plan["contacts"],
+                "features": dict(plan["features"]),
+                "benefits": list(plan["benefits"]),
+            })
+        return Response({"plans": plans})
+
+
 class ContactCreditBalanceView(ClientMembershipView):
     def get(self, request):
         return Response(get_membership_status_payload(request.user))

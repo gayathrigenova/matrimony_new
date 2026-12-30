@@ -3,6 +3,7 @@ from django.urls import path
 from .views import (
     ContactCreditBalanceView,
     ContactUnlockView,
+    MembershipPlansView,
     MembershipStatusView,
     ProfileHoroscopeView,
     RazorpayOrderCreateView,
@@ -12,6 +13,7 @@ from .views import (
 
 
 urlpatterns = [
+    path("plans/", MembershipPlansView.as_view(), name="membership-plans"),
     path("status/", MembershipStatusView.as_view(), name="membership-status"),
     path("contact-credits/", ContactCreditBalanceView.as_view(), name="contact-credit-balance"),
     path("contacts/<int:profile_id>/unlock/", ContactUnlockView.as_view(), name="contact-unlock"),

@@ -41,6 +41,10 @@ urlpatterns = [
         "api/adminpanel/",
         include("adminpanel.urls")
     ),
+    path(
+        "api/memberships/",
+        include("memberships.urls")
+    ),
 ]
 
 
@@ -58,8 +62,3 @@ else:
             name="production-profile-media",
         ),
     ]
-    # Membership & Payment API
-    path(
-        "api/memberships/",
-        include("memberships.urls")
-    ),

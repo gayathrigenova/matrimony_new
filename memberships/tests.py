@@ -345,6 +345,97 @@ class MembershipContactCreditTests(APITestCase):
         self.assertTrue(any("Authentication failed" in msg for msg in logs.output))
 
 
+class MembershipPlanCatalogTests(APITestCase):
+    def setUp(self):
+        self.member = User.objects.create_user(
+            email="plan-catalog@example.com",
+            password="test-password",
+        )
+
+    def test_public_catalog_contains_complete_gold_and_diamond_plans(self):
+        response = self.client.get(reverse("membership-plans"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        plans = {plan["key"]: plan for plan in response.data["plans"]}
+        self.assertEqual(set(plans), {"gold", "diamond"})
+
+        expected = {
+            "gold": {
+                "name": "Gold Plan",
+                "amount": 149900,
+                "price": 1499,
+                "duration_months": 3,
+                "duration_label": "3 Months",
+                "contact_limit": 20,
+                "dedicated_manager": False,
+                "premium_badge": False,
+            },
+            "diamond": {
+                "name": "Diamond Plan",
+                "amount": 299900,
+                "price": 2999,
+                "duration_months": 6,
+                "duration_label": "6 Months",
+                "contact_limit": 50,
+                "dedicated_manager": False,
+                "premium_badge": True,
+            },
+        }
+        for key, values in expected.items():
+            plan = plans[key]
+            for field, value in values.items():
+                if field in {"dedicated_manager", "premium_badge"}:
+                    self.assertEqual(plan["features"][field], value)
+                else:
+                    self.assertEqual(plan[field], value)
+            self.assertEqual(plan["currency"], "INR")
+            self.assertEqual(
+                set(plan["features"]),
+                {
+                    "unlimited_messaging",
+                    "highlight_profile",
+                    "priority_search",
+                    "dedicated_manager",
+                    "top_priority_placement",
+                    "premium_badge",
+                    "horoscope_access",
+                },
+            )
+            self.assertTrue(plan["features"]["unlimited_messaging"])
+            self.assertTrue(plan["features"]["highlight_profile"])
+            self.assertTrue(plan["features"]["priority_search"])
+            self.assertIn("benefits", plan)
+
+    def test_razorpay_order_amounts_match_catalog(self):
+        catalog_response = self.client.get(reverse("membership-plans"))
+        amounts = {
+            plan["key"]: plan["amount"]
+            for plan in catalog_response.data["plans"]
+        }
+        self.client.force_authenticate(self.member)
+
+        for plan_key in ("gold", "diamond"):
+            with self.subTest(plan=plan_key), patch.dict(os.environ, {
+                "RAZORPAY_KEY_ID": "rzp_test_catalog_key",
+                "RAZORPAY_KEY_SECRET": "catalog-secret",
+            }), patch(
+                "memberships.views._razorpay_request",
+                side_effect=lambda method, path, payload: {
+                    "id": f"order_catalog_{payload['notes']['plan']}",
+                    "amount": payload["amount"],
+                    "currency": payload["currency"],
+                },
+            ):
+                response = self.client.post(
+                    reverse("razorpay-order-create"),
+                    {"plan": plan_key},
+                    format="json",
+                )
+
+            self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+            self.assertEqual(response.data["amount"], amounts[plan_key])
+
+
 class MembershipActivationAndBenefitsTests(APITestCase):
     def setUp(self):
         self.media_dir = tempfile.mkdtemp()

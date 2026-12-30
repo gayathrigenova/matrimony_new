@@ -38,6 +38,7 @@ export default function SearchMatches() {
     Object.entries(queryFilters).forEach(([key, val]) => {
       if (val) queryParams.append(key, val);
     });
+    queryParams.set("matching_only", "1");
 
     const endpoint = `${API_URL}/registrations/published/?${queryParams.toString()}`;
 

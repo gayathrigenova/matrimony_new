@@ -1369,7 +1369,8 @@ class PublishedRegistrationListView(generics.ListAPIView):
             status=Registration.Status.PUBLISHED,
             user__is_active=True,
         ).exclude(user=self.request.user)
-        queryset = _apply_account_match_gender(queryset, self.request.user)
+        if self.request.query_params.get("matching_only") == "1":
+            queryset = _apply_account_match_gender(queryset, self.request.user)
         queryset = queryset.annotate(
             membership_priority=Coalesce(
                 Max(

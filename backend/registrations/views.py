@@ -1,5 +1,8 @@
 from datetime import date
+from pathlib import Path
+import mimetypes
 
+from django.http import FileResponse
 from django.db.models import Q
 from django.utils import timezone
 
@@ -963,6 +966,73 @@ class ShortlistListView(
 # =========================================================
 # CLIENT - LIST PHOTOS
 # =========================================================
+
+class MyHoroscopeView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+    max_file_size = 5 * 1024 * 1024
+    allowed_extensions = {".pdf", ".jpg", ".jpeg", ".png"}
+    signatures = {
+        ".pdf": (b"%PDF-",),
+        ".jpg": (b"\xff\xd8\xff",),
+        ".jpeg": (b"\xff\xd8\xff",),
+        ".png": (b"\x89PNG\r\n\x1a\n",),
+    }
+
+    def _registration(self, request):
+        return Registration.objects.filter(user=request.user).order_by("-created_at", "-id").first()
+
+    def get(self, request):
+        registration = self._registration(request)
+        if not registration or not registration.horoscope_file:
+            return Response({"detail": "Horoscope file not found."}, status=status.HTTP_404_NOT_FOUND)
+        file_field = registration.horoscope_file
+        try:
+            file_field.open("rb")
+        except (FileNotFoundError, OSError):
+            return Response({"detail": "Horoscope file not found."}, status=status.HTTP_404_NOT_FOUND)
+        response = FileResponse(file_field, content_type=mimetypes.guess_type(file_field.name)[0] or "application/octet-stream")
+        response["Content-Disposition"] = f'inline; filename="{Path(file_field.name).name}"'
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    def post(self, request):
+        registration = self._registration(request)
+        if not registration:
+            return Response({"detail": "Registration profile not found."}, status=status.HTTP_404_NOT_FOUND)
+        upload = request.FILES.get("horoscope_file")
+        if not upload:
+            return Response({"detail": "horoscope_file is required."}, status=status.HTTP_400_BAD_REQUEST)
+        extension = Path(upload.name).suffix.lower()
+        if extension not in self.allowed_extensions:
+            return Response({"detail": "Upload a PDF, JPG, JPEG, or PNG file."}, status=status.HTTP_400_BAD_REQUEST)
+        if upload.size > self.max_file_size:
+            return Response({"detail": "Horoscope files must be 5 MB or smaller."}, status=status.HTTP_400_BAD_REQUEST)
+        signature = upload.read(8)
+        upload.seek(0)
+        if not any(signature.startswith(value) for value in self.signatures[extension]):
+            return Response({"detail": "The file contents do not match the selected format."}, status=status.HTTP_400_BAD_REQUEST)
+
+        old_file = registration.horoscope_file
+        old_file_name = old_file.name if old_file else None
+        old_storage = old_file.storage if old_file else None
+        registration.horoscope_file.save(upload.name, upload, save=True)
+        if old_file_name and old_file_name != registration.horoscope_file.name:
+            old_storage.delete(old_file_name)
+        return Response({
+            "message": "Horoscope uploaded successfully.",
+            "horoscope_file_url": request.build_absolute_uri(request.path),
+            "horoscope_file_name": Path(registration.horoscope_file.name).name,
+        }, status=status.HTTP_200_OK)
+
+    def delete(self, request):
+        registration = self._registration(request)
+        if not registration or not registration.horoscope_file:
+            return Response({"detail": "Horoscope file not found."}, status=status.HTTP_404_NOT_FOUND)
+        registration.horoscope_file.delete(save=True)
+        return Response({"message": "Horoscope deleted successfully."}, status=status.HTTP_200_OK)
+
 
 class ClientPhotoListView(APIView):
 

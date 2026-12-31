@@ -11,6 +11,7 @@ from .views import (
     RegistrationCorrectionView,
     RegistrationPublishView,
     MyProfileView,
+    MyHoroscopeView,
     ProfileViewCreateView,
     SendInterestView,
     UpdateInterestView,
@@ -67,6 +68,11 @@ urlpatterns = [
         "my-profile/",
         MyProfileView.as_view(),
         name="my-profile"
+    ),
+    path(
+        "my-profile/horoscope/",
+        MyHoroscopeView.as_view(),
+        name="my-profile-horoscope",
     ),
 
 

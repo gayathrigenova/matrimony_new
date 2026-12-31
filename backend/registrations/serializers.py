@@ -216,6 +216,7 @@ class ClientProfileSerializer(serializers.ModelSerializer):
 
     age = serializers.SerializerMethodField()
     profile_photo_url = serializers.SerializerMethodField()
+    horoscope_file_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Registration
@@ -251,6 +252,7 @@ class ClientProfileSerializer(serializers.ModelSerializer):
             "about",
             "profile_photo",
             "profile_photo_url",
+            "horoscope_file_url",
             "father_name",
             "father_occupation",
             "mother_name",
@@ -285,6 +287,7 @@ class ClientProfileSerializer(serializers.ModelSerializer):
             "matrimony_id",
             "age",
             "profile_photo_url",
+            "horoscope_file_url",
             "status",
             "correction_reason",
             "rejection_reason",
@@ -312,6 +315,13 @@ class ClientProfileSerializer(serializers.ModelSerializer):
                 return request.build_absolute_uri(url)
             return url
         return None
+
+    def get_horoscope_file_url(self, obj):
+        if not obj.horoscope_file:
+            return None
+        request = self.context.get("request")
+        url = "/api/registrations/my-profile/horoscope/"
+        return request.build_absolute_uri(url) if request else url
 
 
 # =========================================================

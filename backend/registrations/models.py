@@ -1,5 +1,12 @@
 from django.db import models
 from django.conf import settings
+from uuid import uuid4
+from .storage import PrivateHoroscopeStorage
+
+
+def horoscope_upload_to(instance, filename):
+    suffix = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    return f"horoscopes/{instance.pk}/{uuid4().hex}.{suffix}"
 
 
 class Registration(models.Model):
@@ -190,6 +197,13 @@ class Registration(models.Model):
         upload_to="profiles/",
         blank=True,
         null=True
+    )
+
+    horoscope_file = models.FileField(
+        upload_to=horoscope_upload_to,
+        storage=PrivateHoroscopeStorage(),
+        blank=True,
+        null=True,
     )
 
     # =========================================================

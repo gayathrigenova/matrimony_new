@@ -110,6 +110,7 @@ class AdminRegistrationDetailView(APIView):
             "profile_photo",
             "identity_document",
             "additional_document",
+            "horoscope_file",
         ):
             file_field = getattr(registration, field_name)
             if file_field:

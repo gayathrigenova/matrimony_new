@@ -205,12 +205,12 @@ export default function EditProfile() {
     event.target.value = "";
     if (!file) return;
 
-    if (!/\.jpe?g$/i.test(file.name)) {
-      setMessage({ type: "error", text: "Choose a JPG or JPEG horoscope file." });
+    if (!/\.(pdf|jpe?g|png)$/i.test(file.name)) {
+      setMessage({ type: "error", text: "Choose a PDF, JPG, JPEG, or PNG horoscope file." });
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setMessage({ type: "error", text: "The JPG horoscope file must be smaller than 5 MB." });
+      setMessage({ type: "error", text: "The horoscope file must be 5 MB or smaller." });
       return;
     }
 
@@ -228,10 +228,10 @@ export default function EditProfile() {
         throw new Error(getApiErrorMessage(data, response.status));
       }
       setHoroscope((current) => ({
-        ...current,
-        pendingUrl: data.horoscope_file_url || current.pendingUrl,
+        uploadedUrl: data.horoscope_file_url || current.uploadedUrl,
+        pendingUrl: "",
       }));
-      setMessage({ type: "success", text: "Horoscope uploaded successfully and sent for admin review." });
+      setMessage({ type: "success", text: "Horoscope uploaded successfully." });
     } catch (error) {
       setMessage({ type: "error", text: error.message || "Unable to upload the horoscope file." });
     } finally {
@@ -423,28 +423,33 @@ export default function EditProfile() {
                   <span className={`horoscope-card-status ${horoscope.pendingUrl ? "under-review" : horoscope.uploadedUrl ? "uploaded" : "empty"}`}>
                     {horoscope.pendingUrl ? "Pending Admin Review" : horoscope.uploadedUrl ? "Uploaded" : "Not Uploaded"}
                   </span>
-                  <span className="horoscope-card-format">JPG / JPEG</span>
+                  <span className="horoscope-card-format">PDF / JPG / PNG · Max 5 MB</span>
                 </div>
                 <div className="horoscope-card-actions">
                   <label className={`horoscope-card-button ${horoscopeBusy ? "disabled" : ""}`}>
                     {horoscope.pendingUrl || horoscope.uploadedUrl ? "Replace Horoscope" : "Upload Horoscope"}
                     <input
                       type="file"
-                      accept=".jpg,.jpeg,image/jpeg"
+                      accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
                       hidden
                       onChange={handleHoroscopeUpload}
                       disabled={horoscopeBusy}
                     />
                   </label>
                   {(horoscope.pendingUrl || horoscope.uploadedUrl) && (
-                    <button
-                      type="button"
-                      className="horoscope-card-button horoscope-card-delete"
-                      onClick={handleHoroscopeDelete}
-                      disabled={horoscopeBusy}
-                    >
-                      Delete Horoscope
-                    </button>
+                    <>
+                      <ProtectedFileLink href={horoscope.pendingUrl || horoscope.uploadedUrl}>
+                        View Horoscope
+                      </ProtectedFileLink>
+                      <button
+                        type="button"
+                        className="horoscope-card-button horoscope-card-delete"
+                        onClick={handleHoroscopeDelete}
+                        disabled={horoscopeBusy}
+                      >
+                        Delete Horoscope
+                      </button>
+                    </>
                   )}
                 </div>
               </div>

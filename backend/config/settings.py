@@ -226,6 +226,10 @@ MEDIA_ROOT = Path(
     or os.getenv("RAILWAY_VOLUME_MOUNT_PATH")
     or BASE_DIR / "media"
 )
+PRIVATE_MEDIA_ROOT = Path(
+    os.getenv("PRIVATE_MEDIA_ROOT")
+    or (MEDIA_ROOT.parent / "private_media")
+)
 
 
 # =========================================================

@@ -39,6 +39,33 @@ const LABELS = {
 
 const TEXTAREA_FIELDS = new Set(["address", "about", "about_family"]);
 const FILE_FIELDS = new Set(["profile_photo", "identity_document", "additional_document", "horoscope_file"]);
+const NONNEGATIVE_INTEGER_FIELDS = new Set(["brothers", "married_brothers", "sisters", "married_sisters"]);
+const SELECT_OPTIONS = {
+  caste: ["Thiyya", "Ezhava"],
+  birth_star: [
+    "Ashwathi", "Bharani", "Karthika", "Rohini", "Makayiram", "Thiruvathira",
+    "Punartham", "Pooyam", "Aayilyam", "Makam", "Pooram", "Uthram",
+    "Atham", "Chithira", "Chothi", "Vishakham", "Anizham", "Thrikketta", "Moolam",
+    "Pooradam", "Uthradam", "Thiruvonam", "Avittam", "Chathayam", "Pooruruttathi",
+    "Uthrattathi", "Revathi",
+  ],
+};
+
+function getSaveError(data, statusCode) {
+  if (typeof data?.detail === "string" && data.detail) return data.detail;
+  if (typeof data?.message === "string" && data.message) return data.message;
+
+  const fieldErrors = Object.entries(data || {})
+    .filter(([key]) => !["code", "non_field_errors"].includes(key))
+    .flatMap(([field, errors]) => {
+      const messages = Array.isArray(errors) ? errors : [errors];
+      return messages
+        .filter((item) => typeof item === "string")
+        .map((item) => `${LABELS[field] || field}: ${item}`);
+    });
+  if (Array.isArray(data?.non_field_errors)) fieldErrors.push(...data.non_field_errors);
+  return fieldErrors.join(" ") || `Unable to save profile (HTTP ${statusCode}).`;
+}
 
 export default function AdminProfileEdit() {
   const { id } = useParams();
@@ -57,7 +84,7 @@ export default function AdminProfileEdit() {
     setError("");
     try {
       const response = await fetchWithTokenRefresh(
-        `${API_URL}/adminpanel/registrations/${id}/`,
+        `${API_URL}/adminpanel/registrations/${id}/edit/`,
         { headers: { "Content-Type": "application/json" }, authRedirect: "/admin0005/login" },
       );
       const data = await readApiResponse(response);
@@ -94,7 +121,9 @@ export default function AdminProfileEdit() {
     try {
       const payload = new FormData();
       Object.entries(form).forEach(([key, value]) => {
-        if (value !== null && value !== undefined) payload.append(key, value);
+        if (value !== null && value !== undefined) {
+          payload.append(key, NONNEGATIVE_INTEGER_FIELDS.has(key) && value === "" ? "0" : value);
+        }
       });
       Object.entries(files).forEach(([key, file]) => {
         if (file) payload.append(key, file);
@@ -104,7 +133,7 @@ export default function AdminProfileEdit() {
         { method: "PATCH", body: payload, authRedirect: "/admin0005/login" },
       );
       const data = await readApiResponse(response);
-      if (!response.ok) throw new Error(data.detail || "Unable to save profile.");
+      if (!response.ok) throw new Error(getSaveError(data, response.status));
       setMessage(data.message || "Profile updated successfully.");
       await fetchProfile();
     } catch (err) {
@@ -133,7 +162,12 @@ export default function AdminProfileEdit() {
         {["full_name", "email", "gender", "date_of_birth", "caste", "birth_star", "marital_status", "height", "disability"].map((field) => (
           <div className="admin-edit-field" key={field}>
             <label htmlFor={field}>{LABELS[field]}</label>
-            {TEXTAREA_FIELDS.has(field) ? (
+            {SELECT_OPTIONS[field] ? (
+              <select id={field} name={field} value={form[field] ?? ""} onChange={handleChange}>
+                <option value="">Select {LABELS[field]}</option>
+                {SELECT_OPTIONS[field].map((option) => <option key={option} value={option}>{option}</option>)}
+              </select>
+            ) : TEXTAREA_FIELDS.has(field) ? (
               <textarea id={field} name={field} value={form[field] ?? ""} onChange={handleChange} />
             ) : (
               <input id={field} name={field} type={field === "date_of_birth" ? "date" : "text"} value={form[field] ?? ""} onChange={handleChange} />

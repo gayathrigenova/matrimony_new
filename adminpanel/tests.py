@@ -1599,3 +1599,108 @@ class ProfileReviewWorkflowTests(TestCase):
         )
         self.assertEqual(mail.outbox[-1].subject, "Update about your Matrimony profile")
         self.assertIn("Please correct the profile details.", mail.outbox[-1].body)
+
+
+class AdminEditRegistrationTests(TestCase):
+    def setUp(self):
+        self.client_user = User.objects.create_user(
+            email="admin-edit-client@example.com",
+            password="good-password",
+        )
+        self.admin_user = User.objects.create_user(
+            email="admin-editor@example.com",
+            password="good-password",
+            role=User.Role.ADMIN,
+        )
+        self.registration = Registration.objects.create(
+            user=self.client_user,
+            full_name="Before Edit",
+            gender="Male",
+            date_of_birth=date(1998, 1, 7),
+            caste=Registration.Caste.THIYYA,
+            birth_star=Registration.BirthStar.ASHWATHI,
+            phone="9876543210",
+            phone_country_code="+91",
+            status=Registration.Status.PUBLISHED,
+        )
+        self.admin_api = APIClient()
+        self.admin_api.force_authenticate(self.admin_user)
+
+    def test_admin_can_save_full_form_with_existing_email_and_phone(self):
+        detail = self.admin_api.get(
+            f"/api/adminpanel/registrations/{self.registration.pk}/edit/"
+        )
+        self.assertEqual(detail.status_code, 200, detail.data)
+        self.assertEqual(detail.data["registration"]["full_name"], "Before Edit")
+
+        response = self.admin_api.patch(
+            f"/api/adminpanel/registrations/{self.registration.pk}/edit/",
+            {
+                "full_name": "After Edit",
+                "email": self.client_user.email,
+                "gender": "Male",
+                "date_of_birth": "1998-01-07",
+                "caste": Registration.Caste.EZHAVA,
+                "birth_star": Registration.BirthStar.BHARANI,
+                "marital_status": "Single",
+                "height": "5 ft 6 in",
+                "disability": "No",
+                "phone": "9876543210",
+                "phone_country_code": "+91",
+                "income": "",
+                "brothers": "0",
+                "married_brothers": "0",
+                "sisters": "0",
+                "married_sisters": "0",
+                "about": "",
+                "about_family": "",
+            },
+            format="multipart",
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.registration.refresh_from_db()
+        self.assertEqual(self.registration.full_name, "After Edit")
+        self.assertEqual(self.registration.date_of_birth, date(1998, 1, 7))
+        self.assertEqual(self.registration.caste, Registration.Caste.EZHAVA)
+        self.assertEqual(self.registration.birth_star, Registration.BirthStar.BHARANI)
+        self.assertEqual(self.registration.status, Registration.Status.PUBLISHED)
+
+    def test_admin_edit_keeps_pending_client_changes_separate(self):
+        change = ProfileChange.objects.create(
+            registration=self.registration,
+            user=self.client_user,
+            pending_data={"full_name": "Client Proposed Name"},
+            previous_status=Registration.Status.PUBLISHED,
+        )
+        detail = self.admin_api.get(
+            f"/api/adminpanel/registrations/{self.registration.pk}/edit/"
+        )
+        self.assertEqual(detail.status_code, 200, detail.data)
+        self.assertEqual(detail.data["registration"]["full_name"], "Before Edit")
+        self.assertEqual(change.pending_data["full_name"], "Client Proposed Name")
+
+    def test_admin_edit_still_rejects_another_clients_email_and_phone(self):
+        other_user = User.objects.create_user(
+            email="other-client@example.com",
+            password="good-password",
+        )
+        Registration.objects.create(
+            user=other_user,
+            full_name="Other Client",
+            gender="Female",
+            date_of_birth=date(1997, 4, 5),
+            phone="9123456780",
+        )
+        response = self.admin_api.patch(
+            f"/api/adminpanel/registrations/{self.registration.pk}/edit/",
+            {
+                "email": other_user.email,
+                "phone": "9123456780",
+                "phone_country_code": "+91",
+            },
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("email", response.data)
+        self.assertIn("phone", response.data)

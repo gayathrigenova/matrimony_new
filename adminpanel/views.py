@@ -537,6 +537,33 @@ class AdminRegistrationDetailView(APIView):
 class AdminEditRegistrationView(APIView):
     permission_classes = [IsAuthenticated, IsAdmin]
 
+    def get(self, request, pk):
+        try:
+            registration = Registration.objects.select_related("user").get(pk=pk)
+        except Registration.DoesNotExist:
+            return Response(
+                {"detail": "Registration not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        data = RegistrationCheckingSerializer(
+            registration,
+            context={"request": request},
+        ).data
+        data["email"] = registration.user.email
+        return Response({
+            "registration": data,
+            "admin_edit_history": [
+                {
+                    "id": edit.pk,
+                    "admin": edit.admin.full_name or edit.admin.email if edit.admin else "System",
+                    "changed_fields": edit.changed_fields,
+                    "performed_at": edit.performed_at,
+                }
+                for edit in registration.admin_edit_history.select_related("admin").all()
+            ],
+        })
+
     def patch(self, request, pk):
         try:
             registration = Registration.objects.select_related("user").get(pk=pk)
@@ -550,7 +577,7 @@ class AdminEditRegistrationView(APIView):
             registration,
             data=request.data,
             partial=True,
-            context={"request": request},
+            context={"request": request, "admin_edit": True},
         )
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

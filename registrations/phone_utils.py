@@ -31,7 +31,7 @@ def normalize_phone_number(phone, phone_country_code="+91"):
     return digits
 
 
-def registration_phone_exists(phone, phone_country_code="+91"):
+def registration_phone_exists(phone, phone_country_code="+91", exclude_registration_id=None):
     national_number = normalize_phone_number(phone, phone_country_code)
     if not national_number:
         return False
@@ -42,4 +42,7 @@ def registration_phone_exists(phone, phone_country_code="+91"):
         f"{country_digits}{national_number}",
         f"+{country_digits}{national_number}",
     }
-    return Registration.objects.filter(phone__in=possible_values).exists()
+    registrations = Registration.objects.filter(phone__in=possible_values)
+    if exclude_registration_id is not None:
+        registrations = registrations.exclude(pk=exclude_registration_id)
+    return registrations.exists()

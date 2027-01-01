@@ -257,7 +257,10 @@ class RegistrationSerializer(serializers.ModelSerializer):
 
     def validate_email(self, value):
         value = value.strip().lower()
-        if User.objects.matching_email(value).exists():
+        matching_users = User.objects.matching_email(value)
+        if self.instance and self.instance.user_id:
+            matching_users = matching_users.exclude(pk=self.instance.user_id)
+        if matching_users.exists():
             raise serializers.ValidationError(
                 DUPLICATE_EMAIL_MESSAGE
             )
@@ -268,13 +271,19 @@ class RegistrationSerializer(serializers.ModelSerializer):
             self.initial_data.get("phone_country_code", "+91")
         ).strip()
         value = normalize_phone_number(value, phone_country_code)
-        if value and registration_phone_exists(value, phone_country_code):
+        if value and registration_phone_exists(
+            value,
+            phone_country_code,
+            exclude_registration_id=self.instance.pk if self.instance else None,
+        ):
             raise serializers.ValidationError(DUPLICATE_PHONE_MESSAGE)
         return value or None
 
     def validate(self, attrs):
         phone = attrs.get("phone")
-        if not phone:
+        if not phone and not (
+            self.instance and self.context.get("admin_edit")
+        ):
             raise serializers.ValidationError(
                 {"phone": "A mobile number is required."}
             )

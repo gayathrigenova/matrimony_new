@@ -7,6 +7,7 @@ from .views import (
     AdminCorrectionRegistrationView,
     AdminRejectRegistrationView,
     AdminPublishRegistrationView,
+    AdminPendingProfilePhotoView,
 )
 
 
@@ -21,6 +22,11 @@ urlpatterns = [
         "registrations/<int:pk>/",
         AdminRegistrationDetailView.as_view(),
         name="admin-registration-detail",
+    ),
+    path(
+        "registrations/<int:pk>/pending-photo/",
+        AdminPendingProfilePhotoView.as_view(),
+        name="admin-registration-pending-photo",
     ),
 
     path(

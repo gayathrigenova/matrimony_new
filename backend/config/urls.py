@@ -56,7 +56,7 @@ if settings.DEBUG:
 else:
     urlpatterns += [
         re_path(
-            r"^media/profiles/(?P<path>(?!pending_gallery/).*)$",
+            r"^media/profiles/(?P<path>(?!(?:pending_gallery|pending_edits)/).*)$",
             serve,
             {"document_root": settings.MEDIA_ROOT / "profiles"},
             name="production-profile-media",

@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+from registrations.storage import PrivateHoroscopeStorage
 
 
 class ProfileVerification(models.Model):
@@ -106,6 +107,13 @@ class ProfileChange(models.Model):
     pending_data = models.JSONField(
         default=dict,
         blank=True
+    )
+
+    pending_profile_photo = models.ImageField(
+        upload_to="profiles/pending_edits/",
+        storage=PrivateHoroscopeStorage(),
+        blank=True,
+        null=True,
     )
 
     previous_status = models.CharField(

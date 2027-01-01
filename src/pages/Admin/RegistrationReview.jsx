@@ -204,7 +204,7 @@ export default function RegistrationReview() {
 
       setReason("");
 
-      if (action === "approve") {
+      if (action === "approve" && !canReviewProfileChanges) {
         const publishResponse = await fetchWithTokenRefresh(
           `${API_URL}/adminpanel/registrations/${id}/publish/`,
           {

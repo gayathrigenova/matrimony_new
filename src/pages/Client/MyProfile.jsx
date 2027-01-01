@@ -14,6 +14,7 @@ export default function MyProfile() {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [cancelPendingBusy, setCancelPendingBusy] = useState(false);
 
   const token = localStorage.getItem("access_token");
 
@@ -103,6 +104,20 @@ export default function MyProfile() {
   const getProfileChangeStatusClass = (status) => (
     status === "PENDING_REVIEW" ? "under_review" : status?.toLowerCase()
   );
+
+  const cancelPendingChanges = async () => {
+    if (!window.confirm("Cancel your pending profile changes? Your approved profile will remain unchanged.")) return;
+    setCancelPendingBusy(true);
+    try {
+      const response = await fetchWithTokenRefresh(`${API_URL}/registrations/my-profile/cancel-pending-changes/`, { method: "POST" });
+      const result = await readApiResponse(response);
+      if (!response.ok) throw new Error(result.detail || "Unable to cancel pending changes.");
+      window.location.reload();
+    } catch (err) {
+      setError(err.message || "Unable to cancel pending changes.");
+      setCancelPendingBusy(false);
+    }
+  };
 
   const fieldLabels = {
     full_name: "Full Name",
@@ -214,6 +229,12 @@ export default function MyProfile() {
             <span>✎</span> Edit Profile
           </button>
         </div>
+
+        {isChangePending && (
+          <button className="edit-profile-btn" type="button" disabled={cancelPendingBusy} onClick={cancelPendingChanges}>
+            {cancelPendingBusy ? "Cancelling…" : "Cancel Pending Changes"}
+          </button>
+        )}
 
         {/* CORRECTION REQUIRED ALERT BOX */}
         {isChangeCorrectionRequired && (

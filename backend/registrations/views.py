@@ -26,6 +26,7 @@ from .models import (
     Conversation,
     Message,
 )
+from adminpanel.models import ProfileChange
 
 from .serializers import (
     RegistrationSerializer,
@@ -528,12 +529,112 @@ class MyProfileView(
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser]
 
+    def retrieve(self, request, *args, **kwargs):
+        registration = self.get_object()
+        data = dict(self.get_serializer(registration).data)
+        change = ProfileChange.objects.filter(
+            registration=registration,
+            status=ProfileChange.Status.PENDING_REVIEW,
+        ).first()
+        if change:
+            data.update({
+                "profile_change_status": change.status,
+                "pending_data": change.pending_data,
+                "changed_fields": change.changed_fields,
+                "has_pending_changes": True,
+            })
+            if change.pending_profile_photo:
+                data["pending_profile_photo_url"] = request.build_absolute_uri(
+                    "/api/registrations/my-profile/pending-photo/"
+                )
+        else:
+            latest = ProfileChange.objects.filter(registration=registration).first()
+            if latest:
+                data.update({
+                    "profile_change_status": latest.status,
+                    "changed_fields": latest.changed_fields,
+                    "profile_change_rejection_reason": latest.rejection_reason or "",
+                    "profile_change_correction_message": latest.correction_message or "",
+                    "has_pending_changes": False,
+                })
+        return Response(data)
+
     def update(self, request, *args, **kwargs):
         """Create a first profile on save, or update the latest existing one."""
         partial = kwargs.pop("partial", False)
         registration = Registration.objects.filter(
             user=request.user
         ).order_by("-created_at", "-id").first()
+
+        if registration and registration.status in [
+            Registration.Status.PUBLISHED, Registration.Status.APPROVED
+        ]:
+            serializer = self.get_serializer(registration, data=request.data, partial=partial)
+            serializer.is_valid(raise_exception=True)
+            existing = ProfileChange.objects.filter(
+                registration=registration,
+                status=ProfileChange.Status.PENDING_REVIEW,
+            ).first()
+            pending_data = dict(existing.pending_data) if existing else {}
+            pending_photo = existing.pending_profile_photo if existing else None
+            before = dict(pending_data)
+            for field_name, value in serializer.validated_data.items():
+                if field_name == "profile_photo":
+                    if value:
+                        pending_photo = value
+                    continue
+                field = serializer.fields[field_name]
+                pending_data[field_name] = field.to_representation(value)
+
+            changed_fields = []
+            for field_name, new_value in pending_data.items():
+                old_value = serializer.fields[field_name].to_representation(
+                    getattr(registration, field_name)
+                )
+                if old_value != new_value:
+                    changed_fields.append({
+                        "field_name": field_name,
+                        "verbose_name": str(serializer.fields[field_name].label or field_name),
+                        "old_value": old_value,
+                        "new_value": new_value,
+                    })
+            if pending_photo:
+                changed_fields.append({
+                    "field_name": "profile_photo",
+                    "verbose_name": "Profile Photo",
+                    "old_value": bool(registration.profile_photo),
+                    "new_value": "Updated photo submitted",
+                })
+
+            if not changed_fields:
+                return Response({**self.get_serializer(registration).data,
+                                 "profile_change_status": "APPROVED",
+                                 "has_pending_changes": False})
+
+            if existing and existing.pending_profile_photo and pending_photo != existing.pending_profile_photo:
+                existing.pending_profile_photo.delete(save=False)
+            change = existing or ProfileChange(
+                registration=registration,
+                user=request.user,
+                previous_status=registration.status,
+            )
+            change.pending_data = pending_data
+            change.pending_profile_photo = pending_photo
+            change.changed_fields = changed_fields
+            change.status = ProfileChange.Status.PENDING_REVIEW
+            change.rejection_reason = ""
+            change.correction_message = ""
+            change.reviewed_by = None
+            change.reviewed_at = None
+            change.save()
+            data = dict(self.get_serializer(registration).data)
+            data.update({
+                "profile_change_status": change.status,
+                "pending_data": change.pending_data,
+                "changed_fields": change.changed_fields,
+                "has_pending_changes": True,
+            })
+            return Response(data)
 
         if registration:
             kwargs["partial"] = partial
@@ -577,10 +678,7 @@ class MyProfileView(
             Registration.Status.APPROVED,
         ]:
 
-            serializer.save(
-                status=Registration.Status.UNDER_REVIEW
-            )
-            self._set_review_status(registration)
+            serializer.save(status=old_status)
 
         # -------------------------------------------------
         # CORRECTION REQUIRED
@@ -590,11 +688,7 @@ class MyProfileView(
             Registration.Status.CORRECTION_REQUIRED
         ):
 
-            serializer.save(
-                status=Registration.Status.UNDER_REVIEW,
-                correction_reason=""
-            )
-            self._set_review_status(registration)
+            serializer.save(status=old_status, correction_reason="")
 
         else:
 
@@ -610,6 +704,47 @@ class MyProfileView(
         verification.status = ProfileVerification.Status.UNDER_REVIEW
         verification.correction_message = ""
         verification.save(update_fields=["status", "correction_message", "updated_at"])
+
+
+class CancelPendingProfileChangesView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        registration = Registration.objects.filter(
+            user=request.user
+        ).order_by("-created_at", "-id").first()
+        if not registration:
+            return Response({"detail": "Profile registration not found."}, status=status.HTTP_404_NOT_FOUND)
+        change = ProfileChange.objects.filter(
+            registration=registration,
+            status=ProfileChange.Status.PENDING_REVIEW,
+        ).first()
+        if not change:
+            return Response({"detail": "There are no pending profile changes to cancel."}, status=status.HTTP_400_BAD_REQUEST)
+        if change.pending_profile_photo:
+            change.pending_profile_photo.delete(save=False)
+        change.pending_profile_photo = None
+        change.pending_data = {}
+        change.status = ProfileChange.Status.REJECTED
+        change.rejection_reason = "Cancelled by client."
+        change.reviewed_at = timezone.now()
+        change.reviewed_by = None
+        change.save()
+        return Response({"message": "Pending profile changes were cancelled."})
+
+
+class MyPendingProfilePhotoView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        change = ProfileChange.objects.filter(
+            user=request.user,
+            status=ProfileChange.Status.PENDING_REVIEW,
+        ).first()
+        if not change or not change.pending_profile_photo:
+            return Response({"detail": "Pending photo not found."}, status=status.HTTP_404_NOT_FOUND)
+        from django.http import FileResponse
+        return FileResponse(change.pending_profile_photo.open("rb"), content_type="image/*")
 
 
 # =========================================================

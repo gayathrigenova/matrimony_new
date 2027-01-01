@@ -1,4 +1,5 @@
 from django.utils import timezone
+from django.http import FileResponse
 from django.db import transaction
 from django.db.models import OuterRef, Subquery
 
@@ -54,6 +55,10 @@ class AdminRegistrationListView(APIView):
                 verification.status = verification_status
                 verification.save(update_fields=["status", "updated_at"])
 
+            pending_change = ProfileChange.objects.filter(
+                registration=registration,
+                status=ProfileChange.Status.PENDING_REVIEW,
+            ).first()
             data.append({
                 "verification": ProfileVerificationSerializer(
                     verification
@@ -62,6 +67,8 @@ class AdminRegistrationListView(APIView):
                     registration,
                     context={"request": request},
                 ).data,
+                "has_pending_changes": bool(pending_change),
+                "pending_change_submitted_at": pending_change.created_at if pending_change else None,
             })
 
         return Response(data)
@@ -85,7 +92,7 @@ class AdminRegistrationDetailView(APIView):
             client=registration.user
         )
 
-        return Response({
+        payload = {
             "verification": ProfileVerificationSerializer(
                 verification
             ).data,
@@ -93,7 +100,57 @@ class AdminRegistrationDetailView(APIView):
                 registration,
                 context={"request": request},
             ).data,
-        })
+        }
+        pending = ProfileChange.objects.filter(
+            registration=registration,
+            status=ProfileChange.Status.PENDING_REVIEW,
+        ).first()
+        if pending:
+            photo_url = None
+            if pending.pending_profile_photo:
+                photo_url = request.build_absolute_uri(
+                    "/api/adminpanel/registrations/%s/pending-photo/" % registration.pk
+                )
+            payload["registration"].update({
+                "pending_change": {
+                    "id": pending.id,
+                    "status": pending.status,
+                    "pending_data": pending.pending_data,
+                    "changed_fields": pending.changed_fields,
+                    "pending_profile_photo_url": photo_url,
+                    "created_at": pending.created_at,
+                    "updated_at": pending.updated_at,
+                },
+            })
+        history = []
+        for change in ProfileChange.objects.filter(registration=registration):
+            history.append({
+                "status": change.status,
+                "changed_fields": change.changed_fields,
+                "created_at": change.created_at,
+                "updated_at": change.updated_at,
+                "rejection_reason": change.rejection_reason,
+            })
+        payload["registration"]["profile_change_history"] = history
+        payload["registration"]["account_active"] = registration.user.is_active
+        return Response(payload)
+
+    @staticmethod
+    def _delete_profile_files(stored_files, registration_id):
+        deleted = set()
+        for storage, file_name in stored_files:
+            key = (id(storage), file_name)
+            if key in deleted:
+                continue
+            deleted.add(key)
+            try:
+                storage.delete(file_name)
+            except Exception:
+                logger.exception(
+                    "Could not delete uploaded file for registration %s (file=%s)",
+                    registration_id,
+                    file_name,
+                )
 
     def delete(self, request, pk):
         try:
@@ -133,22 +190,18 @@ class AdminRegistrationDetailView(APIView):
 
         return Response({"message": "Profile deleted successfully."})
 
-    @staticmethod
-    def _delete_profile_files(stored_files, registration_id):
-        deleted = set()
-        for storage, file_name in stored_files:
-            key = (id(storage), file_name)
-            if key in deleted:
-                continue
-            deleted.add(key)
-            try:
-                storage.delete(file_name)
-            except Exception:
-                logger.exception(
-                    "Could not delete uploaded file for registration %s (file=%s)",
-                    registration_id,
-                    file_name,
-                )
+
+class AdminPendingProfilePhotoView(APIView):
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def get(self, request, pk):
+        change = ProfileChange.objects.filter(
+            registration_id=pk,
+            status=ProfileChange.Status.PENDING_REVIEW,
+        ).first()
+        if not change or not change.pending_profile_photo:
+            return Response({"detail": "Pending photo not found."}, status=status.HTTP_404_NOT_FOUND)
+        return FileResponse(change.pending_profile_photo.open("rb"), content_type="image/*")
 
 
 class AdminApproveRegistrationView(APIView):
@@ -162,6 +215,33 @@ class AdminApproveRegistrationView(APIView):
                 {"detail": "Registration not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
+
+        change = ProfileChange.objects.filter(
+            registration=registration,
+            status=ProfileChange.Status.PENDING_REVIEW,
+        ).first()
+        if change:
+            for field_name, value in change.pending_data.items():
+                setattr(registration, field_name, value)
+            if change.pending_profile_photo:
+                from django.core.files.base import ContentFile
+                pending_photo = change.pending_profile_photo
+                pending_photo.open("rb")
+                photo_content = ContentFile(pending_photo.read())
+                if registration.profile_photo:
+                    old_photo = registration.profile_photo
+                    transaction.on_commit(lambda: old_photo.delete(save=False))
+                registration.profile_photo.save(
+                    pending_photo.name.rsplit("/", 1)[-1], photo_content, save=False
+                )
+                pending_photo.delete(save=False)
+                change.pending_profile_photo = None
+            registration.save()
+            change.status = ProfileChange.Status.APPROVED
+            change.reviewed_by = request.user
+            change.reviewed_at = timezone.now()
+            change.save(update_fields=["status", "reviewed_by", "reviewed_at", "pending_profile_photo", "updated_at"])
+            return Response({"message": "Profile changes approved successfully.", "status": change.status})
 
         verification, created = ProfileVerification.objects.get_or_create(
             client=registration.user
@@ -260,6 +340,22 @@ class AdminRejectRegistrationView(APIView):
                 {"detail": "Rejection reason is required."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
+        change = ProfileChange.objects.filter(
+            registration=registration,
+            status=ProfileChange.Status.PENDING_REVIEW,
+        ).first()
+        if change:
+            if change.pending_profile_photo:
+                change.pending_profile_photo.delete(save=False)
+            change.pending_profile_photo = None
+            change.pending_data = {}
+            change.status = ProfileChange.Status.REJECTED
+            change.rejection_reason = reason
+            change.reviewed_by = request.user
+            change.reviewed_at = timezone.now()
+            change.save()
+            return Response({"message": "Profile changes rejected.", "status": change.status})
 
         verification, created = ProfileVerification.objects.get_or_create(
             client=registration.user

@@ -11,6 +11,8 @@ from .views import (
     RegistrationCorrectionView,
     RegistrationPublishView,
     MyProfileView,
+    CancelPendingProfileChangesView,
+    MyPendingProfilePhotoView,
     MyHoroscopeView,
     ProfileViewCreateView,
     SendInterestView,
@@ -68,6 +70,16 @@ urlpatterns = [
         "my-profile/",
         MyProfileView.as_view(),
         name="my-profile"
+    ),
+    path(
+        "my-profile/cancel-pending-changes/",
+        CancelPendingProfileChangesView.as_view(),
+        name="cancel-pending-profile-changes",
+    ),
+    path(
+        "my-profile/pending-photo/",
+        MyPendingProfilePhotoView.as_view(),
+        name="my-pending-profile-photo",
     ),
     path(
         "my-profile/horoscope/",

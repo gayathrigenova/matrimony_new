@@ -217,3 +217,13 @@ table {
     min-height: 44px;
   }
 }
+
+@media (max-width: 480px) {
+  .App.home-page .home-page-content,
+  .App main > .registration-page-wrapper {
+    width: 100%;
+    max-width: 100%;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}

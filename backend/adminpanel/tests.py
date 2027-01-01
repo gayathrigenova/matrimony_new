@@ -1,9 +1,10 @@
 from django.test import TestCase
 
 from datetime import date
-import base64
+from io import BytesIO
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
 
 from rest_framework.test import APIClient
 
@@ -129,6 +130,14 @@ class ProfileEditApprovalWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 200, response.data)
         self.registration.refresh_from_db()
         self.assertEqual(self.registration.full_name, "Approved Name")
+
+        self.submit_change(full_name="Cancelled Update")
+        cancelled = self.client_api.post(
+            "/api/registrations/my-profile/cancel-pending-changes/"
+        )
+        self.assertEqual(cancelled.status_code, 200, cancelled.data)
+        self.registration.refresh_from_db()
+        self.assertEqual(self.registration.full_name, "Approved Name")
         self.assertEqual(self.registration.city, "Approved City")
         self.assertEqual(self.registration.status, Registration.Status.PUBLISHED)
         public = self.client_api.get(
@@ -165,10 +174,9 @@ class ProfileEditApprovalWorkflowTests(TestCase):
         self.assertEqual(self.registration.full_name, "Approved Name")
 
     def test_pending_profile_photo_is_private_until_approval(self):
-        png = base64.b64decode(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/"
-            "l9sAAAAASUVORK5CYII="
-        )
+        image = BytesIO()
+        Image.new("RGB", (2, 2), color="blue").save(image, format="PNG")
+        png = image.getvalue()
         response = self.client_api.patch(
             "/api/registrations/my-profile/",
             {"profile_photo": SimpleUploadedFile("pending.png", png, content_type="image/png")},
@@ -189,11 +197,3 @@ class ProfileEditApprovalWorkflowTests(TestCase):
         self.assertEqual(approved.status_code, 200, approved.data)
         self.registration.refresh_from_db()
         self.assertTrue(self.registration.profile_photo.name.startswith("profiles/"))
-
-        self.submit_change(full_name="Cancelled Update")
-        cancelled = self.client_api.post(
-            "/api/registrations/my-profile/cancel-pending-changes/"
-        )
-        self.assertEqual(cancelled.status_code, 200, cancelled.data)
-        self.registration.refresh_from_db()
-        self.assertEqual(self.registration.full_name, "Approved Name")

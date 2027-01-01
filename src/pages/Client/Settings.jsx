@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ClientLayout from "../../components/ClientLayout";
 import "./Settings.css";
-import { showLogoutSuccess } from "../../logoutNotice.js";
+import { logoutAndNavigate } from "../../logoutNotice.js";
 
 
 export default function Settings() {
@@ -23,6 +23,7 @@ export default function Settings() {
   const [msgAccount, setMsgAccount] = useState({ type: "", text: "" });
   const [msgPassword, setMsgPassword] = useState({ type: "", text: "" });
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -102,10 +103,11 @@ export default function Settings() {
       .catch((err) => setMsgPassword({ type: "error", text: err.message }));
   };
 
-  const confirmLogout = () => {
-    localStorage.clear();
-    window.dispatchEvent(new Event("auth-change"));
-    showLogoutSuccess(() => navigate("/login", { replace: true }));
+  const confirmLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    setShowLogoutModal(false);
+    await logoutAndNavigate(navigate, "/");
   };
 
   const handleDeleteAccount = async (event) => {
@@ -134,12 +136,7 @@ export default function Settings() {
       });
       setDeletePassword("");
       window.setTimeout(() => {
-        localStorage.removeItem("access_token");
-        localStorage.removeItem("refresh_token");
-        localStorage.removeItem("user");
-        localStorage.removeItem("admin_user");
-        window.dispatchEvent(new Event("auth-change"));
-        navigate("/", { replace: true });
+        void logoutAndNavigate(navigate, "/");
       }, 1200);
     } catch (error) {
       setDeleteMessage({
@@ -339,11 +336,11 @@ export default function Settings() {
               <h3>Confirm Logout</h3>
               <p>Are you sure you want to log out of your client account?</p>
               <div className="modal-actions">
-                <button className="btn-cancel" onClick={() => setShowLogoutModal(false)}>
+                <button className="btn-cancel" onClick={() => setShowLogoutModal(false)} disabled={isLoggingOut}>
                   Cancel
                 </button>
-                <button className="btn-logout-danger" onClick={confirmLogout}>
-                  Yes, Log Me Out
+                <button className="btn-logout-danger" onClick={confirmLogout} disabled={isLoggingOut}>
+                  {isLoggingOut ? "Logging out…" : "Yes, Log Me Out"}
                 </button>
               </div>
             </div>

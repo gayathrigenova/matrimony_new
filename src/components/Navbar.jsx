@@ -4,7 +4,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import './Navbar.css';
 import logo from '../assets/logo1.png';
 import { API_URL, fetchWithTokenRefresh, hasAuthenticatedSession, readApiResponse } from '../api.js';
-import { showLogoutSuccess } from '../logoutNotice.js';
+import { logoutAndNavigate } from '../logoutNotice.js';
 import { Bell, LogOut, Search } from "lucide-react";
 
 export default function Navbar() {
@@ -141,19 +141,11 @@ export default function Navbar() {
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     if (isLoggingOut) return;
     setIsLoggingOut(true);
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
-    localStorage.removeItem('user');
-    localStorage.removeItem('admin_user');
-    window.dispatchEvent(new Event('auth-change'));
     handleNavClick();
-    showLogoutSuccess(() => {
-      setIsLoggingOut(false);
-      navigate('/', { replace: true });
-    });
+    await logoutAndNavigate(navigate, "/");
   };
 
   const handleSearchSubmit = async (e) => {

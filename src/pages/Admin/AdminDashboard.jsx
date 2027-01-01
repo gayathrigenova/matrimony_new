@@ -2,7 +2,7 @@ import { API_URL, fetchWithTokenRefresh, readApiResponse } from "../../api.js";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./AdminDashboard.css";
-import { showLogoutSuccess } from "../../logoutNotice.js";
+import { logoutAndNavigate } from "../../logoutNotice.js";
 
 
 export default function AdminDashboard() {
@@ -238,19 +238,10 @@ export default function AdminDashboard() {
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  const logout = () => {
+  const logout = async () => {
     if (isLoggingOut) return;
     setIsLoggingOut(true);
-    localStorage.removeItem("access_token");
-    localStorage.removeItem("refresh_token");
-    localStorage.removeItem("admin_user");
-    localStorage.removeItem("user");
-    window.dispatchEvent(new Event("auth-change"));
-
-    showLogoutSuccess(() => {
-      setIsLoggingOut(false);
-      navigate("/admin0005/login", { replace: true });
-    });
+    await logoutAndNavigate(navigate, "/");
   };
 
   // =====================================================
@@ -488,8 +479,9 @@ export default function AdminDashboard() {
           type="button"
           onClick={logout}
           className="logout-btn"
+          disabled={isLoggingOut}
         >
-          Logout
+          {isLoggingOut ? "Logging out…" : "Logout"}
         </button>
       </header>
 

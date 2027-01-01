@@ -149,6 +149,67 @@ export async function fetchWithTokenRefresh(url, options = {}) {
   return retriedResponse;
 }
 
+export async function logoutCurrentSession() {
+  const refreshToken = localStorage.getItem("refresh_token");
+  let serverLogoutSucceeded = false;
+  let timeoutId;
+
+  const sendLogoutRequest = (accessToken, token) => fetch(`${API_URL}/accounts/logout/`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
+    body: JSON.stringify({ refresh: token }),
+  });
+
+  try {
+    const requestServerLogout = async () => {
+      if (!refreshToken) return false;
+
+      let response = await sendLogoutRequest(
+        localStorage.getItem("access_token"),
+        refreshToken,
+      );
+
+      if (response.status === 401) {
+        const refreshed = await refreshAccessToken(refreshToken);
+        if (refreshed.accessToken) {
+          const currentRefreshToken = localStorage.getItem("refresh_token") || refreshToken;
+          response = await sendLogoutRequest(
+            refreshed.accessToken,
+            currentRefreshToken,
+          );
+        }
+      }
+
+      if (!response.ok) console.warn(`Logout API returned HTTP ${response.status}.`);
+      return response.ok;
+    };
+
+    const timeout = new Promise((resolve) => {
+      timeoutId = window.setTimeout(() => resolve(false), 8000);
+    });
+    serverLogoutSucceeded = await Promise.race([requestServerLogout(), timeout]);
+    if (!refreshToken) {
+      console.warn("Logout API was not called because no refresh token is stored.");
+    } else if (!serverLogoutSucceeded) {
+      console.warn("Logout API did not confirm server-side token revocation.");
+    }
+  } catch (error) {
+    console.error("Logout API request failed; clearing local authentication.", error);
+  } finally {
+    if (timeoutId) window.clearTimeout(timeoutId);
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("refresh_token");
+    localStorage.removeItem("user");
+    localStorage.removeItem("admin_user");
+    window.dispatchEvent(new Event("auth-change"));
+  }
+
+  return serverLogoutSucceeded;
+}
+
 function clearAuthentication(redirectPath) {
   localStorage.removeItem("access_token");
   localStorage.removeItem("refresh_token");

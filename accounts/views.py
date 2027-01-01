@@ -20,6 +20,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.throttling import ScopedRateThrottle
 
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.settings import api_settings
 
 from .password_reset import PasswordResetToken
 from .models import DUPLICATE_EMAIL_MESSAGE
@@ -28,6 +30,7 @@ from .serializers import (
     LoginSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
+    RefreshTokenLogoutSerializer,
 )
 from notifications.emailing import notify_profile_update, safe_email_error
 from adminpanel.models import ProfileChange
@@ -76,6 +79,37 @@ class LoginView(APIView):
         return Response(
             serializer.errors,
             status=status.HTTP_400_BAD_REQUEST
+        )
+
+
+class LogoutView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = RefreshTokenLogoutSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            refresh_token = RefreshToken(serializer.validated_data["refresh"])
+        except TokenError:
+            return Response(
+                {"detail": "Refresh token is invalid or expired."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        token_user_id = refresh_token.get(api_settings.USER_ID_CLAIM)
+        request_user_id = getattr(request.user, api_settings.USER_ID_FIELD)
+        if str(token_user_id) != str(request_user_id):
+            return Response(
+                {"detail": "Refresh token does not belong to the authenticated user."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        refresh_token.blacklist()
+        return Response(
+            {"detail": "Logout successful."},
+            status=status.HTTP_200_OK,
         )
 
 

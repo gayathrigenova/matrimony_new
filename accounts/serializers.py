@@ -173,3 +173,11 @@ class DeleteAccountSerializer(serializers.Serializer):
         trim_whitespace=False,
         allow_blank=False,
     )
+
+
+class RefreshTokenLogoutSerializer(serializers.Serializer):
+    refresh = serializers.CharField(
+        write_only=True,
+        trim_whitespace=False,
+        allow_blank=False,
+    )

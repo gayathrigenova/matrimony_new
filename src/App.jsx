@@ -35,6 +35,7 @@ import SeoManager from "./components/SeoManager";
 import AnalyticsManager from "./components/AnalyticsManager";
 import SeoLandingPage from "./pages/SeoLandingPage";
 import { SEO_LANDING_PAGES } from "./data/seoLandingPages";
+import { logoutAndNavigate } from "./logoutNotice.js";
 
 import "./App.css";
 
@@ -51,19 +52,7 @@ function AppLayout() {
     const resetIdleTimer = () => {
       if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
       idleTimerRef.current = window.setTimeout(() => {
-        const role = (() => {
-          try {
-            return JSON.parse(localStorage.getItem("user") || "null")?.role || "";
-          } catch {
-            return "";
-          }
-        })();
-        localStorage.removeItem("access_token");
-        localStorage.removeItem("refresh_token");
-        localStorage.removeItem("admin_user");
-        localStorage.removeItem("user");
-        window.dispatchEvent(new Event("auth-change"));
-        navigate(role === "ADMIN" ? "/admin0005/login" : "/login", { replace: true });
+        void logoutAndNavigate(navigate, "/");
       }, 30 * 60 * 1000);
     };
 

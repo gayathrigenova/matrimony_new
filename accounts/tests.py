@@ -171,6 +171,86 @@ class TokenRefreshTests(TestCase):
 
         self.assertEqual(response.status_code, 401)
 
+    def test_logout_blacklists_refresh_token_so_it_cannot_be_refreshed_again(self):
+        user = User.objects.create_user(email="logout@example.com", password="pass123")
+        refresh_token = RefreshToken.for_user(user)
+        refresh = str(refresh_token)
+        client = APIClient()
+        client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {refresh_token.access_token}",
+        )
+
+        response = client.post(
+            "/api/accounts/logout/",
+            {"refresh": refresh},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["detail"], "Logout successful.")
+        refresh_response = APIClient().post(
+            "/api/accounts/token/refresh/",
+            {"refresh": refresh},
+            format="json",
+        )
+        self.assertEqual(refresh_response.status_code, 401)
+
+    def test_logout_requires_authentication_and_a_valid_refresh_token(self):
+        user = User.objects.create_user(email="logout-required@example.com", password="pass123")
+        refresh_token = RefreshToken.for_user(user)
+        refresh = str(refresh_token)
+
+        unauthenticated = APIClient().post(
+            "/api/accounts/logout/",
+            {"refresh": refresh},
+            format="json",
+        )
+        self.assertEqual(unauthenticated.status_code, 401)
+
+        client = APIClient()
+        client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {refresh_token.access_token}",
+        )
+        missing = client.post("/api/accounts/logout/", {}, format="json")
+        invalid = client.post(
+            "/api/accounts/logout/",
+            {"refresh": "not-a-refresh-token"},
+            format="json",
+        )
+        expired_token = RefreshToken.for_user(user)
+        expired_token.set_exp(lifetime=timedelta(seconds=-1))
+        expired = client.post(
+            "/api/accounts/logout/",
+            {"refresh": str(expired_token)},
+            format="json",
+        )
+
+        self.assertEqual(missing.status_code, 400)
+        self.assertEqual(invalid.status_code, 400)
+        self.assertEqual(expired.status_code, 400)
+
+    def test_logout_rejects_refresh_token_belonging_to_another_user(self):
+        user = User.objects.create_user(email="logout-owner@example.com", password="pass123")
+        other_user = User.objects.create_user(email="logout-other@example.com", password="pass123")
+        other_refresh = str(RefreshToken.for_user(other_user))
+        client = APIClient()
+        access = str(RefreshToken.for_user(user).access_token)
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+
+        response = client.post(
+            "/api/accounts/logout/",
+            {"refresh": other_refresh},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+        refresh_response = APIClient().post(
+            "/api/accounts/token/refresh/",
+            {"refresh": other_refresh},
+            format="json",
+        )
+        self.assertEqual(refresh_response.status_code, 200)
+
 
 class LoginIdentifierTests(TestCase):
     def setUp(self):

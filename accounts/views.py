@@ -31,6 +31,7 @@ from .serializers import (
 )
 from notifications.emailing import notify_profile_update, safe_email_error
 from adminpanel.models import ProfileChange
+from accounts.permissions import IsClient
 from registrations.models import Registration, ProfileLifecycleEvent
 from registrations.services import deactivate_client_account
 
@@ -475,3 +476,96 @@ class DeleteAccountView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class ProfileDeactivationRequestView(APIView):
+    permission_classes = [IsAuthenticated, IsClient]
+
+    def post(self, request):
+        with transaction.atomic():
+            user = User.objects.select_for_update().get(pk=request.user.pk)
+            if user.deactivation_requested:
+                return Response(
+                    {"detail": "A deactivation request is already pending.", "status": "PENDING"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if not user.is_active:
+                return Response(
+                    {"detail": "This account is already deactivated."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            registration = Registration.objects.filter(user=user).order_by(
+                "-created_at", "-pk"
+            ).first()
+            if registration is None:
+                return Response(
+                    {"detail": "No client profile is associated with this account."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            user.deactivation_requested = True
+            user.deactivation_requested_at = timezone.now()
+            user.deactivation_reason = "Account deactivation request submitted."
+            user.save(update_fields=[
+                "deactivation_requested",
+                "deactivation_requested_at",
+                "deactivation_reason",
+                "updated_at",
+            ])
+            ProfileLifecycleEvent.objects.create(
+                user=user,
+                registration=registration,
+                performed_by=user,
+                action=ProfileLifecycleEvent.Action.ACCOUNT_DEACTIVATION_REQUESTED,
+                new_status="PENDING",
+                reason=user.deactivation_reason,
+            )
+
+        return Response({
+            "message": "Your deactivation request was submitted for admin review.",
+            "client_id": user.pk,
+            "matrimony_id": registration.matrimony_id,
+            "requested_at": user.deactivation_requested_at,
+            "status": "PENDING",
+        }, status=status.HTTP_201_CREATED)
+
+
+class ProfileDeactivationStatusView(APIView):
+    permission_classes = [IsAuthenticated, IsClient]
+
+    def get(self, request):
+        user = request.user
+        registration = Registration.objects.filter(user=user).order_by(
+            "-created_at", "-pk"
+        ).first()
+        if user.deactivation_requested:
+            return Response({
+                "client_id": user.pk,
+                "matrimony_id": registration.matrimony_id if registration else None,
+                "requested_at": user.deactivation_requested_at,
+                "status": "PENDING",
+            })
+
+        event = ProfileLifecycleEvent.objects.filter(
+            user=user,
+            action__in=(
+                ProfileLifecycleEvent.Action.ACCOUNT_DEACTIVATION_REQUESTED,
+                ProfileLifecycleEvent.Action.ACCOUNT_DEACTIVATION_REJECTED,
+                ProfileLifecycleEvent.Action.ACCOUNT_DEACTIVATED,
+            ),
+        ).order_by("-performed_at", "-pk").first()
+        event_status = {
+            ProfileLifecycleEvent.Action.ACCOUNT_DEACTIVATION_REQUESTED: "PENDING",
+            ProfileLifecycleEvent.Action.ACCOUNT_DEACTIVATION_REJECTED: "REJECTED",
+            ProfileLifecycleEvent.Action.ACCOUNT_DEACTIVATED: "APPROVED",
+        }
+        return Response({
+            "client_id": user.pk,
+            "matrimony_id": (
+                event.registration.matrimony_id
+                if event and event.registration_id
+                else registration.matrimony_id if registration else None
+            ),
+            "requested_at": event.performed_at if event else None,
+            "status": event_status.get(event.action, "NONE") if event else "NONE",
+        })

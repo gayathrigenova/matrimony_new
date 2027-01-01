@@ -41,6 +41,96 @@ class UserEmailUniquenessTests(TestCase):
                 )
 
 
+class ProfileDeactivationRequestApiTests(TestCase):
+    def setUp(self):
+        self.client_user = User.objects.create_user(
+            email="deactivation-client@example.com",
+            password="client-password",
+            full_name="Deactivation Client",
+        )
+        self.admin_user = User.objects.create_user(
+            email="deactivation-admin@example.com",
+            password="admin-password",
+            role=User.Role.ADMIN,
+        )
+        self.registration = Registration.objects.create(
+            user=self.client_user,
+            full_name="Deactivation Client",
+            gender="Female",
+            date_of_birth=date(1998, 5, 10),
+            status=Registration.Status.PUBLISHED,
+        )
+        ProfileVerification.objects.create(
+            client=self.client_user,
+            status=ProfileVerification.Status.APPROVED,
+        )
+        self.client_api = APIClient()
+        self.client_api.force_authenticate(self.client_user)
+        self.admin_api = APIClient()
+        self.admin_api.force_authenticate(self.admin_user)
+
+    def test_client_request_is_pending_duplicate_is_blocked_and_login_stays_enabled(self):
+        response = self.client_api.post("/api/profile/deactivation/request/")
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["status"], "PENDING")
+        self.assertEqual(response.data["client_id"], self.client_user.pk)
+        self.assertEqual(response.data["matrimony_id"], self.registration.matrimony_id)
+        self.assertIn("requested_at", response.data)
+
+        self.client_user.refresh_from_db()
+        self.assertTrue(self.client_user.is_active)
+        self.assertTrue(self.client_user.deactivation_requested)
+        duplicate = self.client_api.post("/api/profile/deactivation/request/")
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertEqual(duplicate.data["status"], "PENDING")
+
+        status_response = self.client_api.get("/api/profile/deactivation/status/")
+        self.assertEqual(status_response.status_code, 200)
+        self.assertEqual(status_response.data["status"], "PENDING")
+        login = APIClient().post(
+            "/api/accounts/login/",
+            {"username": self.client_user.email, "password": "client-password"},
+            format="json",
+        )
+        self.assertEqual(login.status_code, 200, login.data)
+
+    def test_admin_reject_keeps_account_active_and_records_status(self):
+        self.client_api.post("/api/profile/deactivation/request/")
+        response = self.admin_api.post(
+            f"/api/adminpanel/deactivation/{self.registration.pk}/reject/",
+            {"reason": "Please contact support first."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.client_user.refresh_from_db()
+        self.assertTrue(self.client_user.is_active)
+        self.assertFalse(self.client_user.deactivation_requested)
+        status_response = self.client_api.get("/api/profile/deactivation/status/")
+        self.assertEqual(status_response.data["status"], "REJECTED")
+        self.assertTrue(
+            ProfileLifecycleEvent.objects.filter(
+                user=self.client_user,
+                action=ProfileLifecycleEvent.Action.ACCOUNT_DEACTIVATION_REJECTED,
+            ).exists()
+        )
+
+    def test_admin_approval_deactivates_without_deleting_profile(self):
+        self.client_api.post("/api/profile/deactivation/request/")
+        response = self.admin_api.post(
+            f"/api/adminpanel/deactivation/{self.registration.pk}/approve/"
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.client_user.refresh_from_db()
+        self.registration.refresh_from_db()
+        self.assertFalse(self.client_user.is_active)
+        self.assertEqual(self.registration.status, Registration.Status.ARCHIVED)
+        self.assertTrue(Registration.objects.filter(pk=self.registration.pk).exists())
+
+    def test_only_clients_can_request_deactivation(self):
+        response = self.admin_api.post("/api/profile/deactivation/request/")
+        self.assertEqual(response.status_code, 403)
+
+
 class TokenRefreshTests(TestCase):
     def test_login_returns_access_and_refresh_tokens_for_account(self):
         user = User.objects.create_user(

@@ -567,6 +567,7 @@ class ProfileLifecycleEvent(models.Model):
         PROFILE_RECOVERED = "PROFILE_RECOVERED", "Profile recovered"
         ACCOUNT_DEACTIVATED = "ACCOUNT_DEACTIVATED", "Account deactivated"
         ACCOUNT_DEACTIVATION_REQUESTED = "ACCOUNT_DEACTIVATION_REQUESTED", "Account deactivation requested"
+        ACCOUNT_DEACTIVATION_REJECTED = "ACCOUNT_DEACTIVATION_REJECTED", "Account deactivation rejected"
         ACCOUNT_REACTIVATED = "ACCOUNT_REACTIVATED", "Account reactivated"
         PROFILE_EDITED = "PROFILE_EDITED", "Profile edited"
 

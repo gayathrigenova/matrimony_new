@@ -679,6 +679,50 @@ class AdminApproveDeactivationView(APIView):
         })
 
 
+class AdminRejectDeactivationView(APIView):
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def post(self, request, pk):
+        try:
+            registration = Registration.objects.select_related("user").get(pk=pk)
+        except Registration.DoesNotExist:
+            return Response(
+                {"detail": "Registration not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        user = registration.user
+        if not user.deactivation_requested:
+            return Response(
+                {"detail": "No pending deactivation request exists."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        reason = str(request.data.get("reason") or "Request rejected by an administrator.").strip()
+        user.deactivation_requested = False
+        user.deactivation_requested_at = None
+        user.deactivation_reason = ""
+        user.save(update_fields=[
+            "deactivation_requested",
+            "deactivation_requested_at",
+            "deactivation_reason",
+            "updated_at",
+        ])
+        ProfileLifecycleEvent.objects.create(
+            user=user,
+            registration=registration,
+            performed_by=request.user,
+            action=ProfileLifecycleEvent.Action.ACCOUNT_DEACTIVATION_REJECTED,
+            previous_status="PENDING",
+            new_status="REJECTED",
+            reason=reason,
+        )
+        return Response({
+            "message": "Account deactivation request rejected.",
+            "status": "REJECTED",
+            "account_active": user.is_active,
+        })
+
+
 class AdminRecoverRegistrationView(APIView):
     permission_classes = [IsAuthenticated, IsAdmin]
 

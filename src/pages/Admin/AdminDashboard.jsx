@@ -355,6 +355,34 @@ export default function AdminDashboard() {
     }
   };
 
+  const handleDeactivationDecision = async (registration, decision) => {
+    const label = registration.full_name || "this client";
+    const approved = decision === "approve";
+    if (!window.confirm(
+      `${approved ? "Approve" : "Reject"} the account deactivation request for ${label}?`
+    )) return;
+
+    setArchivingRegistrationId(registration.id);
+    try {
+      const response = await fetchWithTokenRefresh(
+        `${API_URL}/adminpanel/deactivation/${registration.id}/${decision}/`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          authRedirect: "/admin0005/login",
+        },
+      );
+      const data = await readApiResponse(response);
+      if (!response.ok) throw new Error(data.detail || `Unable to ${decision} deactivation request.`);
+      alert(data.message || `Deactivation request ${decision}d.`);
+      await fetchRegistrations();
+    } catch (error) {
+      alert(error.message || `Unable to ${decision} deactivation request.`);
+    } finally {
+      setArchivingRegistrationId(null);
+    }
+  };
+
   // =====================================================
   // STATUS TEXT
   // =====================================================
@@ -794,6 +822,14 @@ export default function AdminDashboard() {
                               Account inactive
                             </span>
                           )}
+                          {registration.deactivation_requested && (
+                            <span className="profile-updated-indicator">
+                              Deactivation requested
+                              {registration.deactivation_requested_at
+                                ? ` · ${new Date(registration.deactivation_requested_at).toLocaleString()}`
+                                : ""}
+                            </span>
+                          )}
 
                         </td>
 
@@ -819,6 +855,26 @@ export default function AdminDashboard() {
                           >
                             Edit
                           </button>
+                          {registration.deactivation_requested && (
+                            <>
+                              <button
+                                type="button"
+                                className="approve-btn approve-profile-btn"
+                                onClick={() => handleDeactivationDecision(registration, "approve")}
+                                disabled={archivingRegistrationId === registration.id}
+                              >
+                                Approve Deactivation
+                              </button>
+                              <button
+                                type="button"
+                                className="remove-profile-btn"
+                                onClick={() => handleDeactivationDecision(registration, "reject")}
+                                disabled={archivingRegistrationId === registration.id}
+                              >
+                                Reject Request
+                              </button>
+                            </>
+                          )}
                           {registration.status !== "ARCHIVED"
                             && registration.account_active
                             && registration.status !== "PUBLISHED"

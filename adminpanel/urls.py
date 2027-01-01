@@ -9,6 +9,7 @@ from .views import (
     AdminEditRegistrationView,
     AdminRecoverRegistrationView,
     AdminApproveDeactivationView,
+    AdminRejectDeactivationView,
     AdminApproveRegistrationView,
     AdminReviewProfileFieldView,
     AdminReplacePendingPhotoView,
@@ -55,6 +56,16 @@ urlpatterns = [
         "registrations/<int:pk>/deactivation/approve/",
         AdminApproveDeactivationView.as_view(),
         name="admin-registration-deactivation-approve",
+    ),
+    path(
+        "deactivation/<int:pk>/approve/",
+        AdminApproveDeactivationView.as_view(),
+        name="admin-deactivation-approve",
+    ),
+    path(
+        "deactivation/<int:pk>/reject/",
+        AdminRejectDeactivationView.as_view(),
+        name="admin-deactivation-reject",
     ),
 
     path(

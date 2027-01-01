@@ -127,6 +127,7 @@ urlpatterns = [
 
     # Account / Login API
     path("api/accounts/", include("accounts.urls")),
+    path("api/profile/deactivation/", include("accounts.deactivation_urls")),
 
     # Public contact enquiries
     path("api/enquiries/", include("enquiries.urls")),

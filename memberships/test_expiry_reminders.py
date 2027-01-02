@@ -40,7 +40,7 @@ class MembershipExpiryReminderTests(TestCase):
             user=user,
             provider_order_id=f"order_{plan}_{email.split('@')[0]}",
             plan=plan,
-            amount=149900 if plan == Membership.Plan.GOLD else 299900,
+            amount=49900 if plan == Membership.Plan.GOLD else 199900,
             status=order_status,
             payment_id=payment_id if order_status == RazorpayOrder.Status.PAID else None,
         )

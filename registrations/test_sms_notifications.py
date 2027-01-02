@@ -148,7 +148,7 @@ class GenovaNotificationTemplateTests(TestCase):
         return registration, membership
 
     def test_gold_payment_uses_member_id_then_rupee_amount(self):
-        registration, membership = self._make_membership("gold", 149900, "1003")
+        registration, membership = self._make_membership("gold", 49900, "1003")
         with patch("registrations.sms_notifications.urlopen") as mock_urlopen:
             self._provider_response(mock_urlopen)
             result = send_membership_payment_sms(membership.pk)
@@ -158,11 +158,11 @@ class GenovaNotificationTemplateTests(TestCase):
         self.assertEqual(payload["templateId"], ["1777179500817205234"])
         self.assertEqual(payload["recipients"], ["+919876501003"])
         self.assertEqual(payload["messageContent"], [
-            GOLD_PAYMENT_MESSAGE.format(member_id=registration.matrimony_id, amount=1499)
+            GOLD_PAYMENT_MESSAGE.format(member_id=registration.matrimony_id, amount=499)
         ])
 
     def test_diamond_payment_uses_static_zero_variable_template(self):
-        _, membership = self._make_membership("diamond", 299900, "1004")
+        _, membership = self._make_membership("diamond", 199900, "1004")
         with patch("registrations.sms_notifications.urlopen") as mock_urlopen:
             self._provider_response(mock_urlopen)
             result = send_membership_payment_sms(membership.pk)
@@ -188,7 +188,7 @@ class GenovaNotificationTemplateTests(TestCase):
             "1777179506713808487",
         )
 
-        registration, membership = self._make_membership("gold", 149900, "1005")
+        registration, membership = self._make_membership("gold", 49900, "1005")
         with patch("registrations.sms_notifications.urlopen") as mock_urlopen:
             self._provider_response(mock_urlopen)
             self.assertTrue(send_membership_payment_sms(membership.pk))

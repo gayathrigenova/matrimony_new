@@ -140,7 +140,7 @@ The Gold plan checkout uses Razorpay. Configure a Razorpay webhook to send the
 `https://<backend-host>/api/memberships/razorpay/webhook/`, and set the matching
 webhook secret as `RAZORPAY_WEBHOOK_SECRET`. The backend grants 20 contact
 credits only after confirming the payment signature, captured status, amount
-(₹1,499), and INR currency. A confirmed order can grant credits only once.
+(₹499), and INR currency. A confirmed order can grant credits only once.
 
 Credits are stored against the member account, decrease once per distinct
 profile whose contact details are unlocked, and are not consumed again when a

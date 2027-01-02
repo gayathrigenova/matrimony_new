@@ -185,7 +185,7 @@ export default function Home() {
             <h1>Ezhava &amp; Thiyya Matrimony</h1>
             <h2 className="hero-supporting-heading">Find Your Perfect Life Partner</h2>
             <p className="hero-community-description">
-              A matrimonial platform dedicated to Ezhava and Thiyya communities across Kerala and beyond.
+              A matrimonial platform dedicated <br /> to Ezhava and Thiyya communities across Kerala and beyond.
             </p>
           </div>
           {!isAuthenticated && <div className="hero-form-card">
@@ -354,31 +354,11 @@ export default function Home() {
           Explore matrimony options connected with Kozhikode, Kannur, Malappuram, Kasaragod, Thrissur, Ernakulam, Palakkad, and other districts across Kerala. Whether you are looking for Ezhava brides and grooms or Thiyya brides and grooms, create a profile and begin your search. People may also search for Tiyya, Ezava, or Thiyya Ezhava matrimony, or describe their search as an Ezhava marriage bureau or Thiyya marriage bureau.
         </p>
         <p lang="ml">
-          ഈഴവ മാട്രിമോണി, തിയ്യ മാട്രിമോണി, തീയ്യ മാട്രിമോണി, ഈഴവ വിവാഹം, തിയ്യ വിവാഹം എന്നിവ തേടുന്നവർക്ക് കേരളക്കര മാട്രിമോണിയിൽ പ്രൊഫൈൽ സൃഷ്ടിച്ച് വിവാഹ ആലോചനകൾ ആരംഭിക്കാം. ഈഴവ വിവാഹ ആലോചനകൾക്കും തിയ്യ വിവാഹ ആലോചനകൾക്കും സൗജന്യ വിവാഹ രജിസ്ട്രേഷൻ വഴി തുടക്കം കുറിക്കാം.
+          ഈഴവ മാട്രിമോണി, തിയ്യ മാട്രിമോണി, ഈഴവ വിവാഹം, തിയ്യ വിവാഹം എന്നിവ തേടുന്നവർക്ക് കേരളക്കര മാട്രിമോണിയിൽ പ്രൊഫൈൽ സൃഷ്ടിച്ച് വിവാഹ ആലോചനകൾ ആരംഭിക്കാം. ഈഴവ വിവാഹ ആലോചനകൾക്കും തിയ്യ വിവാഹ ആലോചനകൾക്കും സൗജന്യ വിവാഹ രജിസ്ട്രേഷൻ വഴി തുടക്കം കുറിക്കാം.
         </p>
         <Link to="/registration">Register free and get started</Link>
       </section>
 
-      <div className="features-section">
-        <h2 className="section-title1" style={{ marginBottom: '1rem', textAlign: 'center' }}>Why Choose Keralakkara Matrimony?</h2>
-        <p className="section-subtitle">Explore profiles and use your preferences to guide your search.</p>
-        
-        <div className="features-grid">
-          <div className="feature-box">
-            <h3>Profile Details</h3>
-            <p>Add the details that help prospective matches understand your background and preferences.</p>
-          </div>
-          <div className="feature-box">
-            <h3>Profile Privacy</h3>
-            <p>Review the privacy settings available for your profile and account information.</p>
-          </div>
-          <div className="feature-box">
-            <h3>Search Preferences</h3>
-            <p>Use the available search options to explore profiles according to the preferences you choose.</p>
-          </div>
-        </div>
-      </div>
-      
       <div className="support-section">
         <div className="support-item">
           <Mail size={22} />

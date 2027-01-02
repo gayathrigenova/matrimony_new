@@ -20,7 +20,7 @@ const planPresentation = {
 };
 
 const featureLabels = {
-  unlimited_messaging: "Unlimited Messaging",
+  // unlimited_messaging: "Unlimited Messaging",
   highlight_profile: "Highlight Profile",
   priority_search: "Priority Search",
   dedicated_manager: "Dedicated Relationship Manager",

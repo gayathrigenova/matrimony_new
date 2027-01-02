@@ -51,7 +51,7 @@ class MessagingMembershipPermissionTests(APITestCase):
             provider_order_id=f"order_{plan}_{self.sender.pk}",
             payment_id=payment_id,
             plan=plan,
-            amount=149900 if plan == Membership.Plan.GOLD else 299900,
+            amount=49900 if plan == Membership.Plan.GOLD else 199900,
             currency="INR",
             status=RazorpayOrder.Status.PAID,
             paid_at=now,
@@ -165,7 +165,7 @@ class MembershipContactCreditTests(APITestCase):
         order = RazorpayOrder.objects.create(
             user=self.member,
             provider_order_id="order_contact_test",
-            amount=149900,
+            amount=49900,
         )
         payment_id = "pay_contact_test"
         secret = "test-razorpay-secret"
@@ -182,7 +182,7 @@ class MembershipContactCreditTests(APITestCase):
         captured_payment = {
             "id": payment_id,
             "order_id": order.provider_order_id,
-            "amount": 149900,
+            "amount": 49900,
             "currency": "INR",
             "status": "captured",
         }
@@ -279,7 +279,7 @@ class MembershipContactCreditTests(APITestCase):
             "memberships.views._razorpay_request",
             return_value={
                 "id": "order_unit_diamond",
-                "amount": 299900,
+                "amount": 199900,
                 "currency": "INR",
             },
         ) as mock_request:
@@ -292,7 +292,7 @@ class MembershipContactCreditTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data["key_id"], "rzp_test_unit_key")
         self.assertEqual(response.data["order_id"], "order_unit_diamond")
-        self.assertEqual(response.data["amount"], 299900)
+        self.assertEqual(response.data["amount"], 199900)
         self.assertEqual(response.data["contacts"], 50)
         self.assertEqual(response.data["prefill"]["email"], "member@example.com")
         self.assertEqual(response.data["prefill"]["name"], "Contact Credit Member")
@@ -301,7 +301,7 @@ class MembershipContactCreditTests(APITestCase):
             RazorpayOrder.objects.filter(
                 user=self.member,
                 provider_order_id="order_unit_diamond",
-                amount=299900,
+                amount=199900,
             ).exists()
         )
 
@@ -362,8 +362,8 @@ class MembershipPlanCatalogTests(APITestCase):
         expected = {
             "gold": {
                 "name": "Gold Plan",
-                "amount": 149900,
-                "price": 1499,
+                "amount": 49900,
+                "price": 499,
                 "duration_months": 3,
                 "duration_label": "3 Months",
                 "contact_limit": 20,
@@ -372,8 +372,8 @@ class MembershipPlanCatalogTests(APITestCase):
             },
             "diamond": {
                 "name": "Diamond Plan",
-                "amount": 299900,
-                "price": 2999,
+                "amount": 199900,
+                "price": 1999,
                 "duration_months": 6,
                 "duration_label": "6 Months",
                 "contact_limit": 50,
@@ -520,7 +520,7 @@ class MembershipActivationAndBenefitsTests(APITestCase):
             user=self.member,
             provider_order_id="order_sms_retry_once",
             plan="gold",
-            amount=149900,
+            amount=49900,
         )
         with patch("memberships.services._send_membership_payment_notification") as send_sms:
             with self.captureOnCommitCallbacks(execute=True) as callbacks:
@@ -534,7 +534,7 @@ class MembershipActivationAndBenefitsTests(APITestCase):
         order, response = self._verify_payment(
             self.member,
             "gold",
-            149900,
+            49900,
             "order_gold_1",
             "pay_gold_1",
         )
@@ -566,7 +566,7 @@ class MembershipActivationAndBenefitsTests(APITestCase):
         order, response = self._verify_payment(
             self.member,
             "diamond",
-            299900,
+            199900,
             "order_diamond_1",
             "pay_diamond_1",
         )
@@ -589,7 +589,7 @@ class MembershipActivationAndBenefitsTests(APITestCase):
         order, verify_res = self._verify_payment(
             self.member,
             "gold",
-            149900,
+            49900,
             "order_dup_1",
             "pay_dup_1",
         )
@@ -603,7 +603,7 @@ class MembershipActivationAndBenefitsTests(APITestCase):
                     "entity": {
                         "id": "pay_dup_1",
                         "order_id": order.provider_order_id,
-                        "amount": 149900,
+                        "amount": 49900,
                         "currency": "INR",
                         "status": "captured",
                     }
@@ -632,7 +632,7 @@ class MembershipActivationAndBenefitsTests(APITestCase):
             user=self.member,
             provider_order_id="order_bad_sig",
             plan="gold",
-            amount=149900,
+            amount=49900,
         )
         with patch.dict(os.environ, {
             "RAZORPAY_KEY_ID": "rzp_test_key",
@@ -668,7 +668,7 @@ class MembershipActivationAndBenefitsTests(APITestCase):
             user=self.member,
             provider_order_id="order_unpaid_membership",
             plan="gold",
-            amount=149900,
+            amount=49900,
         )
         unpaid_membership = Membership.objects.create(
             user=self.member,
@@ -698,7 +698,7 @@ class MembershipActivationAndBenefitsTests(APITestCase):
         unpaid_membership.save(update_fields=["activated_at"])
 
         # Gold user can view horoscope
-        self._verify_payment(self.member, "gold", 149900, "order_h_gold", "pay_h_gold")
+        self._verify_payment(self.member, "gold", 49900, "order_h_gold", "pay_h_gold")
         gold_detail = self.client.get(detail_url)
         self.assertIsNotNone(gold_detail.data["horoscope_url"])
         gold_file = self.client.get(horoscope_url)
@@ -715,7 +715,7 @@ class MembershipActivationAndBenefitsTests(APITestCase):
         self.assertEqual(expired_file.status_code, status.HTTP_403_FORBIDDEN)
 
         # Diamond user can view horoscope
-        self._verify_payment(self.member, "diamond", 299900, "order_h_diamond", "pay_h_diamond")
+        self._verify_payment(self.member, "diamond", 199900, "order_h_diamond", "pay_h_diamond")
         diamond_detail = self.client.get(detail_url)
         self.assertIsNotNone(diamond_detail.data["horoscope_url"])
         diamond_file = self.client.get(horoscope_url)
@@ -726,7 +726,7 @@ class MembershipActivationAndBenefitsTests(APITestCase):
         _, response = self._verify_payment(
             self.member,
             "diamond",
-            299900,
+            199900,
             "order_featured_diamond",
             "pay_featured_diamond",
         )
@@ -752,7 +752,7 @@ class MembershipActivationAndBenefitsTests(APITestCase):
         self.assertNotIn(self.member_reg.pk, [item["id"] for item in unpublished.data])
 
     def test_contact_limits_enforce_gold_20_and_diamond_50_and_persist(self):
-        self._verify_payment(self.member, "gold", 149900, "order_lim_gold", "pay_lim_gold")
+        self._verify_payment(self.member, "gold", 49900, "order_lim_gold", "pay_lim_gold")
         membership = Membership.objects.get(user=self.member, status=Membership.Status.ACTIVE)
 
         # Create 21 published profiles
@@ -791,7 +791,7 @@ class MembershipActivationAndBenefitsTests(APITestCase):
         self.assertEqual(status_res.data["contacts_remaining"], 0)
 
         # Upgrade to Diamond -> 50 contact limit; simulate 49 used then verify 50th works and 51st fails
-        self._verify_payment(self.member, "diamond", 299900, "order_lim_dia", "pay_lim_dia")
+        self._verify_payment(self.member, "diamond", 199900, "order_lim_dia", "pay_lim_dia")
         diamond = Membership.objects.get(user=self.member, status=Membership.Status.ACTIVE)
         self.assertEqual(diamond.contact_limit, 50)
         self.assertEqual(diamond.contacts_used, 0)
@@ -825,7 +825,7 @@ class MembershipActivationAndBenefitsTests(APITestCase):
         self.assertEqual(blocked.status_code, status.HTTP_403_FORBIDDEN)
 
         # Gold activation enables messaging & search priority
-        self._verify_payment(self.member, "gold", 149900, "order_exp_1", "pay_exp_1")
+        self._verify_payment(self.member, "gold", 49900, "order_exp_1", "pay_exp_1")
         started = self.client.post(
             reverse("conversation-start"),
             {"profile_id": self.target_profile.pk, "content": "Hello"},
@@ -847,7 +847,7 @@ class MembershipActivationAndBenefitsTests(APITestCase):
             user=diamond_user,
             provider_order_id="order_dia_sort",
             plan="diamond",
-            amount=299900,
+            amount=199900,
             payment_id="pay_dia_sort",
             status=RazorpayOrder.Status.PAID,
             paid_at=timezone.now(),
@@ -898,7 +898,7 @@ class MembershipActivationAndBenefitsTests(APITestCase):
         order = RazorpayOrder.objects.create(
             user=self.member,
             provider_order_id="order_webhook_test",
-            amount=149900,
+            amount=49900,
         )
         webhook_secret = "webhook-test-secret"
         payload = json.dumps({
@@ -908,7 +908,7 @@ class MembershipActivationAndBenefitsTests(APITestCase):
                     "entity": {
                         "id": "pay_webhook_test",
                         "order_id": order.provider_order_id,
-                        "amount": 149900,
+                        "amount": 49900,
                         "currency": "INR",
                         "status": "captured",
                     }
